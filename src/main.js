@@ -1,0 +1,181 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import { UnitView } from './view.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js';
+
+const store = { get() { try { return JSON.parse(localStorage.getItem('obval') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('obval', JSON.stringify(v)); } catch { } } };
+const S = { hero: 'volta', bots: 5, level: 'normal', goal: 20, scheme: 'wasd', sound: 'on', gfx: 'high', name: '', rsize: 6, fillbots: 'on', ...store.get() }; if (!HEROES[S.hero]) S.hero = 'volta'; if (!SCHEMES[S.scheme]) S.scheme = 'wasd'; if (![2, 3, 4, 5, 6].includes(+S.rsize)) S.rsize = 6;
+const canvas = document.getElementById('c'); let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('load').textContent = 'Нужен WebGL: включи аппаратное ускорение в настройках браузера.'; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 5, 420); scene.fog = new THREE.Fog('#fff', 62, 96);
+const sun = new THREE.DirectionalLight('#fff', 2.1), hemi = new THREE.HemisphereLight('#fff', '#888', 1.5); sun.position.set(-9, 22, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 48 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sun, sun.target, hemi);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), rp = new RenderPass(scene, cam), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .26, .45, 1); composer.addPass(rp); composer.addPass(bloom); composer.addPass(new OutputPass());
+let W = 1, H = 1, pr = 1; const maxPR = () => S.gfx === 'low' ? 1 : Math.min(devicePixelRatio || 1, 1.75);
+function resize() { W = innerWidth || 1; H = innerHeight || 1; renderer.setPixelRatio(pr); renderer.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); const k = H * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); fx.add.m.uniforms.k.value = fx.mix.m.uniforms.k.value = k; }
+function gfx() { pr = maxPR(); sun.castShadow = S.gfx !== 'low'; resize(); }
+const fx = new FX(scene); fx.colors = u => HEROES[u.hero].c;
+const input = new Input(canvas), ui = new UI(document.getElementById('ui'), S);
+
+// ---------- портреты: рендер каждой модели в маленький кадр
+function portraits() {
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setSize(180, 180); const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 1, .1, 30), l = new THREE.DirectionalLight('#fff', 2.3); l.position.set(2, 3, 4); s.add(l, new THREE.HemisphereLight('#fff', '#9a8ab0', 1.7));
+  for (const id of HERO_IDS) { const g = new Rig(id); g.pose(.3, { face: .5 }); g.pose(.3, { face: .5 }); s.add(g.root); s.updateMatrixWorld(true); const y = g.head.getWorldPosition(new THREE.Vector3()).y + .06; c.position.set(0, y + .55, 4.1); c.lookAt(0, y, 0); r.render(s, c); ui.img[id] = r.domElement.toDataURL(); g.dispose(); } r.dispose(); r.forceContextLoss();
+}
+// ---------- витрина героя в меню
+let theme, sky, show = null; const cen = new THREE.Vector3(), camP = new THREE.Vector3();
+function setTheme(t) { theme = t; if (sky) { sky.removeFromParent(); sky.geometry.dispose(); sky.userData.mat.dispose(); } sky = skyPlane(t); scene.add(sky); scene.fog.color.set(t.sky[t.lava ? 1 : 1]); scene.background = new THREE.Color(t.sky[1]); sun.color.set(t.sun); hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); }
+function showcase() {
+  endShow(); setTheme(THEMES[0]); const g = new THREE.Group(); scene.add(g); const m = new THREE.MeshToonMaterial({ color: '#e9dcc0' }), m2 = new THREE.MeshLambertMaterial({ color: '#8a6a55', flatShading: true }), m3 = new THREE.MeshToonMaterial({ color: '#79b851' }), geo = new THREE.CylinderGeometry(.77, .74, .4, 6), geo2 = new THREE.CylinderGeometry(.72, .3, 1, 6); const bits = [];
+  for (let q = -3; q <= 3; q++) for (let r = Math.max(-3, -q - 3); r <= Math.min(3, -q + 3); r++) { const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)), o = new THREE.Group(), a = new THREE.Mesh(geo, d < 2 ? m : m3), b = new THREE.Mesh(geo2, m2); if (d === 3 && (q * 7 + r * 5) % 3 !== 0) continue; a.receiveShadow = true; b.scale.y = 3.4 - d * .7; b.position.y = -.2 - b.scale.y / 2; o.add(a, b); o.position.set(HEX * Math.sqrt(3) * (q + r / 2), -.2, HEX * 1.5 * r); o.userData = { d, s: (q * 13 + r * 29) % 7 }; g.add(o); if (d >= 2) bits.push(o); }
+  const t = propMesh('tree', THEMES[0].pal), k = propMesh('rock', THEMES[0].pal); t.position.set(-2.1, 0, -1.9); k.position.set(2.2, 0, -1.2); g.add(t, k); show = { g, bits, rig: null, act: null, t: 0, next: 1.2 }; setHero(S.hero);
+}
+function setHero(id) { if (!show) return; show.rig?.dispose(); show.rig = new Rig(id); show.g.add(show.rig.root); show.act = null; demo('A'); }
+function demo(k) { if (!show) return; const [n, d] = HEROES[S.hero].kit[k].act || ['cast', .5]; show.act = { n, t: 0, w: Math.max(.22, HEROES[S.hero].kit[k].w || .15), d: Math.max(.8, d * 1.4) }; show.k = k; show.fired = false; show.next = 2.4; }
+function endShow() { if (!show) return; show.rig?.dispose(); show.g.removeFromParent(); fx.reset(); show = null; }
+function stepShow(dt) {
+  const s = show, r = s.rig; s.t += dt; s.next -= dt; if (s.next <= 0) demo('AQEFR'[Math.floor(Math.random() * 5)]); const yaw = .35 + Math.sin(s.t * .35) * .25; if (s.act) { s.act.t += dt; if (!s.fired && s.act.t > s.act.w) { s.fired = true; const c = HEROES[S.hero].c, dx = Math.sin(yaw), dz = Math.cos(yaw), n = s.act.n; if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash({ x: 0, y: 0, z: 0 }, yaw, 1.9, n === 'spin' ? 6.28 : 1.9, c); else fx.burst(dx * .9, 1.2, dz * .9, c, 16, { sp: 4 }); if ('QER'.includes(s.k)) fx.ring(0, 0, 2.2, c, .5); if (s.k === 'R') fx.pillar(0, 0, 1.1, c, .6, 7); } if (s.act.t > s.act.d) s.act = null; }
+  r.pose(dt, { face: yaw, speed: 0, act: s.act }); for (const o of s.bits) { const w = (s.t * .33 + o.userData.s * .37) % 5, f = o.userData.d === 3 && w > 3.6 ? (w - 3.6) / 1.4 : 0; o.position.y = -.2 + Math.sin(s.t * 1.1 + o.userData.s) * .05 * (o.userData.d - 1) - f * f * 24; }
+  const wide = W > 1060; cam.position.set(0, 4.7, 15.5); cam.lookAt(0, .75, 0); const pad = wide ? 0 : .0; cam.setViewOffset(W, H, pad, wide ? -H * .02 : H * .12, W, H); fx.time = 0;
+}
+// ---------- матч
+let M = null, w = null, av = null, views = new Map(), me = null, mp = null, state = 'lobby', st = 0, paused = false, ff = false, acc = 0, slowmo = 0, zoom = 1, clickTo = null;
+const pressQ = [], hbufs = new Map(), ZERO_F = { mx: 0, mz: 0, ax: 0, az: 0, a: 0, press: null };
+const net = new Net(), NET = { mode: 'offline', myId: null, code: '', isHost: false, players: [], tick: 0, sentUpTo: -1, frameQ: new Map(), delay: 2, mySlot: 0, inQueue: false, acked: false, roomSt: null };
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3(), pv = new THREE.Vector3();
+const proj = (x, y, z) => { pv.set(x, y, z).project(cam); return { x: (pv.x + 1) * W / 2, y: (1 - pv.y) * H / 2 }; };
+const aim = () => { ndc.set(input.mouse.x / W * 2 - 1, 1 - input.mouse.y / H * 2); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(gp, hitP) || hitP; };
+function newMatch() { const names = [...BOT_NAMES].sort(() => Math.random() - .5); M = { goal: S.goal, round: 0, players: [{ name: 'Ты', hero: S.hero, score: 0, prev: 0 }, ...Array.from({ length: S.bots }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0 }))], th: Math.floor(Math.random() * 3) }; startRound(); }
+function clearRound() { for (const v of views.values()) v.dispose(); views.clear(); av?.dispose(); av = null; fx.reset(); w = null; }
+function startRound(netp = null) {
+  endShow(); clearRound(); M.round++; pressQ.length = 0; hbufs.clear();
+  let seed = (Math.random() * 4294967296) >>> 0, thIdx = (M.th + M.round) % 3;
+  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); NET.tick = 0; NET.sentUpTo = -1; NET.frameQ.clear(); NET.acked = false; }
+  else M.players[0].hero = S.hero;
+  const rnd = rngFromSeed(seed);
+  if (!netp) { randomHeroes(M.players, rnd); for (const p of M.players) p.prev = p.score; }
+  setTheme(THEMES[thIdx]);
+  w = makeRound(M.players, { fx, rnd, level: S.level, theme }); mp = netp ? M.players[NET.mySlot] : M.players[0]; me = mp.u; fx.me = me; av = new ArenaView(w.arena, theme); scene.add(av.group); fx.addProps(w, theme); for (const m of fx.props.values()) m.visible = false;
+  M.players.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, PCOL[i], p === mp))); for (const v of views.values()) v.g.visible = false; w.onKill = onKill; ui.show = false; ui.battle(M, me); state = 'intro'; st = 0; ff = false; paused = false; acc = 0; clickTo = null; input.mouse.lt = input.mouse.rt = false; zoom = 1; M.cd = 4; M.ultSaid = false; input.active = true; input.armed = null; document.body.classList.add('play'); cen.set(me.x * .3, 0, me.z * .3); canvas.focus({ preventScroll: true });
+}
+fx.on.text = (u, v, c, s) => { if (!w) return; if (u === me || s === me || c === 'heal' || Math.hypot(u.x - me.x, u.z - me.z) < 14) ui.pop(u, v, c, s); if (u === me && c === '') fx.shake(Math.min(.5, v * .09), me.x, me.z); };
+fx.on.unit = u => { const v = new UnitView(u, scene, '#ff9a3c', false); v.live = true; views.set(u, v); }; fx.on.unitGone = u => { const v = views.get(u); if (v) { fx.burst(u.x, 1, u.z, '#ff8a2f', 24, { sp: 5 }); v.dispose(); views.delete(u); } };
+fx.on.runeSpawn = p => { if (state === 'fight' && me && !me.dead) ui.ban(p.kind === 'runeHeal' ? 'Руна лечения в центре!' : 'Руна двойного урона в центре!', p.kind === 'runeHeal' ? 'Добей её последним ударом — +50 HP' : 'Добей её последним ударом — ×2 урона на 12 с', 2200); };
+fx.on.runeBonus = (p, s) => { if (s === me && p.kind === 'runeDouble') ui.ban('Двойной урон ×2!', '', 1300); else if (s === me) ui.ban('Лечение +50 HP', '', 1300); };
+function onKill(u, by, cause) { scoreKill(M.players, u, by); ui.kill(u, by, cause); if (by === me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900); if (u === me) { ui.ban('Ты выбыл', 'Enter — перемотать раунд до конца', 0); input.armed = null; snd('lose'); } const a = w.alive(); if (a.length <= 1 && state === 'fight') { state = 'over'; st = 0; slowmo = 1; const win = a[0]?.p || u.p; M.win = win; win.score++; if (a[0]) views.get(a[0]).win = true; a[0] && (a[0].invuln = 99, a[0].stun = 0); ui.chips(); ui.ban(win === mp ? 'Ты устоял!' : 'Раунд окончен', win === mp ? 'Последний на острове' : `Устоял ${win.name}`, 0); snd(win === mp ? 'win' : 'lose'); ff = false; } }
+input.onSlot = k => { if (state !== 'fight' || paused || me.dead) return; ui.press(k); pressQ.push(k); if (pressQ.length > 4) pressQ.shift(); if (!w.ready(me, k) && (me.cd[k] > .3 || (k === 'R' && w.time < ULT_AT))) snd('deny'); };
+input.onAny = (c, d) => { if (d) wake(); if (state === 'lobby') ui.key(c, d); };
+input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (state !== 'lobby' && state !== 'result') { paused ? ui.on.resume() : pause(); } return true; } if (c === 'Enter' || c === 'NumpadEnter') { if (me?.dead && state === 'fight') { ff = true; ui.ban(''); } else if (state === 'lobby') ui.on.start(); else if (state === 'result') ui.on.next(M.final); return true; } if (c === 'KeyM') { S.sound = S.sound === 'on' ? 'off' : 'on'; ui.on.set('sound'); return true; } };
+input.onFocus = on => ui.focus(on || state === 'lobby' || state === 'result' || paused);
+function pause() { if (NET.mode === 'online' && state === 'fight') { ui.ban('В онлайне паузы нет', '', 1200); return; } paused = true; input.active = false; ui.pause(); }
+ui.on = {
+  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
+  start() { if (NET.mode === 'online') { if (NET.isHost && NET.roomSt?.phase === 'pick') net.send({ t: 'startPick' }); return; } wake(); snd('go'); store.set(S); ui.focus(true); if (M) startRound(); else newMatch(); }, resume() { paused = false; input.active = true; ui.close(); canvas.focus({ preventScroll: true }); }, quit() { if (NET.mode === 'online') leaveOnline(); else { M = null; toLobby(); } }, next(final) { if (NET.mode === 'online') { netNext(final); return; } if (final) M = null; toLobby(); },
+};
+function toLobby() { if (!M) { toMenu(); return; } state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(M); }
+function toMenu() { NET.mode = 'offline'; NET.inQueue = false; M = null; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); ui.menu(); startDemo(); }
+// ---------- демо-бой на фоне главного меню (все боты)
+let dmT = 0, demoYaw = 0;
+function startDemo() {
+  endShow(); clearRound();
+  const names = [...BOT_NAMES].sort(() => Math.random() - .5), pls = Array.from({ length: 6 }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0 }));
+  randomHeroes(pls); M = { goal: 20, round: 1, players: pls, th: 0 };
+  setTheme(THEMES[Math.floor(Math.random() * 3)]);
+  w = makeRound(pls, { fx, level: 'normal', theme }); mp = pls[0]; me = mp.u; fx.me = me;
+  av = new ArenaView(w.arena, theme); av.introT = 1.7; av.refresh(); scene.add(av.group); fx.addProps(w, theme);
+  pls.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, PCOL[i], false)));
+  for (const v of views.values()) { v.live = true; v.g.visible = true; }
+  w.live = true; dmT = 0; state = 'demo'; ui.show = false;
+}
+function demoCamera(dt) { demoYaw += dt * .07; const r = 58; cam.clearViewOffset(); cam.position.set(Math.sin(demoYaw) * r, 34, Math.cos(demoYaw) * r); cam.lookAt(0, 0, 0); audio.x = 0; audio.z = 0; }
+// ---------- онлайн: экраны, сеть, lockstep
+function netName() { let n = (S.name || '').trim().slice(0, 16); if (!n) { n = 'Игрок-' + Math.floor(Math.random() * 9000 + 1000); S.name = n; store.set(S); } return n; }
+function enterOnline() { endShow(); clearRound(); state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); showcase(); }
+function leaveOnline() { net.send({ t: 'leave' }); NET.mode = 'offline'; NET.code = ''; NET.inQueue = false; NET.frameQ.clear(); M = null; toMenu(); }
+function netNext(final) {
+  if (NET.acked) return; NET.acked = true;
+  const scores = M.players.map(p => p.score); net.send({ t: 'roundEnd', scores, winner: M.players.indexOf(M.win) });
+  state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase();
+  ui.pickScreen({ phase: 'waitingNext', meId: NET.myId, isHost: NET.isHost, timeLeft: null, players: M.players.map((p, i) => ({ id: p.id || null, me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score })) });
+}
+function onlineDrive() {
+  while (NET.sentUpTo < NET.tick + NET.delay) { NET.sentUpTo++; net.send({ t: 'input', tick: NET.sentUpTo, frame: produceFrame() }); }
+  let g = 0;
+  while (NET.frameQ.has(NET.tick) && g++ < 90 && w) { const fr = NET.frameQ.get(NET.tick); NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; }
+}
+net.onOpen = () => { };
+net.onClose = () => { if (NET.mode === 'online') { ui.netMsg('Соединение с сервером потеряно.'); if (state === 'fight' || state === 'intro') leaveOnline(); } NET.inQueue = false; };
+net.onMsg = m => {
+  if (m.t === 'welcome') { NET.myId = m.id; return; }
+  if (m.t === 'error') { ui.netMsg(m.msg); snd('deny'); return; }
+  if (m.t === 'queue') { NET.inQueue = !!m.inQueue; ui.queueUi(m.inQueue, m.text || (m.inQueue ? 'Ищем матч…' : '')); return; }
+  if (m.t === 'room') {
+    NET.roomSt = m; NET.code = m.code; NET.players = m.players || []; NET.isHost = !!m.isHost;
+    if (m.phase === 'playing') return;
+    NET.mode = 'online'; if (state !== 'lobby') enterOnline();
+    if (m.phase === 'pick' && ui.pickActive && ui.lob) ui.pickUpdate(m); else if (m.phase === 'pick') ui.pickScreen(m); else ui.room(m);
+    return;
+  }
+  if (m.t === 'roundStart') { NET.mode = 'online'; M = M || { round: 0, th: 0, goal: m.goal, players: [] }; M.round = m.round - 1; startRound(m); return; }
+  if (m.t === 'frame') { NET.frameQ.set(m.tick, m.frames); return; }
+};
+ui.on.menu = a => {
+  wake(); snd('ui');
+  if (a === 'quick') { if (net.connect()) { net.send({ t: 'queue', name: netName() }); NET.inQueue = true; ui.queueUi(true, 'Ищем матч…'); } }
+  else if (a === 'bots') { NET.mode = 'offline'; M = null; state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(null); }
+  else if (a === 'settings') ui.settings();
+  else if (a === 'back') toMenu();
+};
+ui.on.createRoom = o => { if (net.connect()) net.send({ t: 'create', name: netName(), settings: o }); };
+ui.on.joinRoom = code => { if (net.connect()) net.send({ t: 'join', code, name: netName() }); };
+ui.on.cancelQueue = () => { net.send({ t: 'queueCancel' }); NET.inQueue = false; ui.queueUi(false, ''); };
+ui.on.pick = h => { S.hero = h; store.set(S); setHero(h); ui.info(); net.send({ t: 'pick', hero: h }); };
+ui.on.pickStart = () => net.send({ t: 'startPick' });
+ui.on.roomStart = () => net.send({ t: 'startMatch' });
+ui.on.leaveOnline = () => leaveOnline();
+const RIGHT = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, UPV = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+function produceFrame() { // сэмпл устройств локального игрока в инпут-фрейм тика: движение, прицел, зажатая атака, нажатия способностей
+  if (!me || me.dead) { pressQ.length = 0; input.mouse.lt = false; return { ...ZERO_F, ax: me?.x || 0, az: me?.z || 0 }; }
+  const p = aim(); me.ax = p.x; me.az = p.z; const d = input.dir(); if (d.x || d.y) { me.mx = RIGHT.x * d.x + UPV.x * d.y; me.mz = RIGHT.z * d.x + UPV.z * d.y; clickTo = null; } else { if (input.mouse.r || input.mouse.rt) { input.mouse.rt = false; if (!clickTo || Math.hypot(clickTo.x - p.x, clickTo.z - p.z) > .4) { if (!clickTo?.hold) fx.ring(p.x, p.z, .6, '#7fe08a', .3); clickTo = { x: p.x, z: p.z, hold: 1 }; } } else if (clickTo) clickTo.hold = 0; if (clickTo) { const dx = clickTo.x - me.x, dz = clickTo.z - me.z, l = Math.hypot(dx, dz); if (l < .25) { clickTo = null; me.mx = me.mz = 0; } else { me.mx = dx / l; me.mz = dz / l; } } else me.mx = me.mz = 0; }
+  const press = pressQ.length ? pressQ.shift() : null, a = (input.mouse.l || input.mouse.lt) ? 1 : 0; input.mouse.lt = false;
+  return { mx: me.mx, mz: me.mz, ax: p.x, az: p.z, a, press };
+}
+function applyFrame(u, f) { // применение фрейма одинаково на всех клиентах; буфер нажатий ~0,28 с тоже детерминирован
+  if (!f) f = ZERO_F;
+  u.mx = f.mx || 0; u.mz = f.mz || 0; u.ax = f.ax ?? u.x; u.az = f.az ?? u.z;
+  if (f.press) hbufs.set(u, { k: f.press, t: 17 });
+  const b = hbufs.get(u); if (b) { if (w.tryCast(u, b.k, u.ax, u.az)) hbufs.delete(u); else if (--b.t <= 0) hbufs.delete(u); }
+  if (f.a && w.ready(u, 'A')) w.tryCast(u, 'A', u.ax, u.az);
+}
+function stepGame(dt, netFrames = null) {
+  st += dt; if (state === 'intro') { av.update(dt); const on = ui.show = av.introT > 1.15; for (const v of views.values()) v.g.visible = on; for (const m of fx.props.values()) m.visible = av.introT > 1; if (av.introT > 1.2) { const n = Math.ceil(3 - (st - 1.2) / .75); if (n !== M.cd) { M.cd = n; if (n > 0) { ui.ban(String(n), n === 3 ? `${HEROES[me.hero].n}: ${SCHEMES[S.scheme].help}` : ''); snd('count'); } else { state = 'fight'; w.live = true; for (const v of views.values()) v.live = true; ui.ban('Бой!', '', 700); snd('go'); } } } w.step(0); return; }
+  if (state === 'demo') { for (const u of w.units) u.bot?.update(dt); w.step(dt); dmT += dt; if (dmT > 5 && w.alive().length <= 1) startDemo(); return; }
+  if (state === 'fight') { if (NET.mode === 'online' && !netFrames) return; // онлайн-бой шагает только по сетевым фреймам (onlineDrive), иначе клиенты разойдутся
+    if (netFrames) M.players.forEach((p, i) => { if (!p.bot && p.u) applyFrame(p.u, netFrames[i]); }); else if (!me.dead) applyFrame(me, produceFrame()); else { me.mx = me.mz = 0; pressQ.length = 0; }
+    if (!M.ultSaid && w.time > ULT_AT) { M.ultSaid = true; if (!me.dead) { ui.ban('Ульта готова', `Жми ${SCHEMES[S.scheme].lab.R}`, 1300); snd('ult'); } } }
+  if (state === 'fight') for (const u of w.units) u.bot?.update(dt); if (state === 'over') { for (const u of w.units) u.mx = u.mz = 0; if (st > 2.9) { state = 'result'; input.active = false; M.final = M.win.score >= M.goal; ui.ban(''); ui.result(M, M.win, M.final); return; } if (st > .5) { w.arena.sudden = false; w.arena.shrinkStart = 1e9; } }
+  w.step(dt);
+}
+function camera(dt) {
+  let tx, tz; const a = w.alive(); if (!me.dead) { const p = aim(); tx = me.x + Math.max(-5, Math.min(5, p.x - me.x)) * .16; tz = me.z + Math.max(-5, Math.min(5, p.z - me.z)) * .16; if (me.falling) { tx = me.x; tz = me.z; } } else { tx = a.reduce((s, u) => s + u.x, 0) / (a.length || 1); tz = a.reduce((s, u) => s + u.z, 0) / (a.length || 1); }
+  if (state === 'intro') { tx *= .8; tz *= .8; } if (state === 'over' && a[0]) { tx = a[0].x; tz = a[0].z; } const k = 1 - Math.exp(-dt * 6); cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k; const D = (state === 'over' ? 34 : state === 'intro' ? 56 - Math.min(8, st * 3) : W / H < 1 ? 56 : 44) * zoom; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 3)); const d = camP.x, sh = fx.sh * fx.sh * .55, t = performance.now() * .03, pitch = .88;
+  cam.clearViewOffset(); cam.position.set(cen.x + Math.cos(pitch) * d * Math.SQRT1_2, Math.sin(pitch) * d, cen.z + Math.cos(pitch) * d * Math.SQRT1_2); cam.lookAt(cen.x, .4, cen.z); cam.position.x += Math.sin(t * 1.7) * sh; cam.position.y += Math.sin(t * 2.3) * sh; cam.position.z += Math.cos(t * 1.9) * sh; audio.x = cen.x; audio.z = cen.z;
+}
+addEventListener('wheel', e => { if (state === 'fight') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
+const dbg = { hold: false }; let prev = 0, slow = 0, nf = 0; const STEP = 1 / 60;
+function render() { if (S.gfx === 'low') renderer.render(scene, cam); else composer.render(); }
+function tick(now) {
+  requestAnimationFrame(tick); if (dbg.hold) return; let dt = Math.min(.2, (now - prev) / 1000 || 0); const real = (now - prev) / 1000 || 0; prev = now; if (paused) { render(); return; } slowmo = Math.max(0, slowmo - dt); if (slowmo > .35) dt *= .3;
+  if (state === 'lobby') { stepShow(dt); fx.update(dt); } else if (w) {
+    fx.time = w.time;
+    if (NET.mode === 'online' && state === 'fight') onlineDrive();
+    else { acc += dt * (ff ? 5 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
+    if (w) { if (state !== 'intro') av.update(dt); for (const [u, v] of views) { if (v.g.visible) v.update(dt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(dt); if (state === 'demo') demoCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); }
+  }
+  sky.userData.mat.uniforms.t.value += dt; sky.position.x = cam.position.x * .5; render();
+  // автоподстройка качества
+  if (state === 'fight' && !document.hidden) { nf++; slow += real; if (nf >= 90 || slow > 2.5) { const f = nf / slow; nf = slow = 0; if (f < 42 && !window.__noAuto) { if (pr > 1) { pr = Math.max(1, pr - .35); resize(); } else if (S.gfx === 'high') { S.gfx = 'low'; gfx(); } else if (pr > .6) { pr -= .2; resize(); } } } }
+}
+input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
+// отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
+function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
+window.__g = { get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
