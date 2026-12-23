@@ -12,7 +12,7 @@ import { HERO_IDS } from './src/heroes.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
-const PICK_MS = 20000, QUEUE_SIZE = 6, QUEUE_WAIT_MS = 12000, FRAME_TIMEOUT_MS = 700, ACK_TIMEOUT_MS = 12000;
+const PICK_MS = 20000, QUEUE_SIZE = 6, QUEUE_WAIT_MS = 12000, FRAME_TIMEOUT_MS = 250, ACK_TIMEOUT_MS = 12000, FRAME_WINDOW = 120;
 const BOT_NAMES = ['Гроза района', 'Мармелад', 'Тётя Зина', 'Кирпич', 'Шпрот', 'Барсук', 'Капитан Штиль', 'Пельмень', 'Лунатик', 'Сквозняк'];
 const EMPTY = { mx: 0, mz: 0, ax: 0, az: 0, a: 0, press: null };
 
@@ -31,7 +31,7 @@ const rooms = new Map();   // code -> room
 const queue = [];          // client[]
 let queueTimer = null;
 
-const send = (c, o) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(o)); };
+const send = (c, o) => { if (c.ws.readyState !== 1) return; if (c.ws.bufferedAmount > 1024 * 1024) { try { c.ws.terminate(); } catch { } return; } c.ws.send(JSON.stringify(o)); };
 const cleanName = n => { const s = String(n || '').replace(/[<>"&]/g, '').trim().slice(0, 16); return s || 'Игрок'; };
 const rndInt = n => crypto.randomInt(n);
 function shuffled(a) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rndInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -41,7 +41,7 @@ function roomStateFor(room, forClient) {
   const players = inPickOrEnd
     ? room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot ? 1 : 0, hero: room.phase === 'pick' ? (room.picks[s.id] || null) : s.hero, score: s.score, me: s.id === forClient.id }))
     : room.members.map(m => ({ id: m.id, name: m.name, bot: 0, hero: null, score: null, me: m.id === forClient.id }));
-  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil((room.pickEndsAt - Date.now()) / 1000)) : null, players };
+  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil((room.pickEndsAt - Date.now()) / 1000)) : null, stats: { nextTick: room.nextTick, forcedFrames: room.forcedFrames || 0 }, players };
 }
 function broadcastRoom(room) { for (const m of room.members) send(m, roomStateFor(room, m)); }
 
@@ -51,7 +51,7 @@ function genCode() {
   return code;
 }
 function makeRoom(host, settings, quick = false) {
-  const room = { code: genCode(), hostId: host.id, settings, members: [host], phase: 'waiting', slots: null, picks: {}, pickEndsAt: 0, round: 0, frames: new Map(), frameAt: new Map(), acks: new Set(), ackScores: null, ackWinner: 0, ackAt: 0 };
+  const room = { code: genCode(), hostId: host.id, settings, members: [host], phase: 'waiting', slots: null, picks: {}, pickEndsAt: 0, round: 0, frames: new Map(), frameAt: new Map(), nextTick: 0, tickStartedAt: Date.now(), forcedFrames: 0, lastPickBcast: 0, acks: new Set(), ackScores: null, ackWinner: 0, ackAt: 0 };
   rooms.set(room.code, room); host.room = room;
   return room;
 }
@@ -72,7 +72,7 @@ function endPick(room) {
   const used = new Set();
   const take = preferred => { if (preferred && HERO_IDS.includes(preferred) && !used.has(preferred)) { used.add(preferred); return preferred; } const free = HERO_IDS.filter(h => !used.has(h)); const h = free[rndInt(free.length)]; used.add(h); return h; };
   for (const s of room.slots) s.hero = take(s.bot ? null : room.picks[s.id]);
-  room.phase = 'playing'; room.round++; room.frames.clear(); room.frameAt.clear(); room.acks.clear(); room.ackScores = null;
+  room.phase = 'playing'; room.round++; room.frames.clear(); room.frameAt.clear(); room.nextTick = 0; room.tickStartedAt = Date.now(); room.acks.clear(); room.ackScores = null;
   const msg = { t: 'roundStart', seed: crypto.randomInt(0, 4294967296), theme: rndInt(3), round: room.round, goal: room.settings.goal, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: 'normal' })) };
   for (const m of room.members) send(m, msg);
 }
@@ -84,12 +84,31 @@ function finishRound(room) {
   else beginPick(room);
 }
 function tryBroadcastFrame(room, tick, force = false) {
-  const arr = room.frames.get(tick); if (!arr) return;
-  for (let i = 0; i < room.slots.length; i++) { const s = room.slots[i]; if (!s.bot && !s.gone && !arr[i]) { if (!force) return; arr[i] = EMPTY; } }
-  for (let i = 0; i < room.slots.length; i++) if (!arr[i]) arr[i] = EMPTY;
-  room.frames.delete(tick); room.frameAt.delete(tick);
-  const msg = { t: 'frame', tick, frames: arr };
-  for (const m of room.members) send(m, msg);
+  // Строгая последовательность: обрабатываем только текущий nextTick, затем сразу все уже собранные следующие.
+  // Тики < nextTick уже отправлены (повторно не создаём/не шлём), тики > nextTick ждут своей очереди в room.frames.
+  if (tick !== room.nextTick || !room.slots) return;
+  while (true) {
+    let arr = room.frames.get(room.nextTick);
+    if (!arr && !force) return;
+    if (!arr) arr = Array(room.slots.length).fill(null);
+    let ready = true, forcedAny = false;
+    for (let i = 0; i < room.slots.length; i++) {
+      const s = room.slots[i];
+      if (!arr[i]) {
+        if (!s.bot && !s.gone && !force) { ready = false; break; }
+        if (!s.bot && !s.gone) forcedAny = true;
+        arr[i] = EMPTY;
+      }
+    }
+    if (!ready) return;
+    if (forcedAny) room.forcedFrames = (room.forcedFrames || 0) + 1;
+    const cur = room.nextTick;
+    room.frames.delete(cur); room.frameAt.delete(cur);
+    const msg = { t: 'frame', tick: cur, frames: arr };
+    for (const m of room.members) send(m, msg);
+    room.nextTick++; room.tickStartedAt = Date.now();
+    force = false; // следующие тики — только если полностью собраны
+  }
 }
 function queueNotify() { for (const c of queue) send(c, { t: 'queue', inQueue: true, text: `В очереди игроков: ${queue.length}. Ждём ${QUEUE_SIZE}…` }); }
 function startQuick() {
@@ -155,10 +174,12 @@ wss.on('connection', ws => {
         if (room.slots.every(s => s.bot || s.gone || room.picks[s.id])) endPick(room);
       } else if (m.t === 'input') {
         const room = c.room; if (!room || room.phase !== 'playing' || !Number.isInteger(m.tick) || m.tick < 0) return;
+        if (m.tick < room.nextTick) return; // уже отправлен (в т.ч. форсом по таймауту) — поздно, игнорируем
+        if (m.tick > room.nextTick + FRAME_WINDOW) return; // слишком далёкое будущее — потенциальный мусор/флуд
         const idx = room.slots.findIndex(s => s.id === c.id); if (idx < 0) return;
         if (!room.frames.has(m.tick)) { room.frames.set(m.tick, Array(room.slots.length).fill(null)); room.frameAt.set(m.tick, Date.now()); }
         const arr = room.frames.get(m.tick); if (!arr[idx]) arr[idx] = m.frame || EMPTY;
-        tryBroadcastFrame(room, m.tick);
+        tryBroadcastFrame(room, room.nextTick);
       } else if (m.t === 'roundEnd') {
         const room = c.room; if (!room || room.phase !== 'playing' || room.acks.has(c.id)) return;
         room.acks.add(c.id);
@@ -178,22 +199,16 @@ setInterval(() => { // пинги, таймеры пика/кадров/подт
   for (const room of rooms.values()) {
     if (room.phase === 'pick') {
       const allPicked = room.slots.every(s => s.bot || s.gone || room.picks[s.id]);
-      if (allPicked || now >= room.pickEndsAt) endPick(room); else broadcastRoom(room);
+      if (allPicked || now >= room.pickEndsAt) endPick(room);
+      else if (now - room.lastPickBcast > 250) { room.lastPickBcast = now; broadcastRoom(room); }
       continue;
     }
     if (room.phase === 'playing') {
-      let progressed = true;
-      while (progressed) {
-        progressed = false;
-        const ticks = [...room.frames.keys()].sort((a, b) => a - b);
-        for (const tick of ticks) {
-          if (now - (room.frameAt.get(tick) || now) > FRAME_TIMEOUT_MS) { tryBroadcastFrame(room, tick, true); progressed = !room.frames.has(tick); if (progressed) break; }
-        }
-      }
+      if (now - room.tickStartedAt > FRAME_TIMEOUT_MS) tryBroadcastFrame(room, room.nextTick, true);
       if (room.ackScores && room.members.length && room.members.every(x => room.acks.has(x.id))) finishRound(room);
       else if (room.ackScores && now - room.ackAt > ACK_TIMEOUT_MS) finishRound(room);
     }
   }
-}, 250);
+}, 25);
 
 server.listen(PORT, '0.0.0.0', () => console.log('Обвал: http://0.0.0.0:' + PORT));

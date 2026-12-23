@@ -40,7 +40,7 @@ function stepShow(dt) {
 // ---------- матч
 let M = null, w = null, av = null, views = new Map(), me = null, mp = null, state = 'lobby', st = 0, paused = false, ff = false, acc = 0, slowmo = 0, zoom = 1, clickTo = null;
 const pressQ = [], hbufs = new Map(), ZERO_F = { mx: 0, mz: 0, ax: 0, az: 0, a: 0, press: null };
-const net = new Net(), NET = { mode: 'offline', myId: null, code: '', isHost: false, players: [], tick: 0, sentUpTo: -1, frameQ: new Map(), delay: 2, mySlot: 0, inQueue: false, acked: false, roomSt: null };
+const net = new Net(), NET = { mode: 'offline', myId: null, code: '', isHost: false, players: [], tick: 0, sentUpTo: -1, frameQ: new Map(), delay: 2, mySlot: 0, inQueue: false, acked: false, roomSt: null, stats: { stallMs: 0, maxQ: 0, dropped: 0 } };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3(), pv = new THREE.Vector3();
 const proj = (x, y, z) => { pv.set(x, y, z).project(cam); return { x: (pv.x + 1) * W / 2, y: (1 - pv.y) * H / 2 }; };
 const aim = () => { ndc.set(input.mouse.x / W * 2 - 1, 1 - input.mouse.y / H * 2); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(gp, hitP) || hitP; };
@@ -49,7 +49,7 @@ function clearRound() { for (const v of views.values()) v.dispose(); views.clear
 function startRound(netp = null) {
   endShow(); clearRound(); M.round++; pressQ.length = 0; hbufs.clear();
   let seed = (Math.random() * 4294967296) >>> 0, thIdx = (M.th + M.round) % 3;
-  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); NET.tick = 0; NET.sentUpTo = -1; NET.frameQ.clear(); NET.acked = false; }
+  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); NET.tick = 0; NET.sentUpTo = -1; NET.frameQ.clear(); NET.acked = false; NET.stats = { stallMs: 0, maxQ: 0, dropped: 0 }; }
   else M.players[0].hero = S.hero;
   const rnd = rngFromSeed(seed);
   if (!netp) { randomHeroes(M.players, rnd); for (const p of M.players) p.prev = p.score; }
@@ -97,7 +97,8 @@ function netNext(final) {
   state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase();
   ui.pickScreen({ phase: 'waitingNext', meId: NET.myId, isHost: NET.isHost, timeLeft: null, players: M.players.map((p, i) => ({ id: p.id || null, me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score })) });
 }
-function onlineDrive() {
+function onlineDrive(dt = 0) {
+  if (!NET.frameQ.has(NET.tick)) NET.stats.stallMs += dt * 1000; // диагностика: сколько висим в ожидании сетевого фрейма (см. __g.NET.stats)
   while (NET.sentUpTo < NET.tick + NET.delay) { NET.sentUpTo++; net.send({ t: 'input', tick: NET.sentUpTo, frame: produceFrame() }); }
   let g = 0;
   while (NET.frameQ.has(NET.tick) && g++ < 90 && w) { const fr = NET.frameQ.get(NET.tick); NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; }
@@ -116,7 +117,13 @@ net.onMsg = m => {
     return;
   }
   if (m.t === 'roundStart') { NET.mode = 'online'; M = M || { round: 0, th: 0, goal: m.goal, players: [] }; M.round = m.round - 1; startRound(m); return; }
-  if (m.t === 'frame') { NET.frameQ.set(m.tick, m.frames); return; }
+  if (m.t === 'frame') {
+    if (!Number.isInteger(m.tick) || m.tick < NET.tick || m.tick > NET.tick + 120) { NET.stats.dropped++; return; } // устаревший или слишком далёкий фрейм выкидываем
+    NET.frameQ.set(m.tick, m.frames);
+    if (NET.frameQ.size > NET.stats.maxQ) NET.stats.maxQ = NET.frameQ.size;
+    if (NET.frameQ.size > 180) for (const tk of NET.frameQ.keys()) if (tk < NET.tick) NET.frameQ.delete(tk);
+    return;
+  }
 };
 ui.on.menu = a => {
   wake(); snd('ui');
@@ -167,7 +174,7 @@ function tick(now) {
   requestAnimationFrame(tick); if (dbg.hold) return; let dt = Math.min(.2, (now - prev) / 1000 || 0); const real = (now - prev) / 1000 || 0; prev = now; if (paused) { render(); return; } slowmo = Math.max(0, slowmo - dt); if (slowmo > .35) dt *= .3;
   if (state === 'lobby') { stepShow(dt); fx.update(dt); } else if (w) {
     fx.time = w.time;
-    if (NET.mode === 'online' && state === 'fight') onlineDrive();
+    if (NET.mode === 'online' && state === 'fight') onlineDrive(dt);
     else { acc += dt * (ff ? 5 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
     if (w) { if (state !== 'intro') av.update(dt); for (const [u, v] of views) { if (v.g.visible) v.update(dt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(dt); if (state === 'demo') demoCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); }
   }
