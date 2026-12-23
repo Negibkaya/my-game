@@ -40,7 +40,7 @@ function stepShow(dt) {
 // ---------- матч
 let M = null, w = null, av = null, views = new Map(), me = null, mp = null, state = 'lobby', st = 0, paused = false, ff = false, acc = 0, slowmo = 0, zoom = 1, clickTo = null;
 const pressQ = [], hbufs = new Map(), ZERO_F = { mx: 0, mz: 0, ax: 0, az: 0, a: 0, press: null };
-const net = new Net(), NET = { mode: 'offline', myId: null, code: '', isHost: false, players: [], tick: 0, sentUpTo: -1, frameQ: new Map(), delay: 2, mySlot: 0, inQueue: false, acked: false, roomSt: null, stats: { stallMs: 0, maxQ: 0, dropped: 0 } };
+const net = new Net(), NET = { mode: 'offline', myId: null, code: '', isHost: false, players: [], tick: 0, sentUpTo: -1, frameQ: new Map(), delay: 4, acc: 0, mySlot: 0, inQueue: false, acked: false, roomSt: null, stats: { stallMs: 0, maxQ: 0, dropped: 0 } };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3(), pv = new THREE.Vector3();
 const proj = (x, y, z) => { pv.set(x, y, z).project(cam); return { x: (pv.x + 1) * W / 2, y: (1 - pv.y) * H / 2 }; };
 const aim = () => { ndc.set(input.mouse.x / W * 2 - 1, 1 - input.mouse.y / H * 2); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(gp, hitP) || hitP; };
@@ -49,7 +49,7 @@ function clearRound() { for (const v of views.values()) v.dispose(); views.clear
 function startRound(netp = null) {
   endShow(); clearRound(); M.round++; pressQ.length = 0; hbufs.clear();
   let seed = (Math.random() * 4294967296) >>> 0, thIdx = (M.th + M.round) % 3;
-  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); NET.tick = 0; NET.sentUpTo = -1; NET.frameQ.clear(); NET.acked = false; NET.stats = { stallMs: 0, maxQ: 0, dropped: 0 }; }
+  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); NET.tick = 0; NET.sentUpTo = -1; NET.acc = 0; NET.frameQ.clear(); NET.acked = false; NET.stats = { stallMs: 0, maxQ: 0, dropped: 0 }; }
   else M.players[0].hero = S.hero;
   const rnd = rngFromSeed(seed);
   if (!netp) { randomHeroes(M.players, rnd); for (const p of M.players) p.prev = p.score; }
@@ -90,7 +90,7 @@ function demoCamera(dt) { demoYaw += dt * .07; const r = 58; cam.clearViewOffset
 // ---------- онлайн: экраны, сеть, lockstep
 function netName() { let n = (S.name || '').trim().slice(0, 16); if (!n) { n = 'Игрок-' + Math.floor(Math.random() * 9000 + 1000); S.name = n; store.set(S); } return n; }
 function enterOnline() { endShow(); clearRound(); state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); showcase(); }
-function leaveOnline() { net.send({ t: 'leave' }); NET.mode = 'offline'; NET.code = ''; NET.inQueue = false; NET.frameQ.clear(); M = null; toMenu(); }
+function leaveOnline() { net.send({ t: 'leave' }); NET.mode = 'offline'; NET.code = ''; NET.inQueue = false; NET.delay = 4; NET.frameQ.clear(); M = null; toMenu(); }
 function netNext(final) {
   if (NET.acked) return; NET.acked = true;
   const scores = M.players.map(p => p.score); net.send({ t: 'roundEnd', scores, winner: M.players.indexOf(M.win) });
@@ -98,10 +98,22 @@ function netNext(final) {
   ui.pickScreen({ phase: 'waitingNext', meId: NET.myId, isHost: NET.isHost, timeLeft: null, players: M.players.map((p, i) => ({ id: p.id || null, me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score })) });
 }
 function onlineDrive(dt = 0) {
-  if (!NET.frameQ.has(NET.tick)) NET.stats.stallMs += dt * 1000; // диагностика: сколько висим в ожидании сетевого фрейма (см. __g.NET.stats)
+  if (state === 'fight' && w) {
+    // Ровный шаг 60 Гц: сетевые фреймы копятся в frameQ с запасом NET.delay и тратятся по одному, а не пачкой на весь RTT.
+    NET.acc = Math.min(STEP * 4, NET.acc + dt);
+    let g = 0;
+    while (NET.acc >= STEP && g++ < 3 && state === 'fight') {
+      const fr = NET.frameQ.get(NET.tick);
+      if (!fr) { // фрейм ещё не пришёл — ждём; если уже играем (не стартовая задержка RTT), растим буфер ввода
+        NET.stats.stallMs += dt * 1000;
+        if (NET.tick > 0 && NET.delay < 24) NET.delay++;
+        break;
+      }
+      NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; NET.acc -= STEP;
+    }
+    if (NET.acc > STEP * 2) NET.acc = STEP * 2;
+  }
   while (NET.sentUpTo < NET.tick + NET.delay) { NET.sentUpTo++; net.send({ t: 'input', tick: NET.sentUpTo, frame: produceFrame() }); }
-  let g = 0;
-  while (NET.frameQ.has(NET.tick) && g++ < 90 && w) { const fr = NET.frameQ.get(NET.tick); NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; }
 }
 net.onOpen = () => { };
 net.onClose = () => { if (NET.mode === 'online') { ui.netMsg('Соединение с сервером потеряно.'); if (state === 'fight' || state === 'intro') leaveOnline(); } NET.inQueue = false; };
