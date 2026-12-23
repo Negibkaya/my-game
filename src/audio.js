@@ -1,5 +1,5 @@
 // Весь звук синтезируется на лету через WebAudio.
-let ctx, out, nb; export const audio = { on: true, x: 0, z: 0 };
+let ctx, out, nb; export const audio = { on: true, mute: false, x: 0, z: 0 };
 export function wake() { if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const c = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = .5; out.connect(c); c.connect(ctx.destination); nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch { ctx = null; } }
 function env(v, a, d, t) { const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(out); return g; }
 function tone(f, d, type = 'sine', v = .2, to = f, dl = 0) { const t = ctx.currentTime + dl, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); o.connect(env(v, .004, d, t)); o.start(t); o.stop(t + d + .05); }
@@ -17,4 +17,4 @@ const S = {
   win: v => [523, 659, 784, 1047].forEach((f, i) => tone(f, .35, 'triangle', .2 * v, f, i * .12)), lose: v => [392, 330, 262].forEach((f, i) => tone(f, .4, 'triangle', .16 * v, f, i * .16)), deny: v => tone(150, .09, 'square', .08 * v, 110),
 };
 const last = {};
-export function snd(n, x, z) { if (!ctx || !audio.on || !S[n]) return; const t = ctx.currentTime; if (t - (last[n] || -1) < (n === 'crumble' ? .16 : .045)) return; last[n] = t; let v = 1; if (x != null) v = Math.max(.12, 1 - Math.hypot(x - audio.x, z - audio.z) / 24); try { S[n](v); } catch { } }
+export function snd(n, x, z) { if (!ctx || !audio.on || audio.mute || !S[n]) return; const t = ctx.currentTime; if (t - (last[n] || -1) < (n === 'crumble' ? .16 : .045)) return; last[n] = t; let v = 1; if (x != null) v = Math.max(.12, 1 - Math.hypot(x - audio.x, z - audio.z) / 24); try { S[n](v); } catch { } }

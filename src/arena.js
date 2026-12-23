@@ -1,17 +1,19 @@
 // Разрушаемый остров из гексов. Arena — чистая логика (работает и без графики), ArenaView — отрисовка.
 import * as THREE from 'three';
+import * as D from './dmath.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const HEX = .8, SQ3 = Math.sqrt(3);
 const EXTRA = 3; // пустые кольца вокруг острова: там ледяная тропа может достроить землю
 
+const sq = v => v * v;
 export class Arena {
   constructor(rings, rnd = Math.random) {
     this.rings = rings; this.R = rings + EXTRA; this.tiles = []; this.map = new Map(); this.rnd = rnd; this.dirty = new Set(); this.active = new Set();
     this.version = 0; this.time = 0; this.front = rings + 3; this.shrinkStart = 40; this.sudden = false; this.onFall = () => { }; this.onWarn = () => { };
     const R = this.R, ph = rnd() * 9;
     for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
-      const x = HEX * SQ3 * (q + r / 2), z = HEX * 1.5 * r, d = Math.hypot(x, z) / (HEX * SQ3 * .955), a = Math.atan2(z, x);
-      const order = d + Math.sin(a * 3 + ph) * .7 + Math.sin(a * 7 + ph * 2) * .35 + (rnd() - .5) * .9;
+      const x = HEX * SQ3 * (q + r / 2), z = HEX * 1.5 * r, d = D.hypot(x, z) / (HEX * SQ3 * .955), a = D.atan2(z, x);
+      const order = d + D.sin(a * 3 + ph) * .7 + D.sin(a * 7 + ph * 2) * .35 + (rnd() - .5) * .9;
       const t = { i: this.tiles.length, q, r, x, z, d, order, hp: 2, state: order < rings + .3 ? 'solid' : 'void', t: 0, y: 0, vy: 0, rx: 0, rz: 0, wx: 0, wz: 0, foot: 0, ice: 0, seed: rnd() };
       if (t.state === 'void') t.hp = 0;
       this.tiles.push(t); this.map.set(q + ',' + r, t);
@@ -32,13 +34,13 @@ export class Arena {
   // amt=1 — трещина, 2 — сразу обрушить
   damage(x, z, r, amt = 1) {
     let n = 0;
-    for (const t of this.tiles) if (t.state === 'solid' && (t.x - x) ** 2 + (t.z - z) ** 2 < (r + .2) ** 2) { t.hp -= amt; n++; this.dirty.add(t); if (t.hp <= 0) this.drop(t, .22 + this.rnd() * .3); }
+    for (const t of this.tiles) if (t.state === 'solid' && sq(t.x - x) + sq(t.z - z) < sq(r + .2)) { t.hp -= amt; n++; this.dirty.add(t); if (t.hp <= 0) this.drop(t, .22 + this.rnd() * .3); }
     return n;
   }
   damageLine(x, z, dx, dz, len, w, amt) { for (const t of this.tiles) if (t.state === 'solid') { const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len && Math.abs(px * dz - pz * dx) < w) { t.hp -= amt; this.dirty.add(t); if (t.hp <= 0) this.drop(t, .15 + k * .03); } } }
-  shatterCracked(x, z, r) { let n = 0; for (const t of this.tiles) if (t.state === 'solid' && t.hp === 1 && (t.x - x) ** 2 + (t.z - z) ** 2 < r * r) { this.drop(t, .15 + Math.hypot(t.x - x, t.z - z) * .05); n++; } return n; }
+  shatterCracked(x, z, r) { let n = 0; for (const t of this.tiles) if (t.state === 'solid' && t.hp === 1 && sq(t.x - x) + sq(t.z - z) < r * r) { this.drop(t, .15 + D.hypot(t.x - x, t.z - z) * .05); n++; } return n; }
   freeze(x, z, r, dur) { // достроить лёд над пустотой
-    for (const t of this.tiles) if ((t.x - x) ** 2 + (t.z - z) ** 2 < r * r) {
+    for (const t of this.tiles) if (sq(t.x - x) + sq(t.z - z) < r * r) {
       if (t.state === 'void' || t.state === 'falling') { t.state = 'solid'; t.hp = 1; t.ice = dur; t.y = -.6; t.vy = 0; t.rx = t.rz = t.wx = t.wz = 0; t.rise = 1; this.active.add(t); this.version++; }
       else if (t.ice) t.ice = dur;
       this.dirty.add(t);
@@ -63,7 +65,7 @@ export class Arena {
   // шаг к цели по твёрдым плиткам (BFS), если напрямую — пропасть
   nextStep(x, z, gx, gz) {
     const s = this.tileAt(x, z), g = this.tileAt(gx, gz); if (!s || !g || s === g) return { x: gx, z: gz };
-    const d = Math.hypot(gx - x, gz - z), n = Math.ceil(d / .5); let clear = true;
+    const d = D.hypot(gx - x, gz - z), n = Math.ceil(d / .5); let clear = true;
     for (let i = 1; i <= n; i++) if (!this.solid(x + (gx - x) * i / n, z + (gz - z) * i / n)) { clear = false; break; }
     if (clear) return { x: gx, z: gz };
     const prev = new Map([[g, g]]), Q = [g];
@@ -125,7 +127,7 @@ export function skyPlane(th) {
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Cl = new THREE.Color(), Cr = new THREE.Color(), ICE = new THREE.Color('#a8e8ff');
 export class ArenaView {
   constructor(arena, th) {
-    this.a = arena; this.th = th; this.group = new THREE.Group(); const n = arena.tiles.length, rnd = arena.rnd;
+    this.a = arena; this.th = th; this.group = new THREE.Group(); const n = arena.tiles.length, rnd = Math.random;
     this.capMat = new THREE.MeshToonMaterial({});
     // бесшовная земля: шум по мировым координатам поверх instance-цвета плитки (зона plaza/path/cap), паттерн идёт через швы
     this.capMat.onBeforeCompile = s => {

@@ -1,6 +1,7 @@
 // Боты: выбор цели, безопасное движение по рушащемуся острову, уклонение, упреждение.
+import * as D from './dmath.js';
 import { HEROES } from './heroes.js';
-const hyp = Math.hypot;
+const hyp = D.hypot;
 export const LEVELS = {
   easy: { n: 'Новичок', react: .42, err: .95, dodge: .25, think: .55, use: .45, save: .45, atk: .55 },
   normal: { n: 'Боец', react: .24, err: .5, dodge: .6, think: .32, use: .75, save: .8, atk: .85 },
@@ -24,14 +25,14 @@ export class Bot {
   }
   notice(o) { let n = this.seen.get(o); if (n === undefined) { n = this.rnd() < this.L.dodge ? this.w.time + this.L.react : 1e9; this.seen.set(o, n); if (this.seen.size > 90) this.seen.delete(this.seen.keys().next().value); } return this.w.time >= n; }
   safePoint(rng, toward, sign = 1) { // лучшая точка приземления в радиусе
-    const { u, w } = this; let b = null, bs = 1e9; const c = w.arena.centroid(); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = rng * (.35 + .65 * ((i * .618) % 1)), x = u.x + Math.sin(a) * d, z = u.z + Math.cos(a) * d; let s = this.risk(x, z) + hyp(x - c.x, z - c.z) * .55; if (toward) s += hyp(x - toward.x, z - toward.z) * sign; if (s < bs) { bs = s; b = { x, z, s }; } } return b;
+    const { u, w } = this; let b = null, bs = 1e9; const c = w.arena.centroid(); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = rng * (.35 + .65 * ((i * .618) % 1)), x = u.x + D.sin(a) * d, z = u.z + D.cos(a) * d; let s = this.risk(x, z) + hyp(x - c.x, z - c.z) * .55; if (toward) s += hyp(x - toward.x, z - toward.z) * sign; if (s < bs) { bs = s; b = { x, z, s }; } } return b;
   }
   update(dt) {
     const { u, w, L } = this; if (u.dead) return; const A = w.arena;
     if (u.falling) { this.fallT += dt; u.mx = u.mz = 0; if (this.fallT > .12 + L.react && this.fallT < 5 && w.ready(u, 'B')) { this.fallT = 9; if (this.rnd() < L.save) { let b = null, bd = 1e9; for (const t of A.tiles) if (t.state === 'solid') { const d = hyp(t.x - u.x, t.z - u.z), s = d < 8.6 ? this.risk(t.x, t.z) + d * .8 : 1e9; if (s < bd) { bd = s; b = t; } } if (b) w.tryCast(u, 'B', b.x, b.z); } } return; }
     this.fallT = 0; this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = .6 + this.rnd() * 1.4; if (this.rnd() < .5) this.strafe *= -1; }
     this.atkT -= dt; this.think -= dt; if (this.think <= 0) { this.think = L.think * (.7 + this.rnd() * .6); this.pick(); if (w.live) this.abilities(); this.steer(); }
-    const t = this.tgt; if (t) { const p = u.channel ? { x: t.x + t.mvx * .15, z: t.z + t.mvz * .15 } : t; const k = 1 - Math.exp(-dt * (3 + 8 * (1 - L.err))); u.ax += (p.x - u.ax) * k; u.az += (p.z - u.az) * k; }
+    const t = this.tgt; if (t) { const p = u.channel ? { x: t.x + t.mvx * .15, z: t.z + t.mvz * .15 } : t; const k = 1 - D.exp(-dt * (3 + 8 * (1 - L.err))); u.ax += (p.x - u.ax) * k; u.az += (p.z - u.az) * k; }
     if (t && w.live && this.atkT <= 0 && w.ready(u, 'A')) { const ab = u.kit.A, d = hyp(t.x - u.x, t.z - u.z), r = ab.ai.k === 'melee' ? ab.rng + .1 : (ab.ai.rng || ab.rng) * .95, rn = w.props.find(p => p.rune && !p.dead), rd = rn ? hyp(rn.x - u.x, rn.z - u.z) : 1e9, useRune = rd < d + 1 && this.rnd() < L.use; if ((useRune ? rd : d) < r && t.invuln <= 0) { this.atkT = L.think * .5 + (1 - L.atk) * .8 * this.rnd(); const p = useRune ? rn : ab.ai.k === 'melee' ? t : this.lead(t, ab.ai.sp, ab.w); w.tryCast(u, 'A', p.x, p.z); } }
   }
   steer() {
@@ -40,7 +41,7 @@ export class Bot {
     const d = t ? hyp(gx - u.x, gz - u.z) : 9; let nav = null; if (t && d > want) { nav = A.nextStep(u.x, u.z, gx, gz); if (!nav) nav = c; }
     let bx = 0, bz = 0, bs = 1e9; const cur = this.risk(u.x, u.z, 1), cd = hyp(u.x - c.x, u.z - c.z);
     for (let i = -1; i < 16; i++) {
-      const a = i * Math.PI / 8, dx = i < 0 ? 0 : Math.sin(a), dz = i < 0 ? 0 : Math.cos(a); let s = i < 0 ? 1.5 : 0;
+      const a = i * Math.PI / 8, dx = i < 0 ? 0 : D.sin(a), dz = i < 0 ? 0 : D.cos(a); let s = i < 0 ? 1.5 : 0;
       for (const [k, wt] of [[.7, 1], [1.5, .8], [2.6, .35]]) s += this.risk(u.x + dx * k, u.z + dz * k, 1) * wt * (i < 0 ? 1 : 1);
       const nx = u.x + dx * 1.5, nz = u.z + dz * 1.5; s += (hyp(nx - c.x, nz - c.z) - cd) * Math.min(1.6, .35 + cd * .1) * (A.sudden ? 1.5 : 1);
       if (t) { if (nav && d > want + .5) s += (hyp(nx - nav.x, nz - nav.z) - hyp(u.x - nav.x, u.z - nav.z)) * 2.6; else { const nd = hyp(nx - gx, nz - gz); s += Math.abs(nd - want) * (melee ? 2 : 1.6); const l = d || 1; s -= (dx * (gz - u.z) / l - dz * (gx - u.x) / l) * this.strafe * (melee ? .5 : 1.6); } }

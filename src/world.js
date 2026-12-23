@@ -1,10 +1,11 @@
 // Боевая симуляция. Ничего не знает о графике: все визуальные вызовы идут через this.fx.
+import * as D from './dmath.js';
 import { HEROES, BLINK } from './heroes.js';
 export const ULT_AT = 25, SPEED = 5.9, KD = 5.2, FALL_DEATH = -13;
 // руны в центре: первая на 35 с боя, дальше каждые 45 с, типы чередуются (двойной урон, лечение, ...)
 export const RUNE_FIRST = 35, RUNE_EVERY = 45, RUNE_HP = 10, RUNE_HEAL = 50, RUNE_DOUBLE_T = 12;
 export const noFx = () => { const p = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : p, apply: () => p, set: () => true }); return p; };
-const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = D.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Unit {
   constructor(o) {
@@ -55,7 +56,7 @@ export class World {
     this.fx.death(u, cause); this.onKill(u, by, cause);
   }
   // ---------- примитивы способностей ----------
-  aim(u, x, z, ab) { let dx = x - u.x, dz = z - u.z, d = hyp(dx, dz); if (d < .01) { dx = Math.sin(u.face); dz = Math.cos(u.face); d = 1; } else { dx /= d; dz /= d; } if (ab?.pt && d > ab.rng) d = ab.rng; return { x: u.x + dx * d, z: u.z + dz * d, dx, dz, d }; }
+  aim(u, x, z, ab) { let dx = x - u.x, dz = z - u.z, d = hyp(dx, dz); if (d < .01) { dx = D.sin(u.face); dz = D.cos(u.face); d = 1; } else { dx /= d; dz /= d; } if (ab?.pt && d > ab.rng) d = ab.rng; return { x: u.x + dx * d, z: u.z + dz * d, dx, dz, d }; }
   proj(o) { const p = { y: .9, r: .3, sp: 13, rng: 9, dmg: 0, look: 'orb', c: HEROES[(o.u.own || o.u).hero].c, hits: new Set(), t: 0, go: 0, ...o }; p.own = o.u.own || o.u; const l = hyp(p.dx, p.dz); p.dx /= l; p.dz /= l; p.x ??= o.u.x + p.dx * .6; p.z ??= o.u.z + p.dz * .6; p.v = this.fx.proj(p); this.projs.push(p); return p; }
   area(o) { // круговой удар с предупреждением
     o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t = o.delay || 0; if (o.t > 0) { o.v = this.fx.tele(o.x, o.z, o.r, o.t, o.c, o.own); this.areas.push(o); } else this.boom(o); return o;
@@ -66,13 +67,13 @@ export class World {
     for (const p of this.props) if (hyp(p.x - o.x, p.z - o.z) < o.r + p.r * .5) this.hurtProp(p, 1, o.u, o.dmg || 1); o.done?.(n); return n;
   }
   cone(u, o) { // удар ближнего боя
-    const f = Math.atan2(o.dx, o.dz); let n = 0; this.fx.slash(u, f, o.rng, o.arc, o.c || HEROES[(u.own || u).hero].c);
-    for (const t of this.foes(u)) { if (t.y > 1.5) continue; const dx = t.x - u.x, dz = t.z - u.z, d = hyp(dx, dz); if (d > o.rng + t.r) continue; let a = Math.abs(Math.atan2(dx, dz) - f); if (a > Math.PI) a = Math.PI * 2 - a; if (a < o.arc / 2 + .25 || d < .8) if (this.hit(u, t, { dx: o.dx, dz: o.dz, ...o })) { n++; o.each?.(t); } }
+    const f = D.atan2(o.dx, o.dz); let n = 0; this.fx.slash(u, f, o.rng, o.arc, o.c || HEROES[(u.own || u).hero].c);
+    for (const t of this.foes(u)) { if (t.y > 1.5) continue; const dx = t.x - u.x, dz = t.z - u.z, d = hyp(dx, dz); if (d > o.rng + t.r) continue; let a = Math.abs(D.atan2(dx, dz) - f); if (a > Math.PI) a = Math.PI * 2 - a; if (a < o.arc / 2 + .25 || d < .8) if (this.hit(u, t, { dx: o.dx, dz: o.dz, ...o })) { n++; o.each?.(t); } }
     for (const p of this.props) { const dx = p.x - u.x, dz = p.z - u.z; if (hyp(dx, dz) < o.rng + p.r && dx * o.dx + dz * o.dz > 0) this.hurtProp(p, 1, u, o.dmg || 1); } return n;
   }
   line(u, x, z, dx, dz, len, w, o) { let n = 0; for (const t of this.foes(u)) { if (t.y > 1.8) continue; const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len + .3 && Math.abs(px * dz - pz * dx) < w + t.r * .8 && this.hit(u, t, { dx, dz, ab: true, ...o })) { n++; o.each?.(t); } } for (const p of this.props) { const px = p.x - x, pz = p.z - z, k = px * dx + pz * dz; if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1); } return n; }
-  dash(u, o) { const d = { hits: new Set(), sp: 17, ...o, left: o.dist }; u.dash = d; u.face = Math.atan2(o.dx, o.dz); u.vx = u.vz = 0; this.fx.snd('dash', u.x, u.z); return d; }
-  leap(u, o) { u.leap = { x0: u.x, z0: u.z, t: 0, h: 2, d: .45, ...o }; u.vx = u.vz = 0; u.dash = null; u.face = Math.atan2(o.x - u.x, o.z - u.z); this.fx.dust(u.x, u.z, 8); this.fx.snd('jump', u.x, u.z); }
+  dash(u, o) { const d = { hits: new Set(), sp: 17, ...o, left: o.dist }; u.dash = d; u.face = D.atan2(o.dx, o.dz); u.vx = u.vz = 0; this.fx.snd('dash', u.x, u.z); return d; }
+  leap(u, o) { u.leap = { x0: u.x, z0: u.z, t: 0, h: 2, d: .45, ...o }; u.vx = u.vz = 0; u.dash = null; u.face = D.atan2(o.x - u.x, o.z - u.z); this.fx.dust(u.x, u.z, 8); this.fx.snd('jump', u.x, u.z); }
   zone(o) { o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t; o.acc = 0; o.v = this.fx.zone(o); this.zones.push(o); return o; }
   wall(o) { o.own = o.u.own || o.u; o.T = o.t; o.v = this.fx.wall(o); this.walls.push(o); return o; }
   channel(u, d, o) { u.channel = { t: 0, d, mv: 0, ...o }; u.act = { n: o.act || 'chan', t: 0, w: d * .15, d: d * 1.15 }; if (o.inv) u.invuln = d + .05; }
@@ -105,7 +106,7 @@ export class World {
     return true;
   }
   start(u, k, ab, x, z) {
-    const a = this.aim(u, x, z, ab), [n, d] = ab.act || ['cast', .45], w = ab.w ?? .12; u.face = Math.atan2(a.dx, a.dz); u.act = { n, t: 0, w, d, alt: (u.alt = !u.alt) };
+    const a = this.aim(u, x, z, ab), [n, d] = ab.act || ['cast', .45], w = ab.w ?? .12; u.face = D.atan2(a.dx, a.dz); u.act = { n, t: 0, w, d, alt: (u.alt = !u.alt) };
     u.casting = { k, ab, x, z, t: w, mv: ab.mv ?? (k === 'A' ? .7 : .4) }; if (w > .3) this.fx.charge(u, w); if (ab.tele) this.fx.teleLine(u, ab.tele[0], ab.tele[1], w); if (w <= 0) this.fire(u);
   }
   fire(u) { const c = u.casting; u.casting = null; const a = this.aim(u, c.x, c.z, c.ab); this.fx.snd(c.ab.s || (c.k === 'A' ? 'shot' : 'cast'), u.x, u.z); c.ab.fn(this, u, a); if (c.k !== 'A') u.charged = true; }
@@ -133,9 +134,9 @@ export class World {
     if (u.act && (u.act.t += dt) > u.act.d) u.act = null;
     if (u.life && (u.life -= dt) <= 0) { this.endClone(u.own); return; }
     if (u.falling) { u.vy -= 13 * dt; u.y += u.vy * dt; u.x += u.vx * dt; u.z += u.vz * dt; u.vx *= .98; u.vz *= .98; if (u.y < FALL_DEATH) { if (u.own) this.endClone(u.own); else this.kill(u, null, 'fall'); } return; }
-    if (u.casting) { const c = u.casting; if (!u.own) { u.face = Math.atan2(c.x - u.x, c.z - u.z); } if ((c.t -= dt) <= 0) this.fire(u); }
+    if (u.casting) { const c = u.casting; if (!u.own) { u.face = D.atan2(c.x - u.x, c.z - u.z); } if ((c.t -= dt) <= 0) this.fire(u); }
     if (u.channel) { const c = u.channel; c.t += dt; c.tick?.(dt, c); if (u.channel === c && c.t >= c.d) { u.channel = null; u.invuln = 0; c.end?.(); } }
-    if (u.lift > 0) { u.lift -= dt; const k = 1 - u.lift / u.liftMax; u.y = Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.7; if (u.lift <= 0) { u.y = 0; u.liftEnd?.(); u.liftEnd = null; } u.x += u.vx * dt; u.z += u.vz * dt; u.vx *= .97; u.vz *= .97; return; }
+    if (u.lift > 0) { u.lift -= dt; const k = 1 - u.lift / u.liftMax; u.y = D.sin(Math.min(1, k * 1.15) * Math.PI) * 1.7; if (u.lift <= 0) { u.y = 0; u.liftEnd?.(); u.liftEnd = null; } u.x += u.vx * dt; u.z += u.vz * dt; u.vx *= .97; u.vz *= .97; return; }
     if (u.leap) { const L = u.leap; L.t += dt; const k = Math.min(1, L.t / L.d); u.x = L.x0 + (L.x - L.x0) * k; u.z = L.z0 + (L.z - L.z0) * k; u.y = L.h * 4 * k * (1 - k); if (k >= 1) { u.leap = null; u.y = 0; this.fx.dust(u.x, u.z, 10); L.land?.(); } return; }
     if (u.dash) {
       const D = u.dash, s = Math.min(D.left, D.sp * dt); u.x += D.dx * s; u.z += D.dz * s; D.left -= s; if (D.trail) this.fx.burst(u.x, .6, u.z, D.trail, 2, { sp: .8, l: .4, sz: .4 }); D.step?.();
@@ -143,9 +144,9 @@ export class World {
       if (this.collide(u) && !D.ghost) D.left = 0; if (D.left <= .001 && u.dash === D) { u.dash = null; D.end?.(); } if (u.dash) return;
     } else {
       const kn = hyp(u.vx, u.vz), ctl = 1 - Math.min(.85, kn / 9); let sp = u.speed * (u.slowT > 0 ? u.slowM : 1) * (u.hasteT > 0 ? u.hasteM : 1) * (u.casting ? u.casting.mv : u.channel ? u.channel.mv : 1);
-      if (u.stun > 0 || u.root > 0 || !this.live) sp = 0; const m = hyp(u.mx, u.mz), k = 1 - Math.exp(-dt * 16), n = m > 1 ? 1 / m : 1; u.mvx += (u.mx * n * sp - u.mvx) * k; u.mvz += (u.mz * n * sp - u.mvz) * k;
-      u.x += (u.mvx * ctl + u.vx) * dt; u.z += (u.mvz * ctl + u.vz) * dt; const f = Math.exp(-KD * dt); u.vx *= f; u.vz *= f; if (kn > 6) this.fx.burst(u.x, .15, u.z, '#d9cdb8', 1, { sp: .8, add: 0, l: .5, sz: .5 });
-      if (!u.casting && !u.channel && !u.act && m > .1 && u.stun <= 0) { let d = Math.atan2(u.mx, u.mz) - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * (1 - Math.exp(-dt * 14)); }
+      if (u.stun > 0 || u.root > 0 || !this.live) sp = 0; const m = hyp(u.mx, u.mz), k = 1 - D.exp(-dt * 16), n = m > 1 ? 1 / m : 1; u.mvx += (u.mx * n * sp - u.mvx) * k; u.mvz += (u.mz * n * sp - u.mvz) * k;
+      u.x += (u.mvx * ctl + u.vx) * dt; u.z += (u.mvz * ctl + u.vz) * dt; const f = D.exp(-KD * dt); u.vx *= f; u.vz *= f; if (kn > 6) this.fx.burst(u.x, .15, u.z, '#d9cdb8', 1, { sp: .8, add: 0, l: .5, sz: .5 });
+      if (!u.casting && !u.channel && !u.act && m > .1 && u.stun <= 0) { let d = D.atan2(u.mx, u.mz) - u.face; d = D.atan2(D.sin(d), D.cos(d)); u.face += d * (1 - D.exp(-dt * 14)); }
       this.collide(u);
     }
     if (!this.arena.footing(u.x, u.z)) { if ((u.coy += dt) > .07) { u.falling = true; u.vy = -1; u.vx = u.vx * .6 + u.mvx * .5; u.vz = u.vz * .6 + u.mvz * .5; this.interrupt(u); this.fx.snd('fall', u.x, u.z); if (u.own) this.endClone(u.own); } } else u.coy = 0;
@@ -154,7 +155,7 @@ export class World {
   projStep(p, dt) {
     p.t += dt; let end = false, sp = p.sp; const own = p.own;
     for (const z of this.zones) if (z.freezeProj && z.own !== own && hyp(p.x - z.x, p.z - z.z) < z.r) sp = 0;
-    if (p.homing && sp) { let b, bd = 9; for (const t of this.foes(own)) { const d = hyp(t.x - p.x, t.z - p.z), dot = ((t.x - p.x) * p.dx + (t.z - p.z) * p.dz) / (d || 1); if (d < bd && dot > .1 && !(t.invis > 0 && t.reveal <= 0)) { bd = d; b = t; } } if (b) { const a = Math.atan2(p.dx, p.dz); let d = Math.atan2(b.x - p.x, b.z - p.z) - a; d = Math.atan2(Math.sin(d), Math.cos(d)); const n = a + cl(d, -p.homing * dt, p.homing * dt); p.dx = Math.sin(n); p.dz = Math.cos(n); } }
+    if (p.homing && sp) { let b, bd = 9; for (const t of this.foes(own)) { const d = hyp(t.x - p.x, t.z - p.z), dot = ((t.x - p.x) * p.dx + (t.z - p.z) * p.dz) / (d || 1); if (d < bd && dot > .1 && !(t.invis > 0 && t.reveal <= 0)) { bd = d; b = t; } } if (b) { const a = D.atan2(p.dx, p.dz); let d = D.atan2(b.x - p.x, b.z - p.z) - a; d = D.atan2(D.sin(d), D.cos(d)); const n = a + cl(d, -p.homing * dt, p.homing * dt); p.dx = D.sin(n); p.dz = D.cos(n); } }
     if (p.back) { const dx = p.u.x - p.x, dz = p.u.z - p.z, d = hyp(dx, dz); p.dx = dx / d; p.dz = dz / d; if (d < .8 || own.dead) { p.catch?.(); return this.endProj(p, false); } }
     const st = sp * dt, ox = p.x, oz = p.z; p.x += p.dx * st; p.z += p.dz * st; p.go += st;
     for (const o of this.portals) if (!p.ported) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) if (hyp(p.x - a.x, p.z - a.z) < .8) { p.x = b.x; p.z = b.z; p.ported = 1; break; }
