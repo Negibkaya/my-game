@@ -1,4 +1,4 @@
-// 12 героев. fn(w, u, a): w — мир, u — кастер, a — прицел {x,z,dx,dz,d}.
+// 13 героев. fn(w, u, a): w — мир, u — кастер, a — прицел {x,z,dx,dz,d}.
 // pt — точка прицеливания ограничена дальностью rng; w — замах (сек); act — анимация; ai — подсказка ботам.
 import * as D from './dmath.js';
 import { segCross } from './world.js';
@@ -80,6 +80,15 @@ export const HEROES = {
       E: { n: 'Порыв', i: 'wind', cd: 7, w: .12, act: ['cast', .42], s: 'wind', rng: 7.5, d: 'Шквал сметает чужие снаряды и отбрасывает врага.', ai: { k: 'aim', sp: 15 }, fn: (w, u, a) => w.proj({ u, dx: a.dx, dz: a.dz, look: 'gust', sp: 15, r: .8, rng: 7.5, pierce: 1, eat: 1, dmg: 1, h: { kb: 4.2, ab: true, stun: .25 } }) },
       F: { n: 'Вихрь', i: 'tornado', cd: 8, w: .06, act: ['spin', .5], s: 'wind', rng: 2.9, d: 'Отталкивает всех рядом (1 урон) и ускоряет на 40% на 2,5 с.', ai: { k: 'self', r: 2.6 }, fn: (w, u) => { w.area({ u, x: u.x, z: u.z, r: 2.9, dmg: 1, kb: 4.5, kind: 'wind' }); w.haste(u.own || u, 1.4, 2.5); } },
       R: { n: 'Четыре ветра', i: 'fourarrows', cd: 17, w: .2, act: ['bow', .5], s: 'bow', rng: 11, d: 'Четыре взрывных стрелы туда, где курсор. Каждая: 2 урона, отброс, трещины.', ai: { k: 'aim', sp: 17 }, fn: (w, u) => w.channel(u, 1.5, { act: 'bow', mv: .45, n: 0, tick: (dt, c) => { if (c.t > c.n * .38 && c.n < 4) { c.n++; const a = w.aim(u, u.ax, u.az); u.face = D.atan2(a.dx, a.dz); u.act = { n: 'bow', t: .2, w: .2, d: .6 }; w.fx.snd('bow', u.x, u.z); w.proj({ u, dx: a.dx, dz: a.dz, look: 'bigarrow', sp: 18, r: .35, rng: Math.max(3, Math.min(12, a.d)), on: () => { }, end: p => w.area({ u: p.u, x: p.x, z: p.z, r: 1.8, dmg: 2, kb: 3.4, tile: 1, tr: 1, kind: 'wind' }) }); } } }) },
+    }
+  },
+  icarus: { hp: 52,
+    n: 'Икар', t: 'Пернатый феникс', c: '#ff9a5c', c2: '#ffd76a', role: 'Дальний бой · полёт и возрождение', hard: 3, speed: 1.04, kit: {
+      A: { n: 'Солнечное копьё', i: 'spear', cd: .6, w: .13, act: ['shoot', .42], s: 'throw', rng: 9.5, d: 'Копьё на 1,5 урона и лёгкое замедление. Попадание ускоряет тебя.', ai: { k: 'aim', sp: 19 }, fn: (w, u, a) => w.proj({ u, dx: a.dx, dz: a.dz, look: 'spear', sp: 19, r: .3, rng: 9.5, on: (t, p) => { w.hit(p.u, t, { dmg: 1.5, slow: [.8, 1] }); w.haste(u.own || u, 1.18, 1.2); } }) },
+      Q: { n: 'Веер жар-птицы', i: 'fan', cd: 5, w: .18, act: ['throw', .5], s: 'fire', rng: 8, d: 'Три огненных гребня веером: по 1,5 урона, пробивают насквозь и поджигают. Горящих сильно замедляет.', ai: { k: 'aim', sp: 15 }, fn: (w, u, a) => { for (const s of [-.28, 0, .28]) w.proj({ u, ...rot(a.dx, a.dz, s), look: 'crescent', sp: 15, r: .55, rng: 8, pierce: 1, on: (t, p) => { const b = t.burn > 0; w.hit(p.u, t, { dmg: 1.5, ab: true, slow: b ? [.5, 1.2] : null }); t.burn = 3; } }); } },
+      E: { n: 'Солнечное крыло', i: 'shield', cd: 9, w: .02, act: ['raise', .4], s: 'reflect', rng: 2.6, d: '1,5 с отражает снаряды. Включаясь, отталкивает всех рядом (1 урон) и ускоряет тебя.', ai: { k: 'self', r: 2.4, def: 1 }, fn: (w, u) => { u.reflect = 1.5; w.area({ u, x: u.x, z: u.z, r: 2.7, dmg: 1, kb: 4, kind: 'wind', c: '#ffb35c' }); w.haste(u.own || u, 1.2, 1.5); } },
+      F: { n: 'Полёт', i: 'jump', cd: 8, w: .1, act: ['leap', .5], rng: 8, pt: 1, move: 1, s: 'wind', d: 'Взлетаешь и перелетаешь в точку через пропасть. Приземление: порыв ветра — 1 урон и отброс.', ai: { k: 'gap' }, fn: (w, u, a) => w.leap(u, { x: a.x, z: a.z, h: 3, d: .85, land: () => w.area({ u, x: u.x, z: u.z, r: 2.2, dmg: 1, kb: 2.5, kind: 'wind' }) }) },
+      R: { n: 'Возрождение феникса', i: 'egg', cd: 19, w: .3, act: ['cast', .6], s: 'fire', rng: 0, d: '5 с сидишь в яйце феникса: неуязвим, но неподвижен. Вылупляешься со вспышкой: 3 урона, оглушение 1,2 с вокруг и +25% HP себе.', ai: { k: 'self', r: 6 }, fn: (w, u) => { if (u.own) return; u.eggT = 5; w.channel(u, 5, { act: 'cast', mv: 0, inv: 1, acc: 0, tick: (dt, c) => { c.acc += dt; if (c.acc > .18) { c.acc = 0; w.fx.burst(u.x, .5, u.z, '#ffb35c', 2, { sp: 1, up: 2, g: -.5 }); } }, stop: () => { u.eggT = 0; }, end: () => { if (u.eggT <= 0) return; u.eggT = 0; w.area({ u, x: u.x, z: u.z, r: 3.4, dmg: 3, stun: 1.2, kb: 3, kind: 'fire', c: '#ff9a3c' }); w.heal(u, u.max * .25); w.fx.burst(u.x, 1.2, u.z, '#ffd76a', 18, { sp: 5, up: 3 }); } }); } },
     }
   },
   eon: { hp: 52,

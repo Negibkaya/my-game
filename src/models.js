@@ -57,7 +57,7 @@ function inst(b, mats, shadow = true) {
   return g;
 }
 
-// ---------- 12 героев ----------
+// ---------- 13 героев ----------
 // Модель смотрит в +Z, правая рука — на стороне -X. Начало координат торса — таз, головы — шея, руки — плечо, кисти — ладонь.
 const limb = (r1, r2, l, c, n = 7) => C(r1, r2, l, n, c, 0, -l / 2, 0);
 const SPEC = {
@@ -144,6 +144,26 @@ const SPEC = {
     cape: { at: [0, .78, -.24], parts: [S(.12, '#e9793f', 0, 0, -.03), C(.1, .05, .34, 6, '#e9793f', 0, -.13, -.14, { r: [.6, 0, 0] }), K(.06, .3, 5, '#f79a5c', 0, -.36, -.27, { r: [3.14 + .4, 0, 0] })] },
     rest: { alx: -.7, ell: -.6, alz: .15, arx: -.1, elr: -.8, arz: -.15 },
   }),
+  icarus: () => ({
+    torso: [C(.17, .16, .34, 8, '#f2ead8', 0, .3, 0), C(.19, .34, .5, 8, '#e8b85a', 0, -.1, 0), C(.195, .2, .07, 8, '#a9713d', 0, .12, 0),
+      S(.07, '#ffb84a', 0, .36, .17, { g: 1.8, d: 0 }), S(.26, '#f7fcff', 0, .48, -.03, { d: 1, s: [1.25, .45, 1.1] }), B(.1, .16, .03, '#ffd76a', 0, .2, .34, { r: [-.3, 0, 0] })],
+    head: [S(.26, '#f3cfae', 0, .22, 0), ...eyes('#ff9a3c', .22, .25), S(.29, '#f7fcff', 0, .3, -.07, { s: [1, .95, 1] }),
+      ...[[-.14, .5, .12, -.5], [0, .58, .02, .05], [.14, .5, -.04, .6], [-.22, .42, -.12, -1], [.22, .42, -.13, 1.1]].map(([x, y, z, r]) => K(.09, .34, 4, '#ff8a3c', x, y, z, { r: [-.45, 0, -r] })),
+      T(.27, .025, '#e8b85a', 0, .34, 0, { r: [1.45, 0, 0] }), K(.05, .16, 4, '#ffd76a', 0, .44, .26, { g: 1.3 }),
+      ...[-1, 1].map(s => K(.05, .2, 4, '#f7fcff', s * .3, .22, -.02, { r: [0, 0, -s * 1.15] }))],
+    arm: s => [S(.11, '#f7fcff', 0, 0, 0), limb(.07, .08, .28, '#f2ead8')], fore: s => [C(.08, .13, .24, 7, '#e8b85a', 0, -.11, 0), S(.08, '#f3cfae', 0, -.3, 0)],
+    thigh: s => [limb(.08, .07, .3, '#f2ead8')], shin: s => [C(.075, .06, .26, 7, '#e8b85a', 0, -.12, 0), B(.13, .09, .25, '#a9713d', 0, -.27, .04), K(.05, .18, 4, '#f7fcff', 0, -.18, -.1, { r: [2.6, 0, 0] })],
+    weapon: [C(.028, .028, 1.5, 6, '#8a5a34', 0, 0, .1, { r: [1.57, 0, 0] }), K(.07, .34, 5, '#ffd76a', 0, 0, 1.02, { r: [1.57, 0, 0], g: 1.6 }),
+      K(.06, .26, 4, '#f7fcff', .08, -.05, .82, { r: [2.1, .4, 0] }), K(.06, .26, 4, '#f7fcff', -.08, .05, .82, { r: [-2.1, -.4, 0] }), K(.06, .22, 4, '#f7fcff', .06, .04, -.58, { r: [1.25, .3, 0] }), K(.06, .22, 4, '#f7fcff', -.06, -.04, -.58, { r: [-1.25, -.3, 0] })],
+    off: [C(.24, .26, .05, 10, '#e8b85a', 0, 0, .05, { r: [1.57, 0, 0] }), S(.09, '#ffe9b0', 0, 0, .11, { g: 1.2, d: 0 }), T(.24, .02, '#a9713d', 0, 0, .08)],
+    wings: s => [S(.19, '#f7fcff', s * .17, .08, -.02, { d: 1, s: [1.4, .55, .7] }),
+      K(.1, 1.25, 4, '#f7fcff', s * .54, .1, -.04, { r: [0, 0, -s * 1.35], s: [1, 1, .35] }),
+      K(.09, 1.05, 4, '#ffe9b0', s * .48, .18, -.11, { r: [0, 0, -s * 1.28], s: [1, 1, .35] }),
+      K(.08, .85, 4, '#f7fcff', s * .41, .24, -.17, { r: [0, 0, -s * 1.2], s: [1, 1, .35] }),
+      K(.06, .5, 4, '#ffd76a', s * .27, .15, -.08, { r: [0, 0, -s * 1.45], s: [1, 1, .4] }),
+      K(.05, .34, 4, '#ffb35c', s * 1.1, .18, -.08, { r: [0, 0, -s * 1.5], g: 1.5 })],
+    rest: { arx: -.35, elr: -.9, arz: -.35, alx: -.25, ell: -.7, alz: .3 },
+  }),
   eon: () => ({
     kind: 'float', hip: .62,
     torso: [C(.2, .17, .36, 8, '#3a3358', 0, .32, 0), C(.17, .36, .5, 8, '#4a4170', 0, -.08, 0), C(.36, .05, .4, 8, '#3a3358', 0, -.53, -.04, { r: [.12, 0, 0] }), T(.36, .03, '#e8b85a', 0, -.33, 0, { r: [1.57, 0, 0], n: 16 }), C(.27, .2, .14, 8, '#e8b85a', 0, .48, 0), C(.1, .02, .13, 6, '#ffe9b0', 0, .33, .2, { g: 1.2 }), C(.02, .1, .13, 6, '#ffb84a', 0, .2, .2, { g: 1.7 }),
@@ -187,7 +207,7 @@ const cache = {};
 function baked(id) {
   if (cache[id]) return cache[id];
   const s = SPEC[id](), f = k => s[k] ? bake(typeof s[k] === 'function' ? s[k](1) : s[k]) : null, f2 = k => s[k] ? [bake(s[k](1)), bake(s[k](-1))] : null;
-  return cache[id] = { s, torso: f('torso'), head: f('head'), weapon: f('weapon'), off: f('off'), arm: f2('arm'), fore: f2('fore'), thigh: f2('thigh'), shin: f2('shin'), leg: s.leg && bake(s.leg), cape: s.cape && bake(s.cape.parts), tail: s.tail && bake(s.tail.parts), orbit: s.orbit && bake(s.orbit.parts) };
+  return cache[id] = { s, torso: f('torso'), head: f('head'), weapon: f('weapon'), off: f('off'), arm: f2('arm'), fore: f2('fore'), thigh: f2('thigh'), shin: f2('shin'), wings: f2('wings'), leg: s.leg && bake(s.leg), cape: s.cape && bake(s.cape.parts), tail: s.tail && bake(s.tail.parts), orbit: s.orbit && bake(s.orbit.parts) };
 }
 
 const pivot = (parent, x, y, z, o) => { const g = new THREE.Group(); g.position.set(x, y, z); if (o) g.add(o); parent.add(g); return g; };
@@ -206,6 +226,7 @@ export class Rig {
     if (b.thigh) { const lg = (i, side) => { const a = pivot(this.root, side * hx, hip - .02, 0, inst(b.thigh[i], M)), k = pivot(a, 0, -tl, 0, inst(b.shin[i], M)); return [a, k]; };[this.legR, this.knR] = lg(0, -1);[this.legL, this.knL] = lg(1, 1); }
     if (b.leg) this.legs = [.7, 1.57, 2.44, -.7, -1.57, -2.44].map((a, i) => { const y = pivot(this.root, Math.sin(a) * .3, hip - .06, Math.cos(a) * .3); y.rotation.y = a; const p = pivot(y, 0, 0, 0, inst(b.leg, M)); p.userData = { a, ph: (i % 2) * Math.PI + (i > 2 ? Math.PI : 0) }; return p; });
     if (b.cape) { const c = s.cape.at; this.cape = pivot(this.body, c[0], c[1], c[2], inst(b.cape, M)); }
+    if (b.wings) { this.wingR = pivot(this.body, -.13, .48, -.17, inst(b.wings[1], M)); this.wingL = pivot(this.body, .13, .48, -.17, inst(b.wings[0], M)); this.wingSpread = 0; this.wingFlap = 0; }
     if (b.tail) { const c = s.tail.at; this.tails = Array.from({ length: s.tail.n }, (_, i) => { const t = pivot(this.body, c[0], c[1], c[2], inst(b.tail, M)); t.userData.k = i - (s.tail.n - 1) / 2; return t; }); }
     if (b.orbit) { this.orbit = Array.from({ length: s.orbit.n }, (_, i) => { const mats = s.orbit.tint ? { ...M, glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: s.orbit.tint[i] }) } : M; const g = inst(b.orbit, mats, false); this.root.add(g); return g; }); }
     this.root.scale.setScalar(this.scale);
@@ -225,6 +246,7 @@ export class Rig {
     P.lrx = -sw * am * run; P.llx = sw * am * run; P.kr = Math.max(0, Math.sin(this.ph - 1.3)) * 1.25 * run; P.kl = Math.max(0, -Math.sin(this.ph - 1.3)) * 1.25 * run;
     P.arx += sw * .55 * run; P.alx -= sw * .55 * run; P.tx += .2 * run; P.ty += sw * .14 * run; P.tz += (big ? .1 : .04) * sw * run; P.hx -= .12 * run; P.cape = .1 + run * .75 + Math.sin(t * 6) * .07 * (run + .4);
     if (this.spec.kind === 'float') { P.by += Math.sin(t * 2.3) * .07; P.tx += run * .25; P.cape += .2; }
+    if (this.wingR) { const wt = (st.air || st.fall) ? 1 : (st.act && (st.act.n === 'raise' || st.act.n === 'leap')) ? .55 : st.dash ? .4 : 0; this.wingSpread += (wt - this.wingSpread) * Math.min(1, dt * 7); this.wingFlap = this.wingSpread * (st.fall ? Math.sin(t * 22) * .3 : Math.sin(t * 15) * .38); }
     const a = st.act; let fast = 16;
     if (a && ACTS[a.n]) {
       const A = ACTS[a.n], k = a.w > 0 ? Math.min(1, a.t / a.w) : 1, s = a.t < a.w ? 0 : Math.min(1, (a.t - a.w) / Math.max(.01, a.d - a.w));
@@ -257,6 +279,7 @@ export class Rig {
     if (this.legR) { this.legR.rotation.x = J.lrx; this.legL.rotation.x = J.llx; this.knR.rotation.x = J.kr; this.knL.rotation.x = J.kl; this.legR.position.y = this.legL.position.y = this.hipY - .02 + J.by * .6; }
     if (this.legs) for (const p of this.legs) { const w = this.ph * 1.2 + p.userData.ph; p.rotation.x = -Math.max(0, Math.sin(w)) * .42 * this.run; p.rotation.y = Math.cos(w) * .3 * this.run; if (st.fall) p.rotation.x = Math.sin(t * 20 + p.userData.ph) * .5; }
     if (this.cape) this.cape.rotation.x = J.cape * .75;
+    if (this.wingR) { const w = this.wingSpread || 0, fl = this.wingFlap || 0, fold = 1 - w; this.wingR.rotation.set(0, -.35 * fold, .6 * fold - fl); this.wingL.rotation.set(0, .35 * fold, -.6 * fold + fl); }
     if (this.tails) for (const p of this.tails) p.rotation.set(-.15 + J.cape * -.12 + Math.sin(t * 3 + p.userData.k) * .1, p.userData.k * .55 + Math.sin(t * 2.6 + p.userData.k * 2) * .18, 0);
     if (this.orbit) { const o = this.spec.orbit; this.orbit.forEach((g, i) => { const a = t * o.sp + i / o.n * 6.283; g.position.set(Math.sin(a) * o.r, o.y + Math.sin(t * 2 + i * 2) * .1, Math.cos(a) * o.r); g.rotation.y = a; }); }
   }
@@ -304,6 +327,8 @@ const PSPEC = {
   skel: c => [S(.17, '#e9e2ca', 0, .52, 0), S(.035, c, -.06, .53, .15, { g: 2 }), S(.035, c, .06, .53, .15, { g: 2 }), C(.12, .08, .3, 6, '#d9d2ba', 0, .2, 0), B(.05, .3, .05, '#d9d2ba', -.08, -.1, .1, { r: [-.4, 0, 0] }), B(.05, .3, .05, '#d9d2ba', .08, -.1, -.08, { r: [.4, 0, 0] }), B(.05, .05, .32, '#d9d2ba', -.17, .28, .14), B(.05, .04, .5, '#8f9bb0', -.17, .34, .44), B(.26, .3, .04, '#39414f', .17, .22, .16)],
   hand: c => [C(.07, .09, .5, 6, '#d9d2ba', 0, .2, 0), S(.13, '#e9e2ca', 0, .52, 0, { d: 0 }), ...[-1.5, -.5, .5, 1.5].flatMap(i => [C(.03, .035, .26, 5, '#e9e2ca', i * .07, .7, .03, { r: [.25, 0, -i * .16] }), C(.018, .03, .2, 5, '#d9d2ba', i * .1, .88, .13, { r: [.9, 0, -i * .16] })]), S(.06, c, 0, .52, .1, { g: 1.8, d: 0 })],
   meteor: c => [S(.55, '#3c3350', 0, 0, 0, { d: 1 }), S(.46, c, 0, -.12, 0, { g: 1.8 }), S(.2, '#ffffff', .2, -.3, .2, { g: 1.6 })],
+  spear: c => [C(.03, .03, .85, 5, '#8a5a34', 0, 0, -.15, { r: [1.57, 0, 0] }), K(.08, .34, 5, c, 0, 0, .42, { r: [1.57, 0, 0], g: 1.7 }), S(.05, '#ffffff', 0, 0, .3, { g: 1.8, d: 0 }),
+    K(.07, .22, 4, '#f7fcff', .07, -.06, -.5, { r: [1.9, .4, 0] }), K(.07, .22, 4, '#f7fcff', -.07, .06, -.5, { r: [-1.9, -.4, 0] })],
 };
 const pc = {}, pm = { toon: toon(), glow: new THREE.MeshBasicMaterial({ vertexColors: true }), line: outlineMat(.02) }; pm.line.userData.shared = 1;
 export function projMesh(look, color) { const k = look + color; pc[k] ??= bake((PSPEC[look] || PSPEC.orb)(color)); return inst(pc[k], pm); }
