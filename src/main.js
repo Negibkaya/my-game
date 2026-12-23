@@ -97,21 +97,29 @@ function netNext(final) {
   state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase();
   ui.pickScreen({ phase: 'waitingNext', meId: NET.myId, isHost: NET.isHost, timeLeft: null, players: M.players.map((p, i) => ({ id: p.id || null, me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score })) });
 }
+function pumpHidden() { // вкладка свёрнута: rAF стоит, но onmessage работает — шагаем симуляцию прямо из обработчика кадров
+  if (NET.mode !== 'online' || state !== 'fight' || !w || !me) return;
+  fx.time = w.time;
+  let g = 0;
+  while (state === 'fight' && NET.frameQ.has(NET.tick) && g++ < 240) { const fr = NET.frameQ.get(NET.tick); NET.frameQ.delete(NET.tick); stepGame(STEP, fr); if (w) fx.update(STEP); NET.tick++; }
+  while (NET.sentUpTo < NET.tick + NET.delay) { NET.sentUpTo++; net.send({ t: 'input', tick: NET.sentUpTo, frame: { ...ZERO_F, ax: me.x, az: me.z } }); }
+}
 function onlineDrive(dt = 0) {
   if (state === 'fight' && w) {
-    // Ровный шаг 60 Гц: сетевые фреймы копятся в frameQ с запасом NET.delay и тратятся по одному, а не пачкой на весь RTT.
-    NET.acc = Math.min(STEP * 4, NET.acc + dt);
-    let g = 0;
-    while (NET.acc >= STEP && g++ < 3 && state === 'fight') {
+    NET.acc = Math.min(STEP * 20, (NET.acc || 0) + dt);
+    const t0 = performance.now(); let g = 0;
+    // шаг по времени dt, плюс быстрый догон бэклога в пределах бюджета 12 мс за кадр (на слабом FPS симуляция не отстаёт вечно)
+    while (state === 'fight' && (NET.acc >= STEP || NET.frameQ.size > Math.max(6, NET.delay + 2)) && g++ < 600 && performance.now() - t0 < 12) {
       const fr = NET.frameQ.get(NET.tick);
-      if (!fr) { // фрейм ещё не пришёл — ждём; если уже играем (не стартовая задержка RTT), растим буфер ввода
-        NET.stats.stallMs += dt * 1000;
-        if (NET.tick > 0 && NET.delay < 24) NET.delay++;
+      if (!fr) { // кадра ещё нет: копим статистику, понемногу растим задержку ввода (потолок 8 тиков ≈ 133 мс)
+        NET.stats.stallMs += dt * 1000; NET.calm = 0;
+        if (NET.tick > 0 && NET.delay < 8 && performance.now() - (NET.lastDelayUp || 0) > 1000) { NET.delay++; NET.lastDelayUp = performance.now(); }
         break;
       }
-      NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; NET.acc -= STEP;
+      NET.frameQ.delete(NET.tick); stepGame(STEP, fr); NET.tick++; if (NET.acc >= STEP) NET.acc -= STEP;
     }
     if (NET.acc > STEP * 2) NET.acc = STEP * 2;
+    if (NET.delay > 2) { NET.calm = (NET.calm || 0) + dt; if (NET.calm > 5) { NET.delay--; NET.calm = 0; } } else NET.calm = 0; // задержка убывает после 5 спокойных секунд
   }
   while (NET.sentUpTo < NET.tick + NET.delay) { NET.sentUpTo++; net.send({ t: 'input', tick: NET.sentUpTo, frame: produceFrame() }); }
 }
@@ -130,10 +138,10 @@ net.onMsg = m => {
   }
   if (m.t === 'roundStart') { NET.mode = 'online'; M = M || { round: 0, th: 0, goal: m.goal, players: [] }; M.round = m.round - 1; startRound(m); return; }
   if (m.t === 'frame') {
-    if (!Number.isInteger(m.tick) || m.tick < NET.tick || m.tick > NET.tick + 120) { NET.stats.dropped++; return; } // устаревший или слишком далёкий фрейм выкидываем
+    if (!Number.isInteger(m.tick) || m.tick < NET.tick) { NET.stats.dropped++; return; } // только устаревшие; будущие НЕ выкидываем — свёрнутая вкладка после возврата должна иметь весь бэклог
     NET.frameQ.set(m.tick, m.frames);
     if (NET.frameQ.size > NET.stats.maxQ) NET.stats.maxQ = NET.frameQ.size;
-    if (NET.frameQ.size > 180) for (const tk of NET.frameQ.keys()) if (tk < NET.tick) NET.frameQ.delete(tk);
+    if (document.hidden) pumpHidden();
     return;
   }
 };
