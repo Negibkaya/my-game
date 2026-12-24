@@ -1,8 +1,8 @@
 // Базовый баланс игры: то, что правит админ-панель (ник Negibkiy) и что кнопка
 // «Сохранить» делает базовым для всех следующих игр. Применяется к HEROES/BLINK
-// (hp, скорость, кд/замах/дальность способностей) и к CFG (поле, руны, множители урона).
-// Урон способностей зашит цифрами внутри их fn в heroes.js, поэтому правится
-// множителем на способность (CFG.dmg) — world.js умножает его в hit().
+// (hp, скорость, кд/замах/дальность способностей) и к CFG (поле, руны, множители на способность).
+// Цифры внутри fn способностей в heroes.js не трогаем: урон/радиус/отброс/скорость/
+// длительность правятся множителями на слот (CFG.mul) — world.js применяет их в примитивах.
 // ВНИМАНИЕ: этот модуль импортируется из цикла heroes<->world, поэтому HEROES
 // здесь нельзя читать на верхнем уровне — только лениво, после загрузки модулей.
 import { HEROES, HERO_IDS, BLINK } from './heroes.js';
@@ -11,17 +11,20 @@ export const SLOTS = ['A', 'Q', 'E', 'F', 'R'];
 export const CFG = {
   arena: { tileHp: 2, shrinkStart: 40, shrinkSpeed: 1, warnDelay: 1.9, ringsAdd: 0, propHp: 3 },
   runes: { hp: 10, heal: 50, doubleT: 12, first: 35, every: 45 },
-  dmg: {}, // [heroId][slot] -> множитель урона, по умолчанию 1
+  mul: {}, // [heroId][slot] -> {dmg, rad, kb, spd, dur} множители на способность, по умолчанию все 1
 };
-export const dmgMulFor = (hero, slot) => CFG.dmg?.[hero]?.[slot] ?? 1;
+export const PMUL_KEYS = ['dmg', 'rad', 'kb', 'spd', 'dur'];
+const PMUL1 = Object.freeze({ dmg: 1, rad: 1, kb: 1, spd: 1, dur: 1 });
+export const pmulFor = (hero, slot) => CFG.mul?.[hero]?.[slot] ?? PMUL1;
+export const dmgMulFor = (hero, slot) => pmulFor(hero, slot).dmg;
 
 const clone = o => JSON.parse(JSON.stringify(o));
 let _defaults = null;
 function snapshot() {
   const heroes = {};
   for (const id of HERO_IDS) {
-    const h = HEROES[id], e = { hp: h.hp || 54, speed: h.speed || 1, dmg: {}, cd: {}, w: {}, rng: {} };
-    for (const k of SLOTS) { e.dmg[k] = dmgMulFor(id, k); e.cd[k] = h.kit[k].cd; e.w[k] = h.kit[k].w ?? .12; e.rng[k] = h.kit[k].rng ?? 0; }
+    const h = HEROES[id], e = { hp: h.hp || 54, speed: h.speed || 1, mul: {}, cd: {}, w: {}, rng: {} };
+    for (const k of SLOTS) { e.mul[k] = { ...pmulFor(id, k) }; e.cd[k] = h.kit[k].cd; e.w[k] = h.kit[k].w ?? .12; e.rng[k] = h.kit[k].rng ?? 0; }
     heroes[id] = e;
   }
   return { heroes, blinkCd: BLINK.cd, arena: { ...CFG.arena }, runes: { ...CFG.runes } };
@@ -32,7 +35,7 @@ export function defaultBalance() { captureDefaults(); return clone(_defaults); }
 export function getBalance() { return snapshot(); }
 
 const R = { // [мин, макс] для sanity clamp: кривые значения из сети/файла не должны ломать игру
-  hp: [1, 1000], speed: [.2, 3], dmg: [0, 10], cd: [0, 120], w: [0, 5], rng: [0, 40], blinkCd: [0, 120],
+  hp: [1, 1000], speed: [.2, 3], dmg: [0, 10], rad: [.1, 5], kb: [0, 10], spd: [.1, 5], dur: [.1, 10], cd: [0, 120], w: [0, 5], rng: [0, 40], blinkCd: [0, 120],
   tileHp: [1, 10], shrinkStart: [0, 600], shrinkSpeed: [.1, 10], warnDelay: [.1, 20], ringsAdd: [-5, 8], propHp: [1, 100],
   runeHp: [1, 1000], runeHeal: [0, 1000], runeDoubleT: [0, 120], runeFirst: [1, 600], runeEvery: [1, 600],
 };
@@ -46,7 +49,8 @@ export function sanitizeBalance(inp) {
     out.heroes[id].hp = ci(s.hp, R.hp, d.heroes[id].hp);
     out.heroes[id].speed = cl(s.speed, R.speed, d.heroes[id].speed);
     for (const k of SLOTS) {
-      out.heroes[id].dmg[k] = cl(s.dmg?.[k], R.dmg, d.heroes[id].dmg[k]);
+      const legacyDmg = s.dmg?.[k]; // старый формат {dmg:{A:2}} принимаем как mul.dmg
+      for (const mk of PMUL_KEYS) out.heroes[id].mul[k][mk] = cl(s.mul?.[k]?.[mk] ?? (mk === 'dmg' ? legacyDmg : undefined), R[mk], d.heroes[id].mul[k][mk]);
       out.heroes[id].cd[k] = cl(s.cd?.[k], R.cd, d.heroes[id].cd[k]);
       out.heroes[id].w[k] = cl(s.w?.[k], R.w, d.heroes[id].w[k]);
       out.heroes[id].rng[k] = cl(s.rng?.[k], R.rng, d.heroes[id].rng[k]);
@@ -79,6 +83,6 @@ export function applyBalance(inp) {
   }
   BLINK.cd = b.blinkCd;
   Object.assign(CFG.arena, b.arena); Object.assign(CFG.runes, b.runes);
-  CFG.dmg = clone(Object.fromEntries(HERO_IDS.map(id => [id, { ...b.heroes[id].dmg }])));
+  CFG.mul = clone(Object.fromEntries(HERO_IDS.map(id => [id, b.heroes[id].mul])));
   return b;
 }
