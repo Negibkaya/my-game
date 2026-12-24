@@ -323,7 +323,7 @@ function updateRunePlate() {
   const p = w?.props?.find(q => q.rune && !q.dead);
   if (!p) { if (runePlateEl) runePlateEl.style.display = 'none'; return; }
   if (!runePlateEl) { runePlateEl = document.createElement('div'); runePlateEl.id = 'runeplate'; runePlateEl.innerHTML = '<b></b><div class="rh"><i></i></div>'; document.body.append(runePlateEl); runePlateEl._b = runePlateEl.querySelector('b'); runePlateEl._i = runePlateEl.querySelector('.rh i'); }
-  runePlateEl.style.display = ''; const pr = proj(p.x, 1.75, p.z); runePlateEl.style.transform = `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px)`;
+  runePlateEl.style.display = ''; const pr = proj(p.x, p.float ? 2.5 : 1.75, p.z); runePlateEl.style.transform = `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px)`;
   const hp = Math.max(0, Math.ceil(p.hp));
   if (runePlateEl._hp !== hp) { runePlateEl._hp = hp; runePlateEl._b.textContent = hp; runePlateEl._i.style.transform = `scaleX(${Math.max(0, p.hp / (p.max || CFG.runes.hp))})`; }
   if (runePlateEl._kind !== p.kind) { runePlateEl._kind = p.kind; runePlateEl._i.style.background = p.kind === 'runeHeal' ? '#7fe08a' : '#5fb4ff'; }

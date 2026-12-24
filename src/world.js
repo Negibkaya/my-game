@@ -83,8 +83,8 @@ export class World {
   spawnRune() {
     const old = this.props.find(p => p.rune && !p.dead); this.runeNext += CFG.runes.every;
     if (old) { old.dead = true; this.fx.propDie(old); }
-    const t = this.arena.tileAt(0, 0); if (!t || t.state === 'void' || t.state === 'falling') return;
-    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x: t.x, z: t.z, r: .5, hp: CFG.runes.hp, max: CFG.runes.hp, kind, rune: 1 };
+    const t = this.arena.tileAt(0, 0), x = t ? t.x : 0, z = t ? t.z : 0;
+    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x, z, r: .5, hp: CFG.runes.hp, max: CFG.runes.hp, kind, rune: 1, float: !this.arena.solid(x, z) }; // нет платформы под центром — руна парит и спавнится всё равно
     this.props.push(p); this.fx.runeSpawn(p);
   }
   runeBonus(p, src) { // бонус уходит нанёсшему последний удар; руна лечения не перелечивает (heal упирается в max)
@@ -124,7 +124,7 @@ export class World {
     for (const o of [...this.walls]) { o.t -= dt; if (o.block) for (const t of this.foes(o.u)) if (!t.leap && !t.falling) { const c = segNear(t.x, t.z, o); if (c.d < .75) { if (!o.hit.has(t)) { o.hit.add(t); this.hit(o.u, t, { dmg: 1, ab: true, root: .6 }); } const l = c.d || 1; t.x += (t.x - c.x) / l * (.75 - c.d); t.z += (t.z - c.z) / l * (.75 - c.d); } } o.v.update(dt, o); if (o.t <= 0) { this.walls.splice(this.walls.indexOf(o), 1); o.v.end(); } }
     for (const o of [...this.portals]) { o.t -= dt; for (const u of this.units) if (!u.dead && !u.falling && u.portT <= 0) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) if (hyp(u.x - a.x, u.z - a.z) < .75) { u.portT = 1.2; const vx = u.vx, vz = u.vz; this.teleport(u, b.x, b.z); u.vx = vx; u.vz = vz; break; } o.v.update(dt, o); if (o.t <= 0) { this.portals.splice(this.portals.indexOf(o), 1); o.v.end(); } }
     for (const p of [...this.projs]) this.projStep(p, dt);
-    for (const p of this.props) if (!p.dead && !this.arena.footing(p.x, p.z)) { p.dead = true; this.fx.propFall(p); }
+    for (const p of this.props) if (!p.dead && !p.rune && !this.arena.footing(p.x, p.z)) { p.dead = true; this.fx.propFall(p); } // руны не падают: парящая руна висит над пустотой
     if (this.live) this.arena.step(dt, L);
   }
   unitStep(u, dt) {

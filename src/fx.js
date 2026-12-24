@@ -60,7 +60,7 @@ export class FX {
   after(d, f) { this.tw(new THREE.Object3D(), d, k => { if (k >= 0) return; }); this.items[this.items.length - 1].done = f; }
   update(dt) {
     this.rt += dt;
-    for (const [p, o] of this.runeTops) { o.top.rotation.y += dt * 2.1 * o.dir; o.top.position.y = 1.05 + Math.sin(this.rt * 2.2 + p.x * 3 + p.z) * .12; if (o.grow < 1) { o.grow = Math.min(1, o.grow + dt * 2); o.g.scale.setScalar(Math.max(.01, (1 - (1 - o.grow) ** 3) * 1.15)); } }
+    for (const [p, o] of this.runeTops) { o.top.rotation.y += dt * 2.1 * o.dir; o.top.position.y = 1.05 + Math.sin(this.rt * 2.2 + p.x * 3 + p.z) * .12; if (o.float) o.g.position.y = .65 + Math.sin(this.rt * 1.6 + p.x * 2.1 + p.z * 1.3) * .13; if (o.grow < 1) { o.grow = Math.min(1, o.grow + dt * 2); o.g.scale.setScalar(Math.max(.01, (1 - (1 - o.grow) ** 3) * 1.15)); } }
     for (const [p, v] of this.propHits) { const m = this.props.get(p), nv = v - dt * 3.5; if (!m || nv <= 0) { this.propHits.delete(p); if (m) m.scale.setScalar(m.userData.bs || 1); continue; } this.propHits.set(p, nv); m.scale.setScalar((m.userData.bs || 1) * (1 + .16 * nv)); }
     for (let k = this.items.length; k--;) { const i = this.items[k]; i.t += dt; if (i.t >= i.d) { this.items.splice(k, 1); this.kill(i); i.done?.(); } else i.f?.(i.t / i.d, i.o, dt); }
     for (const t of this.trails) if (t.dead && !t.step(dt, this.cam, null)) { this.kill({ o: t.mesh }); this.trails.delete(t); }
@@ -471,7 +471,8 @@ export class FX {
       mk(G.tor, glow('#58b7ff', 1.5, .9), 0, 0, 0, { s: [.56, .56, .56], r: [1.1, 0, .3] }, top);
     }
     g.traverse(m => { if (m.material) m.material.userData.own = 1; });
-    this.g.add(g); this.props.set(p, g); this.runeTops.set(p, { top, g, dir: heal ? 1 : -1, grow: 0 });
+    if (p.float) g.position.y = .65;
+    this.g.add(g); this.props.set(p, g); this.runeTops.set(p, { top, g, dir: heal ? 1 : -1, grow: 0, float: !!p.float });
     this.wave(p.x, p.z, 2.4, c, .6); this.pillar(p.x, p.z, .8, c, .6, 5); this.burst(p.x, 1, p.z, c, 24, { sp: 4 }); snd('ult', p.x, p.z); this.on.runeSpawn?.(p);
   }
   runeBonus(p, s) { const c = p.kind === 'runeHeal' ? '#7dff9a' : '#6db7ff'; this.burst(p.x, 1, p.z, c, 22, { sp: 5 }); this.flash(p.x, 1, p.z, c, 3, .25); if (s) { this.wave(s.x, s.z, 1.6, c, .5); this.pillar(s.x, s.z, .7, c, .5, 5); this.spray(s.x, .5, s.z, 14, { c, tex: p.kind === 'runeHeal' ? T.plus : T.shard, sz: .35, sp: 1.5, up: 3.5, l: .9 }); } snd('ult', p.x, p.z); this.on.runeBonus?.(p, s); }
