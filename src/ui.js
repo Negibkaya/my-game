@@ -1,5 +1,5 @@
 import { HEROES, HERO_IDS, BLINK } from './heroes.js'; import { SCHEMES } from './input.js'; import { icon } from './icons.js'; import { LEVELS } from './ai.js'; import { ULT_AT } from './world.js';
-import { getBalance, sanitizeBalance, defaultBalance, SLOTS } from './balance.js';
+import { getBalance, sanitizeBalance, defaultBalance, SLOTS, pmRelevant } from './balance.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); const SL = ['A', 'Q', 'E', 'F', 'R', 'B']; const num = n => String(+n.toFixed(1)).replace('.', ',');
 export const PCOL = ['#7fe08a', '#ff6a55', '#5fb4ff', '#ffc94d', '#c48cff', '#ff9ad0'];
@@ -82,9 +82,10 @@ export class UI {
     const heroHtml = HERO_IDS.map((id, i) => {
       const h = HEROES[id], s = B.heroes[id];
       return `<details class="adm-h" ${i === 0 ? 'open' : ''}><summary><img alt="" src="${this.img[id] || ''}"><b style="color:${h.c}">${h.n}</b><span>${h.t}</span></summary><div class="adm-grid">${F(`heroes.${id}.hp`, 'HP', s.hp, 1)}${F(`heroes.${id}.speed`, 'Скорость передвижения ×', s.speed, .05)}</div>` +
-        SLOTS.map(k => `<div class="adm-ab"><b>${k} · ${esc(h.kit[k].n)}</b><div class="adm-grid">${F(`heroes.${id}.cd.${k}`, 'КД (с)', s.cd[k])}${F(`heroes.${id}.mul.${k}.dmg`, 'Урон ×', s.mul[k].dmg, .1)}${F(`heroes.${id}.mul.${k}.rad`, 'Радиус ×', s.mul[k].rad, .1)}${F(`heroes.${id}.mul.${k}.kb`, 'Отброс ×', s.mul[k].kb, .1)}${F(`heroes.${id}.mul.${k}.spd`, 'Скорость снаряда/рывка ×', s.mul[k].spd, .1)}${F(`heroes.${id}.mul.${k}.dur`, 'Длительность/задержка ×', s.mul[k].dur, .1)}${F(`heroes.${id}.w.${k}`, 'Замах (с)', s.w[k])}${F(`heroes.${id}.rng.${k}`, 'Дальность', s.rng[k])}</div></div>`).join('') + '</details>';
+        SLOTS.map(k => { const mf = { dmg: 'Урон ×', rad: 'Радиус ×', kb: 'Отброс ×', spd: 'Скорость снаряда/рывка/прыжка ×', dur: 'Длительность/задержка ×' };
+          return `<div class="adm-ab"><b>${k} · ${esc(h.kit[k].n)}</b><div class="adm-grid">${F(`heroes.${id}.cd.${k}`, 'КД (с)', s.cd[k])}${pmRelevant(id, k).map(mk => F(`heroes.${id}.mul.${k}.${mk}`, mf[mk], s.mul[k][mk], .1)).join('')}${F(`heroes.${id}.w.${k}`, 'Замах (с)', s.w[k])}${h.kit[k].pt ? F(`heroes.${id}.rng.${k}`, 'Дальность (до курсора)', s.rng[k]) : ''}</div></div>`; }).join('') + '</details>';
     }).join('');
-    const c = this.open(`<h2>Админ-панель</h2><p style="color:var(--dim)">Баланс, который кнопка «Сохранить» сделает базовым для следующих игр (в онлайне — для всех игроков).</p>
+    const c = this.open(`<h2>Админ-панель</h2><p style="color:var(--dim)">Баланс, который кнопка «Сохранить» сделает базовым для следующих игр (в онлайне — для всех игроков). У каждой способности показаны только параметры, которые на неё реально влияют.</p>
       <h3 class="adm-sec">Поле</h3><div class="adm-grid">${F('arena.ringsAdd', 'Начальные круги: ± к обычному', B.arena.ringsAdd, 1)}${F('arena.shrinkSpeed', 'Скорость распада ×', B.arena.shrinkSpeed)}${F('arena.shrinkStart', 'Распад начинается через (с)', B.arena.shrinkStart)}${F('arena.warnDelay', 'Задержка обрушения плитки (с)', B.arena.warnDelay)}${F('arena.tileHp', 'HP плитки', B.arena.tileHp, 1)}${F('arena.propHp', 'HP декора/пропсов', B.arena.propHp, 1)}</div>
       <h3 class="adm-sec">Руны (в центре поля)</h3><div class="adm-grid">${F('runes.hp', 'HP руны', B.runes.hp, 1)}${F('runes.heal', 'Лечение руны (+HP)', B.runes.heal, 1)}${F('runes.doubleT', 'Двойной урон руны (с)', B.runes.doubleT)}${F('runes.first', 'Первая руна через (с)', B.runes.first, 1)}${F('runes.every', 'Руны каждые (с)', B.runes.every, 1)}</div>
       ${F('blinkCd', 'Скачок (B): КД (с)', B.blinkCd)}

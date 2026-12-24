@@ -31,7 +31,7 @@ export class World {
     if (o.slow) { const [m, d] = o.slow; if (m <= t.slowM || t.slowT <= 0) { t.slowM = m; t.slowT = Math.max(t.slowT, d); } }
     if (o.shock) { t.shock = o.shock; t.shockBy = s; }
   }
-  haste(u, m, d) { u.hasteM = Math.max(u.hasteT > 0 ? u.hasteM : 1, m); u.hasteT = Math.max(u.hasteT, d); }
+  haste(u, m, d) { const pm = (u.own || u)._pmul; if (pm) d *= pm.dur; u.hasteM = Math.max(u.hasteT > 0 ? u.hasteM : 1, m); u.hasteT = Math.max(u.hasteT, d); }
   interrupt(u) { u.casting = null; if (u.channel) { const c = u.channel; u.channel = null; u.invuln = 0; c.stop?.(); } }
   hit(src, t, o) {
     const s = src.own || src; if (t.dead || t.own || t === s || t.invuln > 0 || t.y < -2) return false;
@@ -74,7 +74,7 @@ export class World {
   }
   line(u, x, z, dx, dz, len, w, o) { o.dmgMul ??= (u.own || u)._dmgMul; o._pmul ??= (u.own || u)._pmul; const pm = o._pmul; if (pm) { w *= pm.rad; o.kbMul ??= pm.kb; } let n = 0; for (const t of this.foes(u)) { if (t.y > 1.8) continue; const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len + .3 && Math.abs(px * dz - pz * dx) < w + t.r * .8 && this.hit(u, t, { dx, dz, ab: true, ...o })) { n++; o.each?.(t); } } for (const p of this.props) { const px = p.x - x, pz = p.z - z, k = px * dx + pz * dz; if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1); } return n; }
   dash(u, o) { o.dmgMul ??= (u.own || u)._dmgMul; o._pmul ??= (u.own || u)._pmul; const pm = o._pmul; if (pm && o.sp != null) o.sp *= pm.spd; const d = { hits: new Set(), sp: 17, ...o, left: o.dist }; u.dash = d; u.face = D.atan2(o.dx, o.dz); u.vx = u.vz = 0; this.fx.snd('dash', u.x, u.z); return d; }
-  leap(u, o) { u.leap = { x0: u.x, z0: u.z, t: 0, h: 2, d: .45, ...o }; u.vx = u.vz = 0; u.dash = null; u.face = D.atan2(o.x - u.x, o.z - u.z); this.fx.dust(u.x, u.z, 8); this.fx.snd('jump', u.x, u.z); }
+  leap(u, o) { const pm = (u.own || u)._pmul; if (pm) o.d = (o.d ?? .45) / pm.spd; u.leap = { x0: u.x, z0: u.z, t: 0, h: 2, d: .45, ...o }; u.vx = u.vz = 0; u.dash = null; u.face = D.atan2(o.x - u.x, o.z - u.z); this.fx.dust(u.x, u.z, 8); this.fx.snd('jump', u.x, u.z); }
   zone(o) { o.dmgMul ??= (o.u.own || o.u)._dmgMul; o.own = o.u.own || o.u; o._pmul ??= o.own._pmul; const pm = o._pmul; if (pm) { o.r *= pm.rad; o.t *= pm.dur; } o.c ??= HEROES[o.own.hero].c; o.T = o.t; o.acc = 0; o.v = this.fx.zone(o); this.zones.push(o); return o; }
   wall(o) { o.own = o.u.own || o.u; o._pmul ??= o.own._pmul; const pm = o._pmul; if (pm) { o.t *= pm.dur; const cx = (o.x1 + o.x2) / 2, cz = (o.z1 + o.z2) / 2; o.x1 = cx + (o.x1 - cx) * pm.rad; o.x2 = cx + (o.x2 - cx) * pm.rad; o.z1 = cz + (o.z1 - cz) * pm.rad; o.z2 = cz + (o.z2 - cz) * pm.rad; } o.T = o.t; o.v = this.fx.wall(o); this.walls.push(o); return o; }
   channel(u, d, o) { o.dmgMul ??= (u.own || u)._dmgMul; o._pmul ??= (u.own || u)._pmul; const pm = o._pmul; if (pm) d *= pm.dur; u.channel = { t: 0, d, mv: 0, ...o }; u.act = { n: o.act || 'chan', t: 0, w: d * .15, d: d * 1.15 }; if (o.inv) u.invuln = d + .05; }
@@ -90,7 +90,7 @@ export class World {
   runeBonus(p, src) { // бонус уходит нанёсшему последний удар; руна лечения не перелечивает (heal упирается в max)
     const s = src?.own || src; if (s && !s.dead) { if (p.kind === 'runeHeal') this.heal(s, CFG.runes.heal); else { s.doubleT = CFG.runes.doubleT; this.fx.text(s, 2, 'double', s); } } this.fx.runeBonus(p, s && !s.dead ? s : null);
   }
-  spawnClone(u, x, z, t) { this.endClone(u); const c = this.add({ hero: u.hero, name: '', own: u, x, z, face: u.face, hp: 20, life: t }); u.clone = c; this.fx.unit(c); this.fx.boom(x, z, 1.2, '#ff9a3c'); }
+  spawnClone(u, x, z, t) { if (u._pmul) t *= u._pmul.dur; this.endClone(u); const c = this.add({ hero: u.hero, name: '', own: u, x, z, face: u.face, hp: 20, life: t }); u.clone = c; this.fx.unit(c); this.fx.boom(x, z, 1.2, '#ff9a3c'); }
   endClone(u) { const c = u.clone; if (!c) return; u.clone = null; c.dead = true; c.gone = true; this.fx.unitGone(c); this.units.splice(this.units.indexOf(c), 1); }
 
   // ---------- применение ----------
@@ -120,7 +120,7 @@ export class World {
     const L = this.units.filter(u => !u.dead && !u.falling && !u.leap && u.y < 1 && !u.own);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || .01, o = a.r + b.r - d; if (o > 0) { const k = o / d / 2; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
     for (const o of [...this.areas]) { o.t -= dt; if (o.t <= 0) { this.areas.splice(this.areas.indexOf(o), 1); o.v?.end(); if (!(o.own.dead && o.chan)) this.boom(o); } }
-    for (const o of [...this.zones]) { o.t -= dt; if (o.follow) { o.x = o.follow.x; o.z = o.follow.z; } const dead = o.t <= 0 || (o.follow && o.follow.dead); if (!dead) { if (o.dmgMul != null) o.own._dmgMul = o.dmgMul; if (o._pmul) o.own._pmul = o._pmul; for (const t of this.foes(o.u)) if (t.y < 1.6 && !t.falling && hyp(t.x - o.x, t.z - o.z) < o.r + .2) o.on?.(t, dt); o.step?.(dt); } o.v.update(dt, o); if (dead) { this.zones.splice(this.zones.indexOf(o), 1); o.v.end(); o.end?.(); } }
+    for (const o of [...this.zones]) { o.t -= dt; if (o.follow) { o.x = o.follow.x; o.z = o.follow.z; } const dead = o.t <= 0 || (o.follow && o.follow.dead); if (!dead) { if (o.dmgMul != null) o.own._dmgMul = o.dmgMul; if (o._pmul) o.own._pmul = o._pmul; for (const t of this.foes(o.u)) if (t.y < 1.6 && !t.falling && hyp(t.x - o.x, t.z - o.z) < o.r + .2) o.on?.(t, dt); o.step?.(dt); } o.v.update(dt, o); if (dead) { this.zones.splice(this.zones.indexOf(o), 1); if (o._pmul) o.own._pmul = o._pmul; o.v.end(); o.end?.(); } }
     for (const o of [...this.walls]) { o.t -= dt; if (o.block) for (const t of this.foes(o.u)) if (!t.leap && !t.falling) { const c = segNear(t.x, t.z, o); if (c.d < .75) { if (!o.hit.has(t)) { o.hit.add(t); this.hit(o.u, t, { dmg: 1, ab: true, root: .6 }); } const l = c.d || 1; t.x += (t.x - c.x) / l * (.75 - c.d); t.z += (t.z - c.z) / l * (.75 - c.d); } } o.v.update(dt, o); if (o.t <= 0) { this.walls.splice(this.walls.indexOf(o), 1); o.v.end(); } }
     for (const o of [...this.portals]) { o.t -= dt; for (const u of this.units) if (!u.dead && !u.falling && u.portT <= 0) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) if (hyp(u.x - a.x, u.z - a.z) < .75) { u.portT = 1.2; const vx = u.vx, vz = u.vz; this.teleport(u, b.x, b.z); u.vx = vx; u.vz = vz; break; } o.v.update(dt, o); if (o.t <= 0) { this.portals.splice(this.portals.indexOf(o), 1); o.v.end(); } }
     for (const p of [...this.projs]) this.projStep(p, dt);
@@ -171,7 +171,7 @@ export class World {
     if (!end && p.go >= p.rng) { if (p.boom && !p.back) { p.back = true; p.hits.clear(); } else if (!p.back) end = true; }
     if (end) this.endProj(p, true); else p.v.update(dt, p);
   }
-  endProj(p, fx) { const i = this.projs.indexOf(p); if (i < 0) return; this.projs.splice(i, 1); p.v.end(fx); p.end?.(p); }
+  endProj(p, fx) { const i = this.projs.indexOf(p); if (i < 0) return; this.projs.splice(i, 1); if (p._pmul) p.own._pmul = p._pmul; p.v.end(fx); p.end?.(p); }
 }
 function segNear(x, z, w) { const dx = w.x2 - w.x1, dz = w.z2 - w.z1, k = cl(((x - w.x1) * dx + (z - w.z1) * dz) / (dx * dx + dz * dz), 0, 1), cx = w.x1 + dx * k, cz = w.z1 + dz * k; return { x: cx, z: cz, d: hyp(x - cx, z - cz) }; }
 export function segCross(ax, az, bx, bz, w) { const c = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px); return c(ax, az, bx, bz, w.x1, w.z1) * c(ax, az, bx, bz, w.x2, w.z2) < 0 && c(w.x1, w.z1, w.x2, w.z2, ax, az) * c(w.x1, w.z1, w.x2, w.z2, bx, bz) < 0; }

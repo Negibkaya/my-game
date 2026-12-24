@@ -17,6 +17,26 @@ export const PMUL_KEYS = ['dmg', 'rad', 'kb', 'spd', 'dur'];
 const PMUL1 = Object.freeze({ dmg: 1, rad: 1, kb: 1, spd: 1, dur: 1 });
 export const pmulFor = (hero, slot) => CFG.mul?.[hero]?.[slot] ?? PMUL1;
 export const dmgMulFor = (hero, slot) => pmulFor(hero, slot).dmg;
+// Какие множители реально влияют на спелл (по примитивам в его fn): админка показывает только их.
+// dmg — наносит урон; rad — радиус/размер (AoE, конус, линия, стена, радиус снаряда);
+// kb — есть отброс/притяжение в хитах; spd — есть снаряд, рывок или прыжок (скорость полёта);
+// dur — есть зона/стена/канал/задержка AoE, хест или жизнь клона.
+export const PMREL = {
+  volta: { A: 'dmg,rad,spd', Q: 'dmg,rad,dur', E: 'rad,dur', F: 'dmg,rad', R: 'dmg,rad,kb,dur' },
+  bazalt: { A: 'dmg,rad,kb', Q: 'dmg,rad,kb,spd', E: 'dmg,rad,kb', F: 'dmg,rad,spd', R: 'dmg,rad' },
+  kvaks: { A: 'dmg,rad', Q: 'dmg,rad,spd', E: 'dmg,rad', F: 'dmg,kb,spd', R: 'dmg,rad,dur' },
+  ineya: { A: 'dmg,rad,spd', Q: 'dmg,rad,dur', E: 'dmg,rad', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
+  kitsu: { A: 'dmg,rad,kb', Q: 'dmg,rad,spd', E: 'dmg,rad,spd', F: 'dmg,spd', R: 'dur' },
+  babah: { A: 'dmg,rad,kb,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,kb,spd', R: 'dmg,rad,kb,dur' },
+  noks: { A: 'dmg,rad,spd', Q: 'dmg,rad,spd', E: 'dmg,rad', F: 'spd', R: 'dur' },
+  silfa: { A: 'dmg,rad,spd,dur', Q: 'dmg,rad,kb,spd', E: 'dmg,rad,kb,spd', F: 'dmg,rad,kb,dur', R: 'dmg,rad,kb,spd,dur' },
+  icarus: { A: 'dmg,rad,spd,dur', Q: 'dmg,rad,spd', E: 'dmg,rad,kb,dur', F: 'dmg,rad,kb,spd', R: 'dmg,rad,kb,dur' },
+  eon: { A: 'dmg,rad,spd', Q: 'dmg,rad,spd', E: 'dmg,rad,kb', F: 'spd', R: 'rad,dur' },
+  mortis: { A: 'dmg,rad,kb', Q: 'dmg,rad,kb,spd', E: 'rad,dur', F: 'dmg,kb,spd', R: 'dmg,rad' },
+  klats: { A: 'dmg,rad,spd', Q: 'dmg,rad', E: '', F: 'dmg,rad,kb', R: 'dmg,rad,dur' },
+  oro: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
+};
+export const pmRelevant = (hero, slot) => (PMREL[hero]?.[slot] || '').split(',').filter(Boolean);
 
 const clone = o => JSON.parse(JSON.stringify(o));
 let _defaults = null;
