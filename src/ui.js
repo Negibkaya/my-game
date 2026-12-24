@@ -57,24 +57,22 @@ export class UI {
   // ---------- тренировочное лобби: герой против манекенов вживую
   // слева сверху — «Предпоказ» вкл/выкл: вкл = автопоказ способностей по кругу, выкл = обычный режим как в игре
   lab(hero, state, on) {
-    this.clear(); const h = HEROES[hero];
+    this.lob?.remove(); this.lob = null; this.close(); // боевой HUD (ui.battle) не сносим — он рисует плашки и док HP
+    const h = HEROES[hero], L = SCHEMES[this.S.scheme].lab;
     const tg = (k, n) => `<button class="tg ${state[k] ? 'on' : ''}" data-t="${k}">${n}</button>`;
     const l = this.lob = $(`<div id="lab" style="--hc:${h.c}">
       <button class="tg labprev ${state.auto ? 'on' : ''}" title="Предпоказ: герой сам показывает способности. Выключи — и играй как в бою: WASD, мышь, клавиши">Предпоказ: ${state.auto ? 'вкл' : 'выкл'}</button>
       <div class="lab-heroes">${HERO_IDS.map(id => `<button class="hc ${id === hero ? 'on' : ''}" data-h="${id}" style="--hc:${HEROES[id].c}" title="${HEROES[id].n}"><img alt="" src="${this.img[id]}"><b>${HEROES[id].n}</b></button>`).join('')}</div>
-      <div class="lab-title"><h2>${h.n}</h2><p>${h.t}</p></div>
       <div class="lab-opts">${tg('slow', 'Замедление')}${tg('close', 'Крупный план')}${tg('shoot', 'Обстрел')}<button class="tg exit">← Выйти</button></div>
-      <div class="lab-bar">${['A', 'Q', 'E', 'F', 'R'].map(k => { const a = h.kit[k]; return `<button class="lab-ab ${k === 'R' ? 'ult' : ''}" data-k="${k}"><span class="ic">${icon(a.i)}</span><span class="tx"><b>${a.n}</b><kbd>${k === 'A' ? 'ЛКМ' : SCHEMES[this.S.scheme].lab[k]}</kbd></span></button>`; }).join('')}<p class="lab-desc">Нажми на способность или её клавишу. WASD — ходить, Esc — выйти.</p></div></div>`);
+      <div class="lab-info"><h2>${h.n}</h2><div class="ttl">${h.t}</div><div class="role">${h.role} · ${h.hp || 54} HP · ${['', 'легко освоить', 'средняя сложность', 'сложный'][h.hard]}</div>${['A', 'Q', 'E', 'F', 'R'].map(k => { const a = h.kit[k]; return `<button class="ab ${k === 'R' ? 'ult' : ''}" data-k="${k}"><span class="ic">${icon(a.i)}</span><span><h3><kbd>${L[k]}</kbd>${a.n}<small>${k === 'A' ? 'ЛКМ' : num(a.cd) + ' с'}</small></h3><p>${a.d}</p></span></button>`; }).join('')}<p class="lab-hint">Клик по способности или её клавиша — каст. WASD — ходить, Esc — выйти.</p></div></div>`);
     this.r.append(l);
     l.querySelector('.lab-heroes').onclick = e => { const b = e.target.closest('.hc'); if (b) on.hero(b.dataset.h); };
     l.querySelector('.lab-opts').onclick = e => { const b = e.target.closest('.tg'); if (!b) return; if (b.classList.contains('exit')) return on.exit(); b.classList.toggle('on'); on.toggle(b.dataset.t); };
     const prev = l.querySelector('.labprev');
     prev.onclick = () => { on.toggle('auto'); const on2 = prev.classList.toggle('on'); prev.textContent = `Предпоказ: ${on2 ? 'вкл' : 'выкл'}`; };
-    const bar = l.querySelector('.lab-bar'), desc = l.querySelector('.lab-desc');
-    bar.onclick = e => { const b = e.target.closest('.lab-ab'); if (b) { on.cast(b.dataset.k); b.blur(); } };
-    bar.onmouseover = e => { const b = e.target.closest('.lab-ab'); if (b) desc.textContent = h.kit[b.dataset.k].d; };
+    l.querySelector('.lab-info').onclick = e => { const b = e.target.closest('.ab'); if (b) { on.cast(b.dataset.k); b.blur(); } };
   }
-  labFlash(k) { const b = this.lob?.querySelector(`.lab-ab[data-k="${k}"]`); if (!b || k === 'B') return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); const d = this.lob.querySelector('.lab-desc'), a = HEROES[this.lob.querySelector('.lab-heroes .on').dataset.h].kit[k]; if (d && a) d.textContent = a.d; }
+  labFlash(k) { const b = this.lob?.querySelector(`.lab-info .ab[data-k="${k}"]`); if (!b || k === 'B') return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }
   // ---------- админ-панель: только при нике Negibkiy, кнопка — над «Настройки» в главном меню
   isAdmin() { return (this.S.name || '').trim().toLowerCase() === 'negibkiy'; }
   refreshAdmin() { const slot = this.r.querySelector('#adminslot'); if (!slot) return; slot.innerHTML = this.isAdmin() ? '<button class="mbtn adminbtn" data-a="admin">Админ-панель</button>' : ''; const b = slot.querySelector('button'); if (b) b.onclick = () => this.on.menu('admin'); }

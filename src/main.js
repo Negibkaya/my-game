@@ -81,7 +81,7 @@ input.onKey = c => { if (state === 'lab' && c === 'Escape') { exitLab(); return 
 input.onFocus = on => ui.focus(on || state === 'lobby' || state === 'result' || paused);
 function pause() { if (NET.mode === 'online') { ui.ban('В онлайне паузы нет', '', 1200); return; } paused = true; input.active = false; ui.pause(); }
 ui.on = {
-  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
+  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (state === 'lab') { LB.manual = 0; labCast(k); snd('ui'); return; } if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
   start() { if (NET.mode === 'online') { if (NET.isHost && NET.roomSt?.phase === 'pick') net.send({ t: 'startPick' }); return; } wake(); snd('go'); store.set(S); ui.focus(true); if (M) startRound(); else newMatch(); }, resume() { paused = false; input.active = true; ui.close(); canvas.focus({ preventScroll: true }); }, quit() { if (NET.mode === 'online') leaveOnline(); else { M = null; toLobby(); } }, next(final) { if (NET.mode === 'online') { netNext(final); return; } if (final) M = null; toLobby(); },
 };
 function toLobby() { if (!M) { toMenu(); return; } state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(M); }
@@ -125,37 +125,13 @@ function startLab(hero = S.hero, from = 'menu') {
   for (const v of views.values()) { v.live = true; v.g.visible = true; }
   const keep = LB || { auto: true, slow: false, close: false, shoot: false };
   LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0, clock: 0, healT: 10 };
-  buildLabPlates();
-  w.live = true; state = 'lab'; paused = false; input.active = true; input.armed = null; pressQ.length = 0; hbufs.clear(); zoom = 1; ui.show = false; cen.set(0, 0, 0); camP.x = 0; document.body.classList.add('play');
+  w.live = true; state = 'lab'; paused = false; input.active = true; input.armed = null; pressQ.length = 0; hbufs.clear(); zoom = 1; ui.show = true; cen.set(0, 0, 0); camP.x = 0; document.body.classList.add('play');
+  ui.battle(M, me); ui.hud.classList.add('labhud'); // боевой HUD: плашки юнитов + док с HPNow игрока; лишнее (счёт/часы) прячет CSS
   ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
 }
 function exitLab() {
-  labPlatesEl?.remove(); labPlatesEl = null; labPlates.clear();
   if (labFrom === 'lobby') { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
   else toMenu();
-}
-// плашки HP/состояний над юнитами в лабе (как в бою, но отдельным лёгким слоем поверх #lab)
-let labPlatesEl = null; const labPlates = new Map();
-function buildLabPlates() {
-  labPlatesEl?.remove(); labPlates.clear();
-  labPlatesEl = document.createElement('div'); labPlatesEl.id = 'labplates'; document.getElementById('ui').append(labPlatesEl);
-  for (const u of w.units) { if (u.own) continue; const el = document.createElement('div'); el.className = 'np'; el.innerHTML = `<span class="s"></span><span class="nm"></span><div class="h"><i></i></div>`; labPlatesEl.append(el); labPlates.set(u, { el, s: el.querySelector('.s'), nm: el.querySelector('.nm'), i: el.querySelector('.h i') }); }
-}
-function updateLabPlates() {
-  if (!labPlatesEl) return;
-  for (const u of w.units) {
-    if (u.own) continue; const o = labPlates.get(u); if (!o) continue;
-    const vis = !u.dead && !u.falling && !u.hidden && !(u !== me && u.invis > 0 && u.reveal <= 0);
-    if (o.v !== vis) { o.v = vis; o.el.style.display = vis ? '' : 'none'; }
-    if (!vis) continue;
-    const p = proj(u.x, 2.35 + u.y, u.z); o.el.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - 40).toFixed(1)}px)`;
-    const hp = Math.max(0, u.hp / u.max).toFixed(3);
-    if (o.hp !== hp) { o.hp = hp; o.i.style.transform = `scaleX(${hp})`; }
-    const nm = `${u === me ? 'Ты' : HEROES[u.hero].n} · ${Math.max(0, Math.ceil(u.hp))}`;
-    if (o.nmT !== nm) { o.nmT = nm; o.nm.textContent = nm; }
-    const s = u.stun > 0 ? (u.ice ? 'Лёд' : u.lift > 0 ? 'Невесомость' : 'Оглушение') : u.root > 0 ? 'Обездвижен' : u.sil > 0 ? 'Немота' : u.disarm > 0 ? 'Без атаки' : u.slowT > 0 && u.slowM < .75 ? 'Замедление' : u.burn > 0 ? 'Горит' : u.frost > 0 ? 'Заморозка' : '';
-    if (o.st !== s) { o.st = s; o.s.textContent = s; }
-  }
 }
 // остров в лабе сам восстанавливается: повреждённые плитки лечатся, рухнувшие встают через 5 с
 function labRestoreTiles() {
@@ -348,7 +324,7 @@ function tick(now) {
     if (NET.mode === 'online' && state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
     if (NET.mode === 'online' && state === 'fight') netPlay(dt);
     else { acc += dt * (ff ? 5 : 1) * (state === 'lab' && LB?.slow ? .3 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
-    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (state === 'lab') updateLabPlates(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
+    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
   }
   sky.userData.mat.uniforms.t.value += dt; sky.position.x = cam.position.x * .5; render();
   // автоподстройка качества
@@ -356,5 +332,5 @@ function tick(now) {
 }
 input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
-function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (state === 'lab') updateLabPlates(); if (ui.np) ui.frame(w, proj, input.armed); } }
+function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
 window.__g = { renderer, cam, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
