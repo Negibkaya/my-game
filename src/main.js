@@ -154,11 +154,28 @@ function stepLab(dt) {
   w.step(dt);
 }
 function labCamera(dt) {
-  const foes = w.units.filter(u => u !== me && !u.own), f = foes[1], k = 1 - Math.exp(-dt * 4);
-  const tx = LB.close ? me.x : me.x * .45 + f.x * .55, tz = LB.close ? me.z : me.z * .45 + f.z * .55; cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k;
-  const fit = Math.max(1, 1.25 / (W / H)), D = (LB.close ? 18 : 29) * zoom * fit; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 4));
-  const dist = camP.x, pitch = LB.close ? .62 : .8, sh = fx.sh * fx.sh * .4, t = performance.now() * .03;
-  cam.position.set(cen.x + Math.cos(pitch) * dist * Math.SQRT1_2 + Math.sin(t * 1.7) * sh, Math.sin(pitch) * dist + Math.sin(t * 2.3) * sh, cen.z + Math.cos(pitch) * dist * Math.SQRT1_2); cam.lookAt(cen.x, .7, cen.z); cam.setViewOffset(W, H, W > 900 ? -W * .06 : 0, H * .07, W, H); audio.x = cen.x; audio.z = cen.z;
+  // крупный план — как был, не зависит от предпоказа
+  if (LB.close) {
+    const k = 1 - Math.exp(-dt * 4), D = 18 * zoom * Math.max(1, 1.25 / (W / H));
+    cen.x += (me.x - cen.x) * k; cen.z += (me.z - cen.z) * k; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 4));
+    const dist = camP.x, pitch = .62, sh = fx.sh * fx.sh * .4, t = performance.now() * .03;
+    cam.position.set(cen.x + Math.cos(pitch) * dist * Math.SQRT1_2 + Math.sin(t * 1.7) * sh, Math.sin(pitch) * dist + Math.sin(t * 2.3) * sh, cen.z + Math.cos(pitch) * dist * Math.SQRT1_2); cam.lookAt(cen.x, .7, cen.z); cam.setViewOffset(W, H, W > 900 ? -W * .06 : 0, H * .07, W, H); audio.x = cen.x; audio.z = cen.z;
+    return;
+  }
+  if (LB.auto) { // предпоказ: близкая камера между героем и манекеном — кадрирование для обзоров спеллов
+    const foes = w.units.filter(u => u !== me && !u.own), f = foes[1], k = 1 - Math.exp(-dt * 4);
+    cen.x += (me.x * .45 + f.x * .55 - cen.x) * k; cen.z += (me.z * .45 + f.z * .55 - cen.z) * k;
+    const fit = Math.max(1, 1.25 / (W / H)), D = 29 * zoom * fit; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 4));
+    const dist = camP.x, pitch = .8, sh = fx.sh * fx.sh * .4, t = performance.now() * .03;
+    cam.position.set(cen.x + Math.cos(pitch) * dist * Math.SQRT1_2 + Math.sin(t * 1.7) * sh, Math.sin(pitch) * dist + Math.sin(t * 2.3) * sh, cen.z + Math.cos(pitch) * dist * Math.SQRT1_2); cam.lookAt(cen.x, .7, cen.z); cam.setViewOffset(W, H, W > 900 ? -W * .06 : 0, H * .07, W, H); audio.x = cen.x; audio.z = cen.z;
+    return;
+  }
+  // предпоказ выкл: обычный режим как в игре — та же камера, что в бою (camera())
+  let tx, tz; const p = aim(); tx = me.x + Math.max(-5, Math.min(5, p.x - me.x)) * .16; tz = me.z + Math.max(-5, Math.min(5, p.z - me.z)) * .16; if (me.falling) { tx = me.x; tz = me.z; }
+  const k = 1 - Math.exp(-dt * 6); cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k;
+  const D = (W / H < 1 ? 56 : 44) * zoom; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 3));
+  const d = camP.x, sh = fx.sh * fx.sh * .55, t = performance.now() * .03, pitch = .88;
+  cam.clearViewOffset(); cam.position.set(cen.x + Math.cos(pitch) * d * Math.SQRT1_2, Math.sin(pitch) * d, cen.z + Math.cos(pitch) * d * Math.SQRT1_2); cam.lookAt(cen.x, .4, cen.z); cam.position.x += Math.sin(t * 1.7) * sh; cam.position.y += Math.sin(t * 2.3) * sh; cam.position.z += Math.cos(t * 1.9) * sh; audio.x = cen.x; audio.z = cen.z;
 }
 // ---------- онлайн: экраны, сеть, lockstep
 function netName() { let n = (S.name || '').trim().slice(0, 16); if (!n) { n = 'Игрок-' + Math.floor(Math.random() * 9000 + 1000); S.name = n; store.set(S); } return n; }
@@ -276,7 +293,7 @@ function camera(dt) {
   if (state === 'intro') { tx *= .8; tz *= .8; } if (state === 'over' && a[0]) { tx = a[0].x; tz = a[0].z; } const k = 1 - Math.exp(-dt * 6); cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k; const D = (state === 'over' ? 34 : state === 'intro' ? 56 - Math.min(8, st * 3) : W / H < 1 ? 56 : 44) * zoom; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 3)); const d = camP.x, sh = fx.sh * fx.sh * .55, t = performance.now() * .03, pitch = .88;
   cam.clearViewOffset(); cam.position.set(cen.x + Math.cos(pitch) * d * Math.SQRT1_2, Math.sin(pitch) * d, cen.z + Math.cos(pitch) * d * Math.SQRT1_2); cam.lookAt(cen.x, .4, cen.z); cam.position.x += Math.sin(t * 1.7) * sh; cam.position.y += Math.sin(t * 2.3) * sh; cam.position.z += Math.cos(t * 1.9) * sh; audio.x = cen.x; audio.z = cen.z;
 }
-addEventListener('wheel', e => { if (state === 'fight') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
+addEventListener('wheel', e => { if (state === 'fight' || state === 'lab') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
 const dbg = { hold: false }; let prev = 0, slow = 0, nf = 0; const STEP = 1 / 60;
 function render() { grade.uniforms.hit.value = fx.sh * fx.sh; if (S.gfx === 'low') renderer.render(scene, cam); else composer.render(); }
 function tick(now) {
@@ -295,4 +312,4 @@ function tick(now) {
 input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
 function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
-window.__g = { renderer, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
+window.__g = { renderer, cam, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
