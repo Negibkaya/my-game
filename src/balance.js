@@ -57,6 +57,16 @@ export const PMBASE = {
 };
 export const LEAPDUR = new Set(['bazalt.F', 'noks.F', 'babah.F', 'icarus.F']); // spd у них — секунды полёта прыжка
 export const pmBase = (hero, slot, mk) => PMBASE[hero]?.[slot]?.[mk] ?? 1;
+// Описание спелла с токенами {dmg}/{rad}/{kb}/{spd}/{dur} (и {dmg*2} — кратно главному значению):
+// числа подставляются из текущего баланса, чтобы текст не врал после правок в админке.
+export function spellDesc(id, k, mul) {
+  const m = mul ?? pmulFor(id, k), leap = LEAPDUR.has(id + '.' + k);
+  return HEROES[id].kit[k].d.replace(/\{(\w+)(?:\*([\d.]+))?\}/g, (s, key, x) => {
+    const b = pmBase(id, k, key); let v = key === 'spd' && leap ? b / m.spd : b * (m[key] ?? 1);
+    if (x) v *= +x;
+    return String(Math.round(v * 100) / 100).replace('.', ',');
+  });
+}
 
 const clone = o => JSON.parse(JSON.stringify(o));
 let _defaults = null;

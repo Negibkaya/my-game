@@ -86,6 +86,7 @@ input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .adm-h summary span{color:var(--dim)}
 .adm-ab{border-top:1px solid rgba(255,255,255,.08);padding-top:8px;margin-top:8px}
 .adm-ab>b{font-size:17px}
+.adm-d{color:#d6cddd;font-size:14px;margin:3px 0 2px}
 /* ---- тренировочное лобби ---- */
 .stage{position:relative}
 .labbtn{position:absolute;left:6px;top:6px;z-index:3;pointer-events:auto;background:linear-gradient(100deg,#ffc94d,#ff8a3c);color:var(--ink)}
