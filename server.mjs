@@ -97,11 +97,16 @@ function slotFrame(s, now) {
   if (s.gone || now - I.at > IDLE_MS) { I.f = [0, 0, I.f[2], I.f[3], 0, 0]; I.a = 0; if (s.gone) I.q.length = 0; }
   const f = [...I.f]; f[4] = I.a | f[4]; f[5] = I.q.shift() || 0; I.a = 0; return f;
 }
+// отдаём накопленные тики; n — номер первого тика в пакете (по нему клиент измеряет неровность сети)
+function flush(room) {
+  if (!room.out.length) return;
+  const msg = { t: 'f', r: room.round, n: room.nextTick - room.out.length, f: room.out }; room.out = []; for (const m of room.members) send(m, msg);
+}
 function runClock(room, now) {
   let due = Math.floor((now - room.t0) / TICK_MS) - room.nextTick;
   if (due > MAX_LATE) { room.t0 += (due - 1) * TICK_MS; due = 1; } // сам сервер подвис (сон/перегрузка) — сдвигаем часы, а не проматываем бой
   for (; due > 0; due--) { room.out.push(pack(room.slots.map(s => slotFrame(s, now)), room.last)); room.nextTick++; }
-  if (room.out.length >= BATCH) { const msg = { t: 'f', r: room.round, f: room.out }; room.out = []; for (const m of room.members) send(m, msg); }
+  if (room.out.length >= BATCH) flush(room);
   if (room.nextTick > ROUND_MAX_TICKS) finishRound(room);
 }
 function checkHash(room, m) { // сверка боёв у игроков: расхождение видно в логах сервера
@@ -176,13 +181,15 @@ wss.on('connection', ws => {
       } else if (m.t === 'i') {
         const room = c.room; if (!room || room.phase !== 'playing') return;
         const slot = room.slots.find(s => s.id === c.id); if (slot) onInput(slot, m.f);
+      } else if (m.t === 'ping') {
+        send(c, { t: 'pong', c: m.c, lag: Math.round(Math.max(loopMax, loopPrev)) });
       } else if (m.t === 'hash') {
         if (c.room?.phase === 'playing') checkHash(c.room, m);
       } else if (m.t === 'roundEnd') { // бой закончился у этого клиента; он одинаков у всех, значит последний нужный тик уже разослан
         const room = c.room, n = room?.slots?.length; if (!room || (room.phase !== 'playing' && room.phase !== 'ending') || room.reports.has(c.id)) return;
         if (!Array.isArray(m.scores) || m.scores.length !== n || !m.scores.every(x => Number.isInteger(x) && x >= 0 && x < 1000) || !(m.winner >= 0 && m.winner < n)) return;
         room.reports.set(c.id, { scores: m.scores, winner: m.winner | 0 });
-        if (room.phase === 'playing') { room.phase = 'ending'; room.endAt = Date.now() + RESULT_MS; if (room.out.length) { const msg = { t: 'f', r: room.round, f: room.out }; room.out = []; for (const x of room.members) send(x, msg); } }
+        if (room.phase === 'playing') { room.phase = 'ending'; room.endAt = Date.now() + RESULT_MS; flush(room); }
       } else if (m.t === 'next') { // игрок посмотрел итоги и готов к выбору героя
         const room = c.room; if (room?.phase === 'ending') room.ready.add(c.id);
       } else if (m.t === 'leave') {
@@ -194,8 +201,12 @@ wss.on('connection', ws => {
 });
 
 setInterval(() => { const t = Date.now(); for (const c of clients.values()) { if (t - c.lastPong > 30000) { try { c.ws.terminate(); } catch { } continue; } try { c.ws.ping(); } catch { } } }, 10000);
+// насколько опаздывает сам сервер (на бесплатном тарифе CPU урезан): видно в F3 у игрока и в логах Render
+let loopLast = performance.now(), loopMax = 0, loopPrev = 0;
+setInterval(() => { if (loopMax > 100) console.warn(`СЕРВЕР ПОДВИСАЛ: до ${Math.round(loopMax)} мс за последние 5 с (комнат: ${rooms.size}, игроков: ${clients.size})`); loopPrev = loopMax; loopMax = 0; }, 5000);
 setInterval(() => { // часы боёв и таймеры фаз
   const now = Date.now(), pn = performance.now();
+  loopMax = Math.max(loopMax, pn - loopLast - 8); loopLast = pn;
   for (const room of rooms.values()) {
     if (room.phase === 'playing') runClock(room, pn);
     else if (room.phase === 'pick') {
