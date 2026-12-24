@@ -37,6 +37,26 @@ export const PMREL = {
   oro: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
 };
 export const pmRelevant = (hero, slot) => (PMREL[hero]?.[slot] || '').split(',').filter(Boolean);
+// Базовые (как в коде fn) абсолютные значения параметров главного эффекта спелла:
+// админка показывает base×mul и правит абсолют, внутри хранится множитель.
+// У прыжков spd — это время полёта в секундах (LEAPDUR), множитель обратный.
+export const PMBASE = {
+  volta: { A: { dmg: 1, rad: .3, spd: 17 }, Q: { dmg: 3, rad: 1.75, dur: .5 }, E: { rad: 3, dur: 5 }, F: { dmg: 3, rad: .9 }, R: { dmg: 4, rad: 3.1, kb: 3, dur: 1 } },
+  bazalt: { A: { dmg: 2, rad: 2.5, kb: 1.3 }, Q: { dmg: 3, rad: .75, kb: 4.6, spd: 13 }, E: { dmg: 2, rad: 4.6, kb: 4 }, F: { dmg: 2, rad: 2.3, spd: .55 }, R: { dmg: 4, rad: 4.6 } },
+  kvaks: { A: { dmg: 2.5, rad: 2.6 }, Q: { dmg: 3, rad: .42, spd: 18 }, E: { dmg: 3, rad: 3.7 }, F: { dmg: 2, kb: 5, spd: 15 }, R: { dmg: .5, rad: 3.8, dur: 5 } },
+  ineya: { A: { dmg: 1.5, rad: .3, spd: 15 }, Q: { dmg: 3, rad: 2, dur: .5 }, E: { dmg: 1, rad: .9 }, F: { dmg: 2, rad: .7, spd: 12 }, R: { dmg: 4, rad: 4.2, dur: .8 } },
+  kitsu: { A: { dmg: 1.5, rad: 2.3, kb: .5 }, Q: { dmg: 2, rad: .75, spd: 15 }, E: { dmg: .5, rad: .5, spd: 14 }, F: { dmg: 1, spd: 22 }, R: { dur: 7 } },
+  babah: { A: { dmg: 1, rad: .2, kb: .35, spd: 18 }, Q: { dmg: 2, rad: 1.5, kb: 2.6, dur: .45 }, E: { dmg: 4, rad: 1.7, spd: 9 }, F: { dmg: 2, rad: 2.1, kb: 4, spd: .55 }, R: { dmg: 2, rad: 1.55, kb: 1.6, dur: .6 } },
+  noks: { A: { dmg: 1.5, rad: .42, spd: 16 }, Q: { dmg: 1, rad: .3, spd: 19 }, E: { dmg: 4, rad: 2.7 }, F: { spd: .3 }, R: { dur: 5 } },
+  silfa: { A: { dmg: 1, rad: .24, spd: 20, dur: 1.5 }, Q: { dmg: 4, rad: .5, kb: 2.2, spd: 27 }, E: { dmg: 1, rad: .8, kb: 4.2, spd: 15 }, F: { dmg: 1, rad: 2.9, kb: 4.5, dur: 2.5 }, R: { dmg: 2, rad: 1.8, kb: 3.4, spd: 18, dur: 1.5 } },
+  icarus: { A: { dmg: 1.5, rad: .3, spd: 19, dur: 1.2 }, Q: { dmg: 1.5, rad: .55, spd: 15 }, E: { dmg: 1, rad: 2.7, kb: 4, dur: 1.5 }, F: { dmg: 1, rad: 2.2, kb: 2.5, spd: .85 }, R: { dmg: 3, rad: 3.4, kb: 3, dur: 5 } },
+  eon: { A: { dmg: 1, rad: .3, spd: 15 }, Q: { dmg: 3, rad: .65, spd: 9 }, E: { dmg: 1, rad: 3.8, kb: 1 }, F: { spd: 30 }, R: { rad: 3.5, dur: 2.2 } },
+  mortis: { A: { dmg: 2, rad: 3, kb: .7 }, Q: { dmg: 1.5, rad: .4, kb: .8, spd: 8 }, E: { rad: 2.8, dur: 4 }, F: { dmg: 2, kb: 3, spd: 16 }, R: { dmg: 5, rad: 1.25 } },
+  klats: { A: { dmg: 1, rad: .28, spd: 11 }, Q: { dmg: 3, rad: .5 }, E: {}, F: { dmg: 1, rad: 2.7, kb: 4 }, R: { dmg: 1, rad: .5, dur: 2.4 } },
+  oro: { A: { dmg: 2, rad: .38, spd: 15 }, Q: { dmg: 5, rad: 2, kb: 1, dur: 1 }, E: { dmg: 1, rad: .5, spd: 13 }, F: { dmg: 1, rad: .45, spd: 17 }, R: { dmg: 3, rad: 5, dur: 2.2 } },
+};
+export const LEAPDUR = new Set(['bazalt.F', 'noks.F', 'babah.F', 'icarus.F']); // spd у них — секунды полёта прыжка
+export const pmBase = (hero, slot, mk) => PMBASE[hero]?.[slot]?.[mk] ?? 1;
 
 const clone = o => JSON.parse(JSON.stringify(o));
 let _defaults = null;
