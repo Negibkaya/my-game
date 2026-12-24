@@ -116,19 +116,59 @@ function startLab(hero = S.hero, from = 'menu') {
   M = { goal: 99, round: 1, players: pls, th: 0 }; setTheme(THEMES[0]);
   w = makeRound(pls, { fx, rnd: rngFromSeed(11), level: 'normal', theme }); mp = pls[0]; me = mp.u; fx.me = me;
   w.props.length = 0; w.runeNext = 1e9; w.time = 100; w.onKill = () => { };
-  w.arena.step = w.arena.damage = w.arena.damageLine = w.arena.shatterCracked = () => { };
+  w.arena.shrinkStart = 1e9; // без распада по краям, но плитки от способностей рушатся (arena.step всё равно крутит падение/лёд)
+  for (const t of w.arena.tiles) if (t.state === 'solid') t.home = 1; // какие плитки восстанавливать через 5 с
+  for (const p of pls.slice(1)) { p.u.max = 9999; p.u.hp = 9999; } // манекены практически бессмертны
   av = new ArenaView(w.arena, theme); av.introT = 1.7; av.refresh(); scene.add(av.group);
   const homes = [labAt(-3, 0), labAt(2.6, -2.4), labAt(3, .2), labAt(2.2, 2.8)];
   pls.forEach((p, i) => { const u = p.u; Object.assign(u, homes[i]); u.home = homes[i]; u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z); u.ax = homes[2].x; u.az = homes[2].z; views.set(u, new UnitView(u, scene, PCOL[i], i === 0)); });
   for (const v of views.values()) { v.live = true; v.g.visible = true; }
   const keep = LB || { auto: true, slow: false, close: false, shoot: false };
-  LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0 };
+  LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0, clock: 0, healT: 10 };
+  buildLabPlates();
   w.live = true; state = 'lab'; paused = false; input.active = true; input.armed = null; pressQ.length = 0; hbufs.clear(); zoom = 1; ui.show = false; cen.set(0, 0, 0); camP.x = 0; document.body.classList.add('play');
   ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
 }
 function exitLab() {
+  labPlatesEl?.remove(); labPlatesEl = null; labPlates.clear();
   if (labFrom === 'lobby') { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
   else toMenu();
+}
+// плашки HP/состояний над юнитами в лабе (как в бою, но отдельным лёгким слоем поверх #lab)
+let labPlatesEl = null; const labPlates = new Map();
+function buildLabPlates() {
+  labPlatesEl?.remove(); labPlates.clear();
+  labPlatesEl = document.createElement('div'); labPlatesEl.id = 'labplates'; document.getElementById('ui').append(labPlatesEl);
+  for (const u of w.units) { if (u.own) continue; const el = document.createElement('div'); el.className = 'np'; el.innerHTML = `<span class="s"></span><span class="nm"></span><div class="h"><i></i></div>`; labPlatesEl.append(el); labPlates.set(u, { el, s: el.querySelector('.s'), nm: el.querySelector('.nm'), i: el.querySelector('.h i') }); }
+}
+function updateLabPlates() {
+  if (!labPlatesEl) return;
+  for (const u of w.units) {
+    if (u.own) continue; const o = labPlates.get(u); if (!o) continue;
+    const vis = !u.dead && !u.falling && !u.hidden && !(u !== me && u.invis > 0 && u.reveal <= 0);
+    if (o.v !== vis) { o.v = vis; o.el.style.display = vis ? '' : 'none'; }
+    if (!vis) continue;
+    const p = proj(u.x, 2.35 + u.y, u.z); o.el.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - 40).toFixed(1)}px)`;
+    const hp = Math.max(0, u.hp / u.max).toFixed(3);
+    if (o.hp !== hp) { o.hp = hp; o.i.style.transform = `scaleX(${hp})`; }
+    const nm = `${u === me ? 'Ты' : HEROES[u.hero].n} · ${Math.max(0, Math.ceil(u.hp))}`;
+    if (o.nmT !== nm) { o.nmT = nm; o.nm.textContent = nm; }
+    const s = u.stun > 0 ? (u.ice ? 'Лёд' : u.lift > 0 ? 'Невесомость' : 'Оглушение') : u.root > 0 ? 'Обездвижен' : u.sil > 0 ? 'Немота' : u.disarm > 0 ? 'Без атаки' : u.slowT > 0 && u.slowM < .75 ? 'Замедление' : u.burn > 0 ? 'Горит' : u.frost > 0 ? 'Заморозка' : '';
+    if (o.st !== s) { o.st = s; o.s.textContent = s; }
+  }
+}
+// остров в лабе сам восстанавливается: повреждённые плитки лечатся, рухнувшие встают через 5 с
+function labRestoreTiles() {
+  const full = w.arena.tileHp || 2;
+  for (const t of w.arena.tiles) {
+    if (t.state === 'solid') {
+      if (t.hp < full) { t._hurtAt ??= LB.clock; if (LB.clock - t._hurtAt >= 5) { t.hp = full; t._hurtAt = undefined; w.arena.dirty.add(t); } }
+      else t._hurtAt = undefined;
+    } else if (t.home && (t.state === 'falling' || t.state === 'void')) {
+      t._goneAt ??= LB.clock;
+      if (LB.clock - t._goneAt >= 5) { t._goneAt = undefined; t.state = 'solid'; t.hp = full; t.ice = 0; t.y = -2.5; t.vy = 0; t.rx = t.rz = t.wx = t.wz = 0; t.rise = 1; t.foot = 0; w.arena.active.add(t); w.arena.dirty.add(t); w.arena.version++; }
+    }
+  }
 }
 function labCast(k) {
   if (!w || me.casting || me.channel || me.dead) return false;
@@ -141,11 +181,16 @@ function labCast(k) {
   return false;
 }
 function stepLab(dt) {
-  LB.manual -= dt; LB.t -= dt; w.time = 100 + (w.time % 1);
+  LB.manual -= dt; LB.t -= dt; LB.clock += dt; w.time = 100 + (w.time % 1);
+  if ((LB.healT -= dt) <= 0) { // каждые 10 с — полное восстановление (манекены и герой), мёртвых воскрешаем домой
+    LB.healT = 10;
+    for (const u of w.units) { if (u.own) continue; u.hp = u.max; if (u.dead) { u.dead = false; Object.assign(u, u.home); u.y = 0; u.vy = u.vx = u.vz = 0; u.falling = false; u.dash = u.leap = u.casting = u.channel = null; } }
+  }
+  labRestoreTiles();
   const d = input.dir(); if (d.x || d.y || pressQ.length || input.mouse.l || input.mouse.lt || input.mouse.r || input.mouse.rt) LB.manual = 5;
   for (const u of w.units) {
-    u.hp = u.max; if (u.own) continue;
-    if (u.falling || u.y < -1.5 || Math.hypot(u.x, u.z) > 14) { Object.assign(u, u.home); u.y = 0; u.vy = 0; u.falling = false; }
+    if (u.own) continue;
+    if (u.dead || u.falling || u.y < -1.5 || Math.hypot(u.x, u.z) > 14) { Object.assign(u, u.home); u.y = 0; u.vy = 0; u.falling = false; if (u.dead) { u.dead = false; u.hp = u.max; u.dash = u.leap = u.casting = u.channel = null; } }
     if (u !== me) { const dx = u.home.x - u.x, dz = u.home.z - u.z, l = Math.hypot(dx, dz); if (l > .25) { u.mx = dx / l * .6; u.mz = dz / l * .6; } else { u.mx = u.mz = 0; if (!u.casting && !u.act) u.face = Math.atan2(me.x - u.x, me.z - u.z); } u.cd.A = 0; }
   }
   if (LB.manual > 0) { if (pressQ.length) me.cd[pressQ[0]] = 0; applyFrame(me, produceFrame()); }
@@ -303,7 +348,7 @@ function tick(now) {
     if (NET.mode === 'online' && state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
     if (NET.mode === 'online' && state === 'fight') netPlay(dt);
     else { acc += dt * (ff ? 5 : 1) * (state === 'lab' && LB?.slow ? .3 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
-    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
+    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (state === 'lab') updateLabPlates(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
   }
   sky.userData.mat.uniforms.t.value += dt; sky.position.x = cam.position.x * .5; render();
   // автоподстройка качества
@@ -311,5 +356,5 @@ function tick(now) {
 }
 input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
-function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
+function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (state === 'lab') updateLabPlates(); if (ui.np) ui.frame(w, proj, input.armed); } }
 window.__g = { renderer, cam, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
