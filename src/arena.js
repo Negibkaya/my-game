@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as D from './dmath.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CFG } from './balance.js';
 export const HEX = .8, SQ3 = Math.sqrt(3);
 const EXTRA = 3; // пустые кольца вокруг острова: там ледяная тропа может достроить землю
 
@@ -9,12 +10,12 @@ const sq = v => v * v;
 export class Arena {
   constructor(rings, rnd = Math.random) {
     this.rings = rings; this.R = rings + EXTRA; this.tiles = []; this.map = new Map(); this.rnd = rnd; this.dirty = new Set(); this.active = new Set();
-    this.version = 0; this.time = 0; this.front = rings + 3; this.shrinkStart = 40; this.sudden = false; this.onFall = () => { }; this.onWarn = () => { };
+    this.version = 0; this.time = 0; this.front = rings + 3; this.shrinkStart = CFG.arena.shrinkStart; this.tileHp = CFG.arena.tileHp; this.sudden = false; this.onFall = () => { }; this.onWarn = () => { };
     const R = this.R, ph = rnd() * 9;
     for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
       const x = HEX * SQ3 * (q + r / 2), z = HEX * 1.5 * r, d = D.hypot(x, z) / (HEX * SQ3 * .955), a = D.atan2(z, x);
       const order = d + D.sin(a * 3 + ph) * .7 + D.sin(a * 7 + ph * 2) * .35 + (rnd() - .5) * .9;
-      const t = { i: this.tiles.length, q, r, x, z, d, order, hp: 2, state: order < rings + .3 ? 'solid' : 'void', t: 0, y: 0, vy: 0, rx: 0, rz: 0, wx: 0, wz: 0, foot: 0, ice: 0, seed: rnd() };
+      const t = { i: this.tiles.length, q, r, x, z, d, order, hp: CFG.arena.tileHp, state: order < rings + .3 ? 'solid' : 'void', t: 0, y: 0, vy: 0, rx: 0, rz: 0, wx: 0, wz: 0, foot: 0, ice: 0, seed: rnd() };
       if (t.state === 'void') t.hp = 0;
       this.tiles.push(t); this.map.set(q + ',' + r, t);
     }
@@ -38,7 +39,7 @@ export class Arena {
     return n;
   }
   damageLine(x, z, dx, dz, len, w, amt) { for (const t of this.tiles) if (t.state === 'solid') { const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len && Math.abs(px * dz - pz * dx) < w) { t.hp -= amt; this.dirty.add(t); if (t.hp <= 0) this.drop(t, .15 + k * .03); } } }
-  shatterCracked(x, z, r) { let n = 0; for (const t of this.tiles) if (t.state === 'solid' && t.hp === 1 && sq(t.x - x) + sq(t.z - z) < r * r) { this.drop(t, .15 + D.hypot(t.x - x, t.z - z) * .05); n++; } return n; }
+  shatterCracked(x, z, r) { let n = 0; for (const t of this.tiles) if (t.state === 'solid' && t.hp <= 1 && t.hp < this.tileHp && sq(t.x - x) + sq(t.z - z) < r * r) { this.drop(t, .15 + D.hypot(t.x - x, t.z - z) * .05); n++; } return n; }
   freeze(x, z, r, dur) { // достроить лёд над пустотой
     for (const t of this.tiles) if (sq(t.x - x) + sq(t.z - z) < r * r) {
       if (t.state === 'void' || t.state === 'falling') { t.state = 'solid'; t.hp = 1; t.ice = dur; t.y = -.6; t.vy = 0; t.rx = t.rz = t.wx = t.wz = 0; t.rise = 1; this.active.add(t); this.version++; }
@@ -49,10 +50,10 @@ export class Arena {
   step(dt, feet = []) {
     this.time += dt; const T = this.time - this.shrinkStart;
     if (T > 0) {
-      const fast = (this.rings - 2.6) / 110; this.front = this.rings + .8 - T * fast;
-      if (this.front < 3.4) { this.sudden = true; this.front = Math.max(-1, 3.4 - (T - (this.rings - 2.6) / fast) * .085); }
+      const fast = (this.rings - 2.6) / 110 * CFG.arena.shrinkSpeed; this.front = this.rings + .8 - T * fast;
+      if (this.front < 3.4) { this.sudden = true; this.front = Math.max(-1, 3.4 - (T - (this.rings - 2.6) / fast) * .085 * CFG.arena.shrinkSpeed); }
       this.acc = (this.acc || 0) + dt;
-      if (this.acc > .12) { this.acc = 0; for (const t of this.tiles) if (t.state === 'solid' && t.order > this.front && !t.ice) this.drop(t, 1.9 + this.rnd() * .9); }
+      if (this.acc > .12) { this.acc = 0; for (const t of this.tiles) if (t.state === 'solid' && t.order > this.front && !t.ice) this.drop(t, CFG.arena.warnDelay + this.rnd() * .9); }
     }
     if (this.sudden) for (const p of feet) { const t = this.tileAt(p.x, p.z); if (t && t.state === 'solid') { t.foot += dt; if (t.foot > .55 && t.hp > 1) { t.hp = 1; this.dirty.add(t); } if (t.foot > 1.15) this.drop(t, .45); } }
     for (const t of this.active) {
@@ -193,8 +194,8 @@ export class ArenaView {
     if (t.state === 'warn') { const k = 1 - Math.min(1, t.t / (t.warn0 || 1)); wob = .02 + k * .05; x += Math.sin(this.a.time * 47 + t.i) * wob; z += Math.cos(this.a.time * 41 + t.i * 2) * wob; y -= k * .16; }
     Q.setFromEuler(E.set(t.rx, 0, t.rz)); M.compose(P.set(x, y, z), Q, Sc.set(s, s, s)); this.cap.setMatrixAt(t.i, M);
     M.compose(P.set(x, y - .4, z), Q, Sc.set(s, s * (t.ice ? .4 : t.depth), s)); this.rock.setMatrixAt(t.i, M);
-    const cr = vis && t.hp < 2 && !t.ice && t.state !== 'falling' ? 1 : 0; M.compose(P.set(x, y + .015, z), Q, Sc.set(cr, 1, cr)); this.crack.setMatrixAt(t.i, M);
-    if (t.ice) Cl.copy(ICE); else { Cl.copy(t.base); if (t.state === 'warn') Cl.lerp(Cr.set('#e2402e'), .35 + .3 * Math.sin(this.a.time * 14 + t.i)); else if (t.hp < 2) Cl.lerp(Cr.set('#a8382c'), .45); }
+    const cr = vis && t.hp < this.a.tileHp && !t.ice && t.state !== 'falling' ? 1 : 0; M.compose(P.set(x, y + .015, z), Q, Sc.set(cr, 1, cr)); this.crack.setMatrixAt(t.i, M);
+    if (t.ice) Cl.copy(ICE); else { Cl.copy(t.base); if (t.state === 'warn') Cl.lerp(Cr.set('#e2402e'), .35 + .3 * Math.sin(this.a.time * 14 + t.i)); else if (t.hp < this.a.tileHp) Cl.lerp(Cr.set('#a8382c'), .45); }
     this.cap.setColorAt(t.i, Cl);
     for (const o of this.decorBy.get(t) || []) { let k = t.hp > 0 && s > 0 ? o.s * s : 0; if (t.ice && o.kind !== 'pebble') k = 0; Q.setFromEuler(E.set(o.kind === 'grass' ? .1 : .02, o.a, .05)); M.compose(P.set(x + o.x, y, z + o.z), Q, Sc.set(k, k, k)); this.decorMeshes[o.kind].setMatrixAt(o.i, M); }
   }

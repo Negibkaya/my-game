@@ -1,0 +1,84 @@
+// Базовый баланс игры: то, что правит админ-панель (ник Negibkiy) и что кнопка
+// «Сохранить» делает базовым для всех следующих игр. Применяется к HEROES/BLINK
+// (hp, скорость, кд/замах/дальность способностей) и к CFG (поле, руны, множители урона).
+// Урон способностей зашит цифрами внутри их fn в heroes.js, поэтому правится
+// множителем на способность (CFG.dmg) — world.js умножает его в hit().
+// ВНИМАНИЕ: этот модуль импортируется из цикла heroes<->world, поэтому HEROES
+// здесь нельзя читать на верхнем уровне — только лениво, после загрузки модулей.
+import { HEROES, HERO_IDS, BLINK } from './heroes.js';
+
+export const SLOTS = ['A', 'Q', 'E', 'F', 'R'];
+export const CFG = {
+  arena: { tileHp: 2, shrinkStart: 40, shrinkSpeed: 1, warnDelay: 1.9, ringsAdd: 0, propHp: 3 },
+  runes: { hp: 10, heal: 50, doubleT: 12, first: 35, every: 45 },
+  dmg: {}, // [heroId][slot] -> множитель урона, по умолчанию 1
+};
+export const dmgMulFor = (hero, slot) => CFG.dmg?.[hero]?.[slot] ?? 1;
+
+const clone = o => JSON.parse(JSON.stringify(o));
+let _defaults = null;
+function snapshot() {
+  const heroes = {};
+  for (const id of HERO_IDS) {
+    const h = HEROES[id], e = { hp: h.hp || 54, speed: h.speed || 1, dmg: {}, cd: {}, w: {}, rng: {} };
+    for (const k of SLOTS) { e.dmg[k] = dmgMulFor(id, k); e.cd[k] = h.kit[k].cd; e.w[k] = h.kit[k].w ?? .12; e.rng[k] = h.kit[k].rng ?? 0; }
+    heroes[id] = e;
+  }
+  return { heroes, blinkCd: BLINK.cd, arena: { ...CFG.arena }, runes: { ...CFG.runes } };
+}
+// heroes.js зовёт это в конце своей загрузки — фиксируем исходный баланс до любых правок
+export function captureDefaults() { if (!_defaults) _defaults = snapshot(); }
+export function defaultBalance() { captureDefaults(); return clone(_defaults); }
+export function getBalance() { return snapshot(); }
+
+const R = { // [мин, макс] для sanity clamp: кривые значения из сети/файла не должны ломать игру
+  hp: [1, 1000], speed: [.2, 3], dmg: [0, 10], cd: [0, 120], w: [0, 5], rng: [0, 40], blinkCd: [0, 120],
+  tileHp: [1, 10], shrinkStart: [0, 600], shrinkSpeed: [.1, 10], warnDelay: [.1, 20], ringsAdd: [-5, 8], propHp: [1, 100],
+  runeHp: [1, 1000], runeHeal: [0, 1000], runeDoubleT: [0, 120], runeFirst: [1, 600], runeEvery: [1, 600],
+};
+const cl = (v, [a, b], d) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+const ci = (v, r, d) => Math.round(cl(v, r, d));
+
+export function sanitizeBalance(inp) {
+  const d = defaultBalance(), o = inp && typeof inp === 'object' ? inp : {}, out = clone(d);
+  for (const id of HERO_IDS) {
+    const s = o.heroes?.[id]; if (!s || typeof s !== 'object') continue;
+    out.heroes[id].hp = ci(s.hp, R.hp, d.heroes[id].hp);
+    out.heroes[id].speed = cl(s.speed, R.speed, d.heroes[id].speed);
+    for (const k of SLOTS) {
+      out.heroes[id].dmg[k] = cl(s.dmg?.[k], R.dmg, d.heroes[id].dmg[k]);
+      out.heroes[id].cd[k] = cl(s.cd?.[k], R.cd, d.heroes[id].cd[k]);
+      out.heroes[id].w[k] = cl(s.w?.[k], R.w, d.heroes[id].w[k]);
+      out.heroes[id].rng[k] = cl(s.rng?.[k], R.rng, d.heroes[id].rng[k]);
+    }
+  }
+  out.blinkCd = cl(o.blinkCd, R.blinkCd, d.blinkCd);
+  const A = o.arena || {};
+  out.arena.tileHp = ci(A.tileHp, R.tileHp, d.arena.tileHp);
+  out.arena.shrinkStart = cl(A.shrinkStart, R.shrinkStart, d.arena.shrinkStart);
+  out.arena.shrinkSpeed = cl(A.shrinkSpeed, R.shrinkSpeed, d.arena.shrinkSpeed);
+  out.arena.warnDelay = cl(A.warnDelay, R.warnDelay, d.arena.warnDelay);
+  out.arena.ringsAdd = ci(A.ringsAdd, R.ringsAdd, d.arena.ringsAdd);
+  out.arena.propHp = ci(A.propHp, R.propHp, d.arena.propHp);
+  const U = o.runes || {};
+  out.runes.hp = ci(U.hp, R.runeHp, d.runes.hp);
+  out.runes.heal = ci(U.heal, R.runeHeal, d.runes.heal);
+  out.runes.doubleT = cl(U.doubleT, R.runeDoubleT, d.runes.doubleT);
+  out.runes.first = ci(U.first, R.runeFirst, d.runes.first);
+  out.runes.every = ci(U.every, R.runeEvery, d.runes.every);
+  return out;
+}
+
+// применяет баланс к живым данным; вызывать только до старта раунда (между играми)
+export function applyBalance(inp) {
+  const b = sanitizeBalance(inp);
+  for (const id of HERO_IDS) {
+    const h = HEROES[id], s = b.heroes[id];
+    h.hp = s.hp; h.speed = s.speed;
+    for (const k of SLOTS) { h.kit[k].cd = s.cd[k]; h.kit[k].w = s.w[k]; h.kit[k].rng = s.rng[k]; }
+  }
+  BLINK.cd = b.blinkCd;
+  Object.assign(CFG.arena, b.arena); Object.assign(CFG.runes, b.runes);
+  CFG.dmg = clone(Object.fromEntries(HERO_IDS.map(id => [id, { ...b.heroes[id].dmg }])));
+  return b;
+}

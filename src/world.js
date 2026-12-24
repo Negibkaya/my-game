@@ -1,6 +1,7 @@
 // Боевая симуляция. Ничего не знает о графике: все визуальные вызовы идут через this.fx.
 import * as D from './dmath.js';
 import { HEROES, BLINK } from './heroes.js';
+import { CFG, dmgMulFor } from './balance.js';
 export const ULT_AT = 25, SPEED = 5.9, KD = 5.2, FALL_DEATH = -13;
 // руны в центре: первая на 35 с боя, дальше каждые 45 с, типы чередуются (двойной урон, лечение, ...)
 export const RUNE_FIRST = 35, RUNE_EVERY = 45, RUNE_HP = 10, RUNE_HEAL = 50, RUNE_DOUBLE_T = 12;
@@ -16,7 +17,7 @@ export class Unit {
 }
 
 export class World {
-  constructor({ arena, fx, rnd = Math.random }) { Object.assign(this, { arena, fx: fx || noFx(), rnd, units: [], projs: [], zones: [], areas: [], walls: [], portals: [], props: [], timers: [], time: 0, live: false, onKill: () => { }, slow: 1, runeN: 0, runeNext: RUNE_FIRST }); }
+  constructor({ arena, fx, rnd = Math.random }) { Object.assign(this, { arena, fx: fx || noFx(), rnd, units: [], projs: [], zones: [], areas: [], walls: [], portals: [], props: [], timers: [], time: 0, live: false, onKill: () => { }, slow: 1, runeN: 0, runeNext: CFG.runes.first }); }
   add(o) { const u = new Unit(o); this.units.push(u); return u; }
   alive() { return this.units.filter(u => !u.dead && !u.own); }
   foes(u) { const s = u.own || u; return this.units.filter(t => !t.dead && !t.own && t !== s); }
@@ -34,7 +35,7 @@ export class World {
   interrupt(u) { u.casting = null; if (u.channel) { const c = u.channel; u.channel = null; u.invuln = 0; c.stop?.(); } }
   hit(src, t, o) {
     const s = src.own || src; if (t.dead || t.own || t === s || t.invuln > 0 || t.y < -2) return false;
-    let d = o.dmg || 0;
+    let d = (o.dmg || 0) * (o.dmgMul ?? s._dmgMul ?? 1); // множитель урона из админ-балаанса (на способность)
     if (d > 0 && t.mark?.by === s && t.mark.n > 0 && !o.dot) { d += 1.5; t.mark.n--; }
     if (d > 0 && t.rotT > 0 && t.rotBy === s && !o.dot) d += 1;
     if (d > 0 && s.doubleT > 0) d *= 2; // руна двойного урона: ×2 на весь исходящий урон
@@ -57,9 +58,9 @@ export class World {
   }
   // ---------- примитивы способностей ----------
   aim(u, x, z, ab) { let dx = x - u.x, dz = z - u.z, d = hyp(dx, dz); if (d < .01) { dx = D.sin(u.face); dz = D.cos(u.face); d = 1; } else { dx /= d; dz /= d; } if (ab?.pt && d > ab.rng) d = ab.rng; return { x: u.x + dx * d, z: u.z + dz * d, dx, dz, d }; }
-  proj(o) { const p = { y: .9, r: .3, sp: 13, rng: 9, dmg: 0, look: 'orb', c: HEROES[(o.u.own || o.u).hero].c, hits: new Set(), t: 0, go: 0, ...o }; p.own = o.u.own || o.u; const l = hyp(p.dx, p.dz); p.dx /= l; p.dz /= l; p.x ??= o.u.x + p.dx * .6; p.z ??= o.u.z + p.dz * .6; p.v = this.fx.proj(p); this.projs.push(p); return p; }
+  proj(o) { o.dmgMul ??= (o.u.own || o.u)._dmgMul; const p = { y: .9, r: .3, sp: 13, rng: 9, dmg: 0, look: 'orb', c: HEROES[(o.u.own || o.u).hero].c, hits: new Set(), t: 0, go: 0, ...o }; p.own = o.u.own || o.u; const l = hyp(p.dx, p.dz); p.dx /= l; p.dz /= l; p.x ??= o.u.x + p.dx * .6; p.z ??= o.u.z + p.dz * .6; p.v = this.fx.proj(p); this.projs.push(p); return p; }
   area(o) { // круговой удар с предупреждением
-    o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t = o.delay || 0; if (o.t > 0) { o.v = this.fx.tele(o.x, o.z, o.r, o.t, o.c, o.own); this.areas.push(o); } else this.boom(o); return o;
+    o.dmgMul ??= (o.u.own || o.u)._dmgMul; o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t = o.delay || 0; if (o.t > 0) { o.v = this.fx.tele(o.x, o.z, o.r, o.t, o.c, o.own); this.areas.push(o); } else this.boom(o); return o;
   }
   boom(o) {
     if (o.boomFx !== false) this.fx.boom(o.x, o.z, o.r, o.c, o.kind); if (o.tile) this.arena.damage(o.x, o.z, o.tr ?? o.r * .85, o.tile);
@@ -67,27 +68,27 @@ export class World {
     for (const p of this.props) if (hyp(p.x - o.x, p.z - o.z) < o.r + p.r * .5) this.hurtProp(p, 1, o.u, o.dmg || 1); o.done?.(n); return n;
   }
   cone(u, o) { // удар ближнего боя
-    const f = D.atan2(o.dx, o.dz); let n = 0; this.fx.slash(u, f, o.rng, o.arc, o.c || HEROES[(u.own || u).hero].c);
+    o.dmgMul ??= (u.own || u)._dmgMul; const f = D.atan2(o.dx, o.dz); let n = 0; this.fx.slash(u, f, o.rng, o.arc, o.c || HEROES[(u.own || u).hero].c);
     for (const t of this.foes(u)) { if (t.y > 1.5) continue; const dx = t.x - u.x, dz = t.z - u.z, d = hyp(dx, dz); if (d > o.rng + t.r) continue; let a = Math.abs(D.atan2(dx, dz) - f); if (a > Math.PI) a = Math.PI * 2 - a; if (a < o.arc / 2 + .25 || d < .8) if (this.hit(u, t, { dx: o.dx, dz: o.dz, ...o })) { n++; o.each?.(t); } }
     for (const p of this.props) { const dx = p.x - u.x, dz = p.z - u.z; if (hyp(dx, dz) < o.rng + p.r && dx * o.dx + dz * o.dz > 0) this.hurtProp(p, 1, u, o.dmg || 1); } return n;
   }
-  line(u, x, z, dx, dz, len, w, o) { let n = 0; for (const t of this.foes(u)) { if (t.y > 1.8) continue; const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len + .3 && Math.abs(px * dz - pz * dx) < w + t.r * .8 && this.hit(u, t, { dx, dz, ab: true, ...o })) { n++; o.each?.(t); } } for (const p of this.props) { const px = p.x - x, pz = p.z - z, k = px * dx + pz * dz; if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1); } return n; }
-  dash(u, o) { const d = { hits: new Set(), sp: 17, ...o, left: o.dist }; u.dash = d; u.face = D.atan2(o.dx, o.dz); u.vx = u.vz = 0; this.fx.snd('dash', u.x, u.z); return d; }
+  line(u, x, z, dx, dz, len, w, o) { o.dmgMul ??= (u.own || u)._dmgMul; let n = 0; for (const t of this.foes(u)) { if (t.y > 1.8) continue; const px = t.x - x, pz = t.z - z, k = px * dx + pz * dz; if (k > -.3 && k < len + .3 && Math.abs(px * dz - pz * dx) < w + t.r * .8 && this.hit(u, t, { dx, dz, ab: true, ...o })) { n++; o.each?.(t); } } for (const p of this.props) { const px = p.x - x, pz = p.z - z, k = px * dx + pz * dz; if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1); } return n; }
+  dash(u, o) { o.dmgMul ??= (u.own || u)._dmgMul; const d = { hits: new Set(), sp: 17, ...o, left: o.dist }; u.dash = d; u.face = D.atan2(o.dx, o.dz); u.vx = u.vz = 0; this.fx.snd('dash', u.x, u.z); return d; }
   leap(u, o) { u.leap = { x0: u.x, z0: u.z, t: 0, h: 2, d: .45, ...o }; u.vx = u.vz = 0; u.dash = null; u.face = D.atan2(o.x - u.x, o.z - u.z); this.fx.dust(u.x, u.z, 8); this.fx.snd('jump', u.x, u.z); }
-  zone(o) { o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t; o.acc = 0; o.v = this.fx.zone(o); this.zones.push(o); return o; }
+  zone(o) { o.dmgMul ??= (o.u.own || o.u)._dmgMul; o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t; o.acc = 0; o.v = this.fx.zone(o); this.zones.push(o); return o; }
   wall(o) { o.own = o.u.own || o.u; o.T = o.t; o.v = this.fx.wall(o); this.walls.push(o); return o; }
-  channel(u, d, o) { u.channel = { t: 0, d, mv: 0, ...o }; u.act = { n: o.act || 'chan', t: 0, w: d * .15, d: d * 1.15 }; if (o.inv) u.invuln = d + .05; }
+  channel(u, d, o) { o.dmgMul ??= (u.own || u)._dmgMul; u.channel = { t: 0, d, mv: 0, ...o }; u.act = { n: o.act || 'chan', t: 0, w: d * .15, d: d * 1.15 }; if (o.inv) u.invuln = d + .05; }
   teleport(u, x, z) { this.fx.blink(u.x, u.z, x, z, HEROES[(u.own || u).hero].c); u.x = x; u.z = z; u.vx = u.vz = 0; u.y = 0; u.vy = 0; u.falling = false; u.dash = u.leap = null; u.coy = 0; }
   hurtProp(p, n, src, rn) { if (p.dead) return; p.hp -= p.rune ? (rn ?? n) : n; this.fx.burst(p.x, .8, p.z, p.kind === 'runeHeal' ? '#7dff9a' : p.kind === 'runeDouble' ? '#6db7ff' : '#d8c9a8', 6, { sp: 3, add: 0 }); if (!p.rune) this.fx.propHit(p); if (p.hp <= 0) { p.dead = true; if (p.rune) this.runeBonus(p, src); this.fx.propDie(p); } }
   spawnRune() {
-    const old = this.props.find(p => p.rune && !p.dead); this.runeNext += RUNE_EVERY;
+    const old = this.props.find(p => p.rune && !p.dead); this.runeNext += CFG.runes.every;
     if (old) { old.dead = true; this.fx.propDie(old); }
     const t = this.arena.tileAt(0, 0); if (!t || t.state === 'void' || t.state === 'falling') return;
-    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x: t.x, z: t.z, r: .5, hp: RUNE_HP, kind, rune: 1 };
+    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x: t.x, z: t.z, r: .5, hp: CFG.runes.hp, kind, rune: 1 };
     this.props.push(p); this.fx.runeSpawn(p);
   }
   runeBonus(p, src) { // бонус уходит нанёсшему последний удар; руна лечения не перелечивает (heal упирается в max)
-    const s = src?.own || src; if (s && !s.dead) { if (p.kind === 'runeHeal') this.heal(s, RUNE_HEAL); else { s.doubleT = RUNE_DOUBLE_T; this.fx.text(s, 2, 'double', s); } } this.fx.runeBonus(p, s && !s.dead ? s : null);
+    const s = src?.own || src; if (s && !s.dead) { if (p.kind === 'runeHeal') this.heal(s, CFG.runes.heal); else { s.doubleT = CFG.runes.doubleT; this.fx.text(s, 2, 'double', s); } } this.fx.runeBonus(p, s && !s.dead ? s : null);
   }
   spawnClone(u, x, z, t) { this.endClone(u); const c = this.add({ hero: u.hero, name: '', own: u, x, z, face: u.face, hp: 20, life: t }); u.clone = c; this.fx.unit(c); this.fx.boom(x, z, 1.2, '#ff9a3c'); }
   endClone(u) { const c = u.clone; if (!c) return; u.clone = null; c.dead = true; c.gone = true; this.fx.unitGone(c); this.units.splice(this.units.indexOf(c), 1); }
@@ -109,7 +110,7 @@ export class World {
     const a = this.aim(u, x, z, ab), [n, d] = ab.act || ['cast', .45], w = ab.w ?? .12; u.face = D.atan2(a.dx, a.dz); u.act = { n, t: 0, w, d, alt: (u.alt = !u.alt) };
     u.casting = { k, ab, x, z, t: w, mv: ab.mv ?? (k === 'A' ? .7 : .4) }; if (w > .3) this.fx.charge(u, w); if (ab.tele) this.fx.teleLine(u, ab.tele[0], ab.tele[1], w); if (w <= 0) this.fire(u);
   }
-  fire(u) { const c = u.casting; u.casting = null; const a = this.aim(u, c.x, c.z, c.ab); this.fx.snd(c.ab.s || (c.k === 'A' ? 'shot' : 'cast'), u.x, u.z); c.ab.fn(this, u, a); if (c.k !== 'A') u.charged = true; }
+  fire(u) { const c = u.casting; u.casting = null; const a = this.aim(u, c.x, c.z, c.ab); this.fx.snd(c.ab.s || (c.k === 'A' ? 'shot' : 'cast'), u.x, u.z); u._dmgMul = dmgMulFor(u.hero, c.k); c.ab.fn(this, u, a); if (c.k !== 'A') u.charged = true; }
 
   // ---------- шаг ----------
   step(dt) {
@@ -119,7 +120,7 @@ export class World {
     const L = this.units.filter(u => !u.dead && !u.falling && !u.leap && u.y < 1 && !u.own);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || .01, o = a.r + b.r - d; if (o > 0) { const k = o / d / 2; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
     for (const o of [...this.areas]) { o.t -= dt; if (o.t <= 0) { this.areas.splice(this.areas.indexOf(o), 1); o.v?.end(); if (!(o.own.dead && o.chan)) this.boom(o); } }
-    for (const o of [...this.zones]) { o.t -= dt; if (o.follow) { o.x = o.follow.x; o.z = o.follow.z; } const dead = o.t <= 0 || (o.follow && o.follow.dead); if (!dead) { for (const t of this.foes(o.u)) if (t.y < 1.6 && !t.falling && hyp(t.x - o.x, t.z - o.z) < o.r + .2) o.on?.(t, dt); o.step?.(dt); } o.v.update(dt, o); if (dead) { this.zones.splice(this.zones.indexOf(o), 1); o.v.end(); o.end?.(); } }
+    for (const o of [...this.zones]) { o.t -= dt; if (o.follow) { o.x = o.follow.x; o.z = o.follow.z; } const dead = o.t <= 0 || (o.follow && o.follow.dead); if (!dead) { if (o.dmgMul != null) o.own._dmgMul = o.dmgMul; for (const t of this.foes(o.u)) if (t.y < 1.6 && !t.falling && hyp(t.x - o.x, t.z - o.z) < o.r + .2) o.on?.(t, dt); o.step?.(dt); } o.v.update(dt, o); if (dead) { this.zones.splice(this.zones.indexOf(o), 1); o.v.end(); o.end?.(); } }
     for (const o of [...this.walls]) { o.t -= dt; if (o.block) for (const t of this.foes(o.u)) if (!t.leap && !t.falling) { const c = segNear(t.x, t.z, o); if (c.d < .75) { if (!o.hit.has(t)) { o.hit.add(t); this.hit(o.u, t, { dmg: 1, ab: true, root: .6 }); } const l = c.d || 1; t.x += (t.x - c.x) / l * (.75 - c.d); t.z += (t.z - c.z) / l * (.75 - c.d); } } o.v.update(dt, o); if (o.t <= 0) { this.walls.splice(this.walls.indexOf(o), 1); o.v.end(); } }
     for (const o of [...this.portals]) { o.t -= dt; for (const u of this.units) if (!u.dead && !u.falling && u.portT <= 0) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) if (hyp(u.x - a.x, u.z - a.z) < .75) { u.portT = 1.2; const vx = u.vx, vz = u.vz; this.teleport(u, b.x, b.z); u.vx = vx; u.vz = vz; break; } o.v.update(dt, o); if (o.t <= 0) { this.portals.splice(this.portals.indexOf(o), 1); o.v.end(); } }
     for (const p of [...this.projs]) this.projStep(p, dt);
@@ -135,12 +136,12 @@ export class World {
     if (u.life && (u.life -= dt) <= 0) { this.endClone(u.own); return; }
     if (u.falling) { u.vy -= 13 * dt; u.y += u.vy * dt; u.x += u.vx * dt; u.z += u.vz * dt; u.vx *= .98; u.vz *= .98; if (u.y < FALL_DEATH) { if (u.own) this.endClone(u.own); else this.kill(u, null, 'fall'); } return; }
     if (u.casting) { const c = u.casting; if (!u.own) { u.face = D.atan2(c.x - u.x, c.z - u.z); } if ((c.t -= dt) <= 0) this.fire(u); }
-    if (u.channel) { const c = u.channel; c.t += dt; c.tick?.(dt, c); if (u.channel === c && c.t >= c.d) { u.channel = null; u.invuln = 0; c.end?.(); } }
+    if (u.channel) { const c = u.channel; c.t += dt; if (c.dmgMul != null) u._dmgMul = c.dmgMul; c.tick?.(dt, c); if (u.channel === c && c.t >= c.d) { u.channel = null; u.invuln = 0; c.end?.(); } }
     if (u.lift > 0) { u.lift -= dt; const k = 1 - u.lift / u.liftMax; u.y = D.sin(Math.min(1, k * 1.15) * Math.PI) * 1.7; if (u.lift <= 0) { u.y = 0; u.liftEnd?.(); u.liftEnd = null; } u.x += u.vx * dt; u.z += u.vz * dt; u.vx *= .97; u.vz *= .97; return; }
     if (u.leap) { const L = u.leap; L.t += dt; const k = Math.min(1, L.t / L.d); u.x = L.x0 + (L.x - L.x0) * k; u.z = L.z0 + (L.z - L.z0) * k; u.y = L.h * 4 * k * (1 - k); if (k >= 1) { u.leap = null; u.y = 0; this.fx.dust(u.x, u.z, 10); L.land?.(); } return; }
     if (u.dash) {
       const D = u.dash, s = Math.min(D.left, D.sp * dt); u.x += D.dx * s; u.z += D.dz * s; D.left -= s; if (D.trail) this.fx.burst(u.x, .6, u.z, D.trail, 2, { sp: .8, l: .4, sz: .4 }); D.step?.();
-      if (D.on) for (const t of this.foes(u)) if (!D.hits.has(t) && t.y < 1.5 && !t.falling && hyp(t.x - u.x, t.z - u.z) < 1.15) { D.hits.add(t); D.on(t); if (D.stop) { D.left = 0; break; } }
+      if (D.on) for (const t of this.foes(u)) if (!D.hits.has(t) && t.y < 1.5 && !t.falling && hyp(t.x - u.x, t.z - u.z) < 1.15) { D.hits.add(t); if (D.dmgMul != null) (u.own || u)._dmgMul = D.dmgMul; D.on(t); if (D.stop) { D.left = 0; break; } }
       if (this.collide(u) && !D.ghost) D.left = 0; if (D.left <= .001 && u.dash === D) { u.dash = null; D.end?.(); } if (u.dash) return;
     } else {
       const kn = hyp(u.vx, u.vz), ctl = 1 - Math.min(.85, kn / 9); let sp = u.speed * (u.slowT > 0 ? u.slowM : 1) * (u.hasteT > 0 ? u.hasteM : 1) * (u.casting ? u.casting.mv : u.channel ? u.channel.mv : 1);
@@ -163,7 +164,7 @@ export class World {
     p.step?.(p, dt);
     if (sp && !p.noHit) for (const t of this.foes(own)) if (!p.hits.has(t) && t.y < 1.5 && t.y > -1.4 && hyp(t.x - p.x, t.z - p.z) < p.r + t.r) {
       if (t.reflect > 0 && !p.noRefl) { p.own = t; p.u = t; p.dx *= -1; p.dz *= -1; p.go = 0; p.back = false; p.boom = false; p.hits.clear(); this.fx.burst(p.x, 1, p.z, '#8fe9ff', 14, { sp: 5 }); this.fx.snd('reflect', p.x, p.z); return; }
-      p.hits.add(t); if (t.invuln > 0) continue; if (p.on) p.on(t, p); else this.hit(p.u, t, { dx: p.dx, dz: p.dz, ...p.h, dmg: p.dmg }); if (!p.pierce) { end = true; break; }
+      p.hits.add(t); if (t.invuln > 0) continue; if (p.dmgMul != null) own._dmgMul = p.dmgMul; if (p.on) p.on(t, p); else this.hit(p.u, t, { dx: p.dx, dz: p.dz, ...p.h, dmg: p.dmg, dmgMul: p.dmgMul }); if (!p.pierce) { end = true; break; }
     }
     if (p.eat) for (const q of this.projs) if (q.own !== own && !q.eat && hyp(q.x - p.x, q.z - p.z) < p.r + q.r + .2) this.endProj(q, true);
     if (!end && !p.thru) for (const o of this.props) if (!o.dead && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * .7) { if (!p.pbrk?.has(o)) { this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0)); (p.pbrk ??= new Set()).add(o); } if (!p.pierce) { end = true; break; } }

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { HERO_IDS } from './src/heroes.js';
 import { PROTO, TICK_MS, BATCH, INTRO_MS, cleanInput, pack } from './src/proto.js';
+import { sanitizeBalance } from './src/balance.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -33,6 +34,12 @@ const queue = [];          // client[]
 let queueTimer = null;
 
 const send = (c, o) => { if (c.ws.readyState !== 1) return; if (c.ws.bufferedAmount > 1024 * 1024) { try { c.ws.terminate(); } catch { } return; } c.ws.send(JSON.stringify(o)); };
+// базовый баланс из админ-панели: живёт в balance.json, раздаётся всем клиентам (иначе lockstep разойдётся)
+const balPath = path.join(ROOT, 'balance.json');
+let serverBalance = sanitizeBalance(null);
+try { serverBalance = sanitizeBalance(JSON.parse(fs.readFileSync(balPath, 'utf8'))); } catch { }
+function saveBalanceFile() { try { fs.writeFileSync(balPath, JSON.stringify(serverBalance, null, 1)); } catch (e) { console.error('balance.json', e); } }
+const isAdminName = n => String(n || '').trim().toLowerCase() === 'negibkiy';
 const cleanName = n => { const s = String(n || '').replace(/[<>"&]/g, '').trim().slice(0, 16); return s || 'Игрок'; };
 const rndInt = n => crypto.randomInt(n);
 function shuffled(a) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rndInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -75,7 +82,7 @@ function endPick(room) {
   for (const s of room.slots) s.hero = take(s.bot ? null : room.picks[s.id]);
   room.phase = 'playing'; room.round++; room.nextTick = 0; room.t0 = performance.now() + INTRO_MS; room.last = []; room.out = []; room.reports.clear(); room.ready.clear(); room.hashes.clear(); room.desync = false;
   for (const s of room.slots) s.in = { f: null, a: 0, q: [], at: 0 };
-  const msg = { t: 'roundStart', seed: crypto.randomInt(0, 4294967296), theme: rndInt(3), round: room.round, goal: room.settings.goal, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: 'normal' })) };
+  const msg = { t: 'roundStart', seed: crypto.randomInt(0, 4294967296), theme: rndInt(3), round: room.round, goal: room.settings.goal, balance: serverBalance, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: 'normal' })) };
   for (const m of room.members) send(m, msg);
 }
 function applyScores(room, scores) { if (room.slots && Array.isArray(scores)) room.slots.forEach((s, i) => { if (typeof scores[i] === 'number') s.score = scores[i]; }); }
@@ -143,7 +150,7 @@ wss.on('connection', ws => {
   clients.set(ws, c);
   ws.on('error', () => { }); // без обработчика обрыв одного клиента ронял бы весь сервер
   ws.on('pong', () => { c.lastPong = Date.now(); });
-  send(c, { t: 'welcome', id: c.id });
+  send(c, { t: 'welcome', id: c.id, balance: serverBalance });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     try {
@@ -194,6 +201,10 @@ wss.on('connection', ws => {
         const room = c.room; if (room?.phase === 'ending') room.ready.add(c.id);
       } else if (m.t === 'leave') {
         leaveRoom(c);
+      } else if (m.t === 'setBalance') { // админ-панель: тот же гейт, что и в клиенте, — ник Negibkiy
+        if (!isAdminName(c.name)) { send(c, { t: 'error', msg: 'Админ-панель доступна только для ника Negibkiy.' }); return; }
+        serverBalance = sanitizeBalance(m.balance); saveBalanceFile();
+        for (const x of clients.values()) send(x, { t: 'balance', balance: serverBalance });
       }
     } catch (e) { console.error('handler error', e); }
   });
