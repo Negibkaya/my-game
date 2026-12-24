@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import { UnitView } from './view.js'; import { HeroAura } from './vfx.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'; import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import { UnitView, aura } from './view.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
 import { CFG, applyBalance, sanitizeBalance, defaultBalance } from './balance.js';
 
 const store = { get() { try { return JSON.parse(localStorage.getItem('obval') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('obval', JSON.stringify(v)); } catch { } } };
@@ -16,11 +16,13 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 5, 420); scene.fog = new THREE.Fog('#fff', 62, 96);
 const sun = new THREE.DirectionalLight('#fff', 2.1), hemi = new THREE.HemisphereLight('#fff', '#888', 1.5); sun.position.set(-9, 22, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 48 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sun, sun.target, hemi);
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), rp = new RenderPass(scene, cam), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .26, .45, 1); composer.addPass(rp); composer.addPass(bloom); composer.addPass(new OutputPass());
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), rp = new RenderPass(scene, cam), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .42, 1.02); composer.addPass(rp); composer.addPass(bloom); composer.addPass(new OutputPass());
+// финальная цветокоррекция: виньетка, сочность, хроматическая аберрация на тряске
+const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, hit: { value: 0 }, aspect: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform float hit,aspect; varying vec2 u; void main(){ vec2 d=u-.5; vec2 s=d*hit*.012; vec3 c=vec3(texture2D(tDiffuse,u-s).r, texture2D(tDiffuse,u).g, texture2D(tDiffuse,u+s).b); float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.1); c=(c-.5)*1.04+.5; c*=1.-smoothstep(.45,.95,length(d*vec2(min(aspect,1.4),1.)))*.28; gl_FragColor=vec4(c,1.); }' }); composer.addPass(grade);
 let W = 1, H = 1, pr = 1; const maxPR = () => S.gfx === 'low' ? 1 : Math.min(devicePixelRatio || 1, 1.75);
-function resize() { W = innerWidth || 1; H = innerHeight || 1; renderer.setPixelRatio(pr); renderer.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); const k = H * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); for (const s of [fx.add, fx.mix, fx.sadd, fx.smix]) s.m.uniforms.k.value = k; }
+function resize() { W = innerWidth || 1; H = innerHeight || 1; renderer.setPixelRatio(pr); renderer.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); grade.uniforms.aspect.value = W / H; }
 function gfx() { pr = maxPR(); sun.castShadow = S.gfx !== 'low'; resize(); }
-const fx = new FX(scene); fx.colors = u => HEROES[u.hero].c;
+const fx = new FX(scene); fx.cam = cam; fx.colors = u => HEROES[u.hero].c;
 const input = new Input(canvas), ui = new UI(document.getElementById('ui'), S);
 
 // ---------- портреты: рендер каждой модели в маленький кадр
@@ -36,13 +38,14 @@ function showcase() {
   for (let q = -3; q <= 3; q++) for (let r = Math.max(-3, -q - 3); r <= Math.min(3, -q + 3); r++) { const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)), o = new THREE.Group(), a = new THREE.Mesh(geo, d < 2 ? m : m3), b = new THREE.Mesh(geo2, m2); if (d === 3 && (q * 7 + r * 5) % 3 !== 0) continue; a.receiveShadow = true; b.scale.y = 3.4 - d * .7; b.position.y = -.2 - b.scale.y / 2; o.add(a, b); o.position.set(HEX * Math.sqrt(3) * (q + r / 2), -.2, HEX * 1.5 * r); o.userData = { d, s: (q * 13 + r * 29) % 7 }; g.add(o); if (d >= 2) bits.push(o); }
   const t = propMesh('tree', THEMES[0].pal), k = propMesh('rock', THEMES[0].pal); t.position.set(-2.1, 0, -1.9); k.position.set(2.2, 0, -1.2); g.add(t, k); show = { g, bits, rig: null, act: null, t: 0, next: 1.2 }; setHero(S.hero);
 }
-function setHero(id) { if (!show) return; show.aura?.dispose(); show.rig?.dispose(); show.rig = new Rig(id); show.g.add(show.rig.root); show.aura = new HeroAura(id, fx, show.rig, show.g); show.act = null; demo('A'); }
-function demo(k) { if (!show) return; const [n, d] = HEROES[S.hero].kit[k].act || ['cast', .5]; show.act = { n, t: 0, w: Math.max(.22, HEROES[S.hero].kit[k].w || .15), d: Math.max(.8, d * 1.4) }; show.k = k; show.fired = false; show.next = 2.4; }
-function endShow() { if (!show) return; show.aura?.dispose(); show.rig?.dispose(); show.g.removeFromParent(); fx.reset(); show = null; }
+function setHero(id) { if (!show) return; show.rig?.dispose(); show.rig = new Rig(id); show.g.add(show.rig.root); show.act = null; demo('A'); }
+function demo(k) { if (!show) return; const [n, d] = HEROES[S.hero].kit[k].act || ['cast', .5]; show.act = { n, t: 0, w: Math.max(.3, HEROES[S.hero].kit[k].w || .15), d: Math.max(.9, d * 1.5) }; show.k = k; show.fired = false; show.next = 2.6; }
+function endShow() { if (!show) return; show.rig?.dispose(); show.g.removeFromParent(); fx.reset(); show = null; }
 function stepShow(dt) {
-  const s = show, r = s.rig; s.t += dt; s.next -= dt; if (s.next <= 0) demo('AQEFR'[Math.floor(Math.random() * 5)]); const yaw = .35 + Math.sin(s.t * .35) * .25; if (s.act) { s.act.t += dt; if (!s.fired && s.act.t > s.act.w) { s.fired = true; const c = HEROES[S.hero].c, dx = Math.sin(yaw), dz = Math.cos(yaw), n = s.act.n; if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash({ x: 0, y: 0, z: 0 }, yaw, 1.9, n === 'spin' ? 6.28 : 1.9, c); else fx.burst(dx * .9, 1.2, dz * .9, c, 16, { sp: 4 }); if ('QER'.includes(s.k)) fx.ring(0, 0, 2.2, c, .5); if (s.k === 'R') fx.pillar(0, 0, 1.1, c, .6, 7); } if (s.act.t > s.act.d) s.act = null; }
-  r.pose(dt, { face: yaw, speed: 0, act: s.act }); s.aura?.update(dt, { x: 0, y: 0, z: 0, face: yaw, speed: 0, act: s.act, key: s.k, show: true, dash: false }); for (const o of s.bits) { const w = (s.t * .33 + o.userData.s * .37) % 5, f = o.userData.d === 3 && w > 3.6 ? (w - 3.6) / 1.4 : 0; o.position.y = -.2 + Math.sin(s.t * 1.1 + o.userData.s) * .05 * (o.userData.d - 1) - f * f * 24; }
-  const wide = W > 1060; cam.position.set(0, 4.7, 15.5); cam.lookAt(0, .75, 0); const pad = wide ? 0 : .0; cam.setViewOffset(W, H, pad, wide ? -H * .02 : H * .12, W, H); fx.time = 0;
+  const s = show, r = s.rig; s.t += dt; s.next -= dt; if (s.next <= 0) demo('AQEFR'[Math.floor(Math.random() * 5)]); const yaw = .35 + Math.sin(s.t * .35) * .25, u = { hero: S.hero, x: 0, y: 0, z: 0, face: yaw };
+  if (s.act) { s.act.t += dt; if (!s.fired && s.act.t > s.act.w) { s.fired = true; const c = HEROES[S.hero].c, n = s.act.n; if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash(u, yaw, 1.9, n === 'spin' ? 6.28 : 2, c); else fx.cast(u, s.k); if (s.k === 'R') { fx.pillar(0, 0, 1, c, .7, 7); fx.wave(0, 0, 2.6, c, .6); fx.themed(S.hero, 0, 1, 0, 30, { sp: 5, up: 2, l: 1 }); } } if (s.act.t > s.act.d) s.act = null; }
+  r.pose(dt, { face: yaw, speed: 0, act: s.act }); aura(fx, r, S.hero, dt); for (const o of s.bits) { const w = (s.t * .33 + o.userData.s * .37) % 5, f = o.userData.d === 3 && w > 3.6 ? (w - 3.6) / 1.4 : 0; o.position.y = -.2 + Math.sin(s.t * 1.1 + o.userData.s) * .05 * (o.userData.d - 1) - f * f * 24; }
+  const wide = W > 1060; cam.position.set(0, 4.7, 15.5); cam.lookAt(0, .75, 0); cam.setViewOffset(W, H, 0, wide ? -H * .02 : H * .12, W, H); fx.time = 0;
 }
 // ---------- матч
 let M = null, w = null, av = null, views = new Map(), me = null, mp = null, state = 'lobby', st = 0, paused = false, ff = false, acc = 0, slowmo = 0, zoom = 1, clickTo = null;
@@ -72,9 +75,9 @@ fx.on.unit = u => { const v = new UnitView(u, scene, '#ff9a3c', false); v.live =
 fx.on.runeSpawn = p => { if (state === 'fight' && me && !me.dead) ui.ban(p.kind === 'runeHeal' ? 'Руна лечения в центре!' : 'Руна двойного урона в центре!', p.kind === 'runeHeal' ? `Добей её последним ударом — +${CFG.runes.heal} HP` : `Добей её последним ударом — ×2 урона на ${CFG.runes.doubleT} с`, 2200); };
 fx.on.runeBonus = (p, s) => { if (s === me && p.kind === 'runeDouble') ui.ban('Двойной урон ×2!', '', 1300); else if (s === me) ui.ban(`Лечение +${CFG.runes.heal} HP`, '', 1300); };
 function onKill(u, by, cause) { scoreKill(M.players, u, by); ui.kill(u, by, cause); if (by === me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900); if (u === me) { ui.ban('Ты выбыл', NET.mode === 'online' ? 'Смотри, кто устоит' : 'Enter — перемотать раунд до конца', 0); input.armed = null; snd('lose'); } const a = w.alive(); if (a.length <= 1 && state === 'fight') { state = 'over'; st = 0; slowmo = 1; const win = a[0]?.p || u.p; M.win = win; win.score++; if (a[0]) views.get(a[0]).win = true; a[0] && (a[0].invuln = 99, a[0].stun = 0); ui.chips(); ui.ban(win === mp ? 'Ты устоял!' : 'Раунд окончен', win === mp ? 'Последний на острове' : `Устоял ${win.name}`, 0); snd(win === mp ? 'win' : 'lose'); ff = false; if (NET.mode === 'online') netRoundOver(); } }
-input.onSlot = k => { if (state !== 'fight' || paused || me.dead) return; ui.press(k); pressQ.push(k); if (pressQ.length > 4) pressQ.shift(); if (!w.ready(me, k) && (me.cd[k] > .3 || (k === 'R' && w.time < ULT_AT))) snd('deny'); };
+input.onSlot = k => { if (state === 'lab') { pressQ.push(k); ui.labFlash(k); return; } if (state !== 'fight' || paused || me.dead) return; ui.press(k); pressQ.push(k); if (pressQ.length > 4) pressQ.shift(); if (!w.ready(me, k) && (me.cd[k] > .3 || (k === 'R' && w.time < ULT_AT))) snd('deny'); };
 input.onAny = (c, d) => { if (d) wake(); if (state === 'lobby') ui.key(c, d); };
-input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (state !== 'lobby' && state !== 'result') { paused ? ui.on.resume() : pause(); } return true; } if (c === 'Enter' || c === 'NumpadEnter') { if (me?.dead && state === 'fight' && NET.mode !== 'online') { ff = true; ui.ban(''); } else if (state === 'lobby') ui.on.start(); else if (state === 'result') ui.on.next(M.final); return true; } if (c === 'KeyM') { S.sound = S.sound === 'on' ? 'off' : 'on'; ui.on.set('sound'); return true; } };
+input.onKey = c => { if (state === 'lab' && c === 'Escape') { exitLab(); return true; } if (c === 'Escape' || c === 'KeyP') { if (state === 'lab') return true; if (state !== 'lobby' && state !== 'result') { paused ? ui.on.resume() : pause(); } return true; } if (c === 'Enter' || c === 'NumpadEnter') { if (me?.dead && state === 'fight' && NET.mode !== 'online') { ff = true; ui.ban(''); } else if (state === 'lobby') ui.on.start(); else if (state === 'result') ui.on.next(M.final); return true; } if (c === 'KeyM') { S.sound = S.sound === 'on' ? 'off' : 'on'; ui.on.set('sound'); return true; } };
 input.onFocus = on => ui.focus(on || state === 'lobby' || state === 'result' || paused);
 function pause() { if (NET.mode === 'online') { ui.ban('В онлайне паузы нет', '', 1200); return; } paused = true; input.active = false; ui.pause(); }
 ui.on = {
@@ -98,6 +101,65 @@ function startDemo() {
   w.live = true; dmT = 0; state = 'demo'; ui.show = false;
 }
 function demoCamera(dt) { demoYaw += dt * .07; const r = 58; cam.clearViewOffset(); cam.position.set(Math.sin(demoYaw) * r, 34, Math.cos(demoYaw) * r); cam.lookAt(0, 0, 0); audio.x = 0; audio.z = 0; }
+// ---------- тренировочное лобби: герой против манекенов, все способности вживую ----------
+// «Предпоказ» (LB.auto, кнопка слева сверху) сам кастует способности по кругу; выключен —
+// обычный режим как в игре: WASD/мышь/клавиши, прицел как в бою.
+let LB = null, labFrom = 'menu', labPrevM = null;
+const RIGHT0 = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+const SEQ = ['A', 'A', 'Q', 'A', 'E', 'F', 'Q', 'R'];
+const labAt = (side, depth) => ({ x: RIGHT0.x * side - Math.SQRT1_2 * depth, z: RIGHT0.z * side - Math.SQRT1_2 * depth });
+function startLab(hero = S.hero, from = 'menu') {
+  applyPendingBalance();
+  endShow(); clearRound(); wake(); S.hero = hero; store.set(S); labFrom = from; if (from === 'lobby' && !(M && M.goal === 99)) labPrevM = M; // матч между раундами не теряем
+  const dummies = ['volta', 'ineya', 'silfa', 'bazalt'].filter(h => h !== hero).slice(0, 3);
+  const pls = [{ name: 'Ты', hero, score: 0, prev: 0 }, ...dummies.map(h => ({ name: 'Манекен', hero: h, score: 0, prev: 0 }))];
+  M = { goal: 99, round: 1, players: pls, th: 0 }; setTheme(THEMES[0]);
+  w = makeRound(pls, { fx, rnd: rngFromSeed(11), level: 'normal', theme }); mp = pls[0]; me = mp.u; fx.me = me;
+  w.props.length = 0; w.runeNext = 1e9; w.time = 100; w.onKill = () => { };
+  w.arena.step = w.arena.damage = w.arena.damageLine = w.arena.shatterCracked = () => { };
+  av = new ArenaView(w.arena, theme); av.introT = 1.7; av.refresh(); scene.add(av.group);
+  const homes = [labAt(-3, 0), labAt(2.6, -2.4), labAt(3, .2), labAt(2.2, 2.8)];
+  pls.forEach((p, i) => { const u = p.u; Object.assign(u, homes[i]); u.home = homes[i]; u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z); u.ax = homes[2].x; u.az = homes[2].z; views.set(u, new UnitView(u, scene, PCOL[i], i === 0)); });
+  for (const v of views.values()) { v.live = true; v.g.visible = true; }
+  const keep = LB || { auto: true, slow: false, close: false, shoot: false };
+  LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0 };
+  w.live = true; state = 'lab'; paused = false; input.active = true; input.armed = null; pressQ.length = 0; hbufs.clear(); zoom = 1; ui.show = false; cen.set(0, 0, 0); camP.x = 0; document.body.classList.add('play');
+  ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
+}
+function exitLab() {
+  if (labFrom === 'lobby') { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
+  else toMenu();
+}
+function labCast(k) {
+  if (!w || me.casting || me.channel || me.dead) return false;
+  const ab = me.kit[k], dummy = w.units.filter(u => u !== me && !u.own)[1], kind = ab.ai?.k, gap = kind === 'melee' ? 1.9 : kind === 'self' ? 2.4 : kind === 'gap' || kind === 'move' ? 6 : 5.6;
+  if (!me.leap && !me.dash) { const p = { x: dummy.x - RIGHT0.x * gap, z: dummy.z - RIGHT0.z * gap }; if (Math.hypot(me.x - p.x, me.z - p.z) > .6) { me.x = p.x; me.z = p.z; me.falling = false; me.y = 0; } }
+  let tx = dummy.x, tz = dummy.z;
+  if (k === 'E' && me.hero === 'klats') { tx = me.x + Math.SQRT1_2 * -4; tz = me.z - 4 * Math.SQRT1_2; }
+  me.cd[k] = 0; me.atkN = 0; me.stun = me.sil = me.root = me.disarm = 0;
+  if (w.tryCast(me, k, tx, tz)) { ui.labFlash(k); LB.t = k === 'R' ? (me.hero === 'icarus' ? 6.5 : me.hero === 'kitsu' ? 1.2 : 4) : k === 'A' ? 1.1 : 2.6; return true; }
+  return false;
+}
+function stepLab(dt) {
+  LB.manual -= dt; LB.t -= dt; w.time = 100 + (w.time % 1);
+  const d = input.dir(); if (d.x || d.y || pressQ.length || input.mouse.l || input.mouse.lt || input.mouse.r || input.mouse.rt) LB.manual = 5;
+  for (const u of w.units) {
+    u.hp = u.max; if (u.own) continue;
+    if (u.falling || u.y < -1.5 || Math.hypot(u.x, u.z) > 14) { Object.assign(u, u.home); u.y = 0; u.vy = 0; u.falling = false; }
+    if (u !== me) { const dx = u.home.x - u.x, dz = u.home.z - u.z, l = Math.hypot(dx, dz); if (l > .25) { u.mx = dx / l * .6; u.mz = dz / l * .6; } else { u.mx = u.mz = 0; if (!u.casting && !u.act) u.face = Math.atan2(me.x - u.x, me.z - u.z); } u.cd.A = 0; }
+  }
+  if (LB.manual > 0) { if (pressQ.length) me.cd[pressQ[0]] = 0; applyFrame(me, produceFrame()); }
+  else { me.mx = me.mz = 0; if (LB.auto && LB.t <= 0 && !me.casting && !me.channel && !me.act && !me.dash && !me.leap) { const k = SEQ[LB.i++ % SEQ.length]; if (!labCast(k)) LB.t = .2; } }
+  if (LB.shoot && (LB.shot -= dt) <= 0) { LB.shot = .7; const foes = w.units.filter(u => u !== me && !u.own && u.stun <= 0 && !u.casting && ['volta', 'ineya', 'silfa'].includes(u.hero)); const f = foes[Math.random() * foes.length | 0]; if (f) w.start(f, 'A', f.kit.A, me.x, me.z); }
+  w.step(dt);
+}
+function labCamera(dt) {
+  const foes = w.units.filter(u => u !== me && !u.own), f = foes[1], k = 1 - Math.exp(-dt * 4);
+  const tx = LB.close ? me.x : me.x * .45 + f.x * .55, tz = LB.close ? me.z : me.z * .45 + f.z * .55; cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k;
+  const fit = Math.max(1, 1.25 / (W / H)), D = (LB.close ? 18 : 29) * zoom * fit; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 4));
+  const dist = camP.x, pitch = LB.close ? .62 : .8, sh = fx.sh * fx.sh * .4, t = performance.now() * .03;
+  cam.position.set(cen.x + Math.cos(pitch) * dist * Math.SQRT1_2 + Math.sin(t * 1.7) * sh, Math.sin(pitch) * dist + Math.sin(t * 2.3) * sh, cen.z + Math.cos(pitch) * dist * Math.SQRT1_2); cam.lookAt(cen.x, .7, cen.z); cam.setViewOffset(W, H, W > 900 ? -W * .06 : 0, H * .07, W, H); audio.x = cen.x; audio.z = cen.z;
+}
 // ---------- онлайн: экраны, сеть, lockstep
 function netName() { let n = (S.name || '').trim().slice(0, 16); if (!n) { n = 'Игрок-' + Math.floor(Math.random() * 9000 + 1000); S.name = n; store.set(S); } return n; }
 function enterOnline() { endShow(); clearRound(); state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); showcase(); }
@@ -172,6 +234,8 @@ ui.on.menu = a => {
   else if (a === 'bots') { NET.mode = 'offline'; M = null; state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(null); }
   else if (a === 'settings') ui.settings();
   else if (a === 'admin') ui.admin();
+  else if (a === 'lab') startLab(S.hero, 'menu');
+  else if (a === 'labLobby') startLab(S.hero, 'lobby');
   else if (a === 'back') toMenu();
 };
 ui.on.createRoom = o => { if (net.connect()) net.send({ t: 'create', v: PROTO, name: netName(), settings: o }); };
@@ -199,6 +263,7 @@ function applyFrame(u, f) { // применение фрейма одинако�
 function beginFight() { state = 'fight'; w.live = true; for (const v of views.values()) v.live = true; ui.ban('Бой!', '', 700); snd('go'); }
 function stepGame(dt, netFrames = null) {
   st += dt; if (state === 'intro') { av.update(dt); const on = ui.show = av.introT > 1.15; for (const v of views.values()) v.g.visible = on; for (const m of fx.props.values()) m.visible = av.introT > 1; if (av.introT > 1.2) { const n = Math.ceil(3 - (st - 1.2) / .75); if (n !== M.cd) { M.cd = n; if (n > 0) { ui.ban(String(n), n === 3 ? `${HEROES[me.hero].n}: ${SCHEMES[S.scheme].help}` : ''); snd('count'); } else beginFight(); } } w.step(0); return; }
+  if (state === 'lab') { stepLab(dt); return; }
   if (state === 'demo') { for (const u of w.units) u.bot?.update(dt); w.step(dt); dmT += dt; if (dmT > 5 && w.alive().length <= 1) startDemo(); return; }
   if (state === 'fight') { if (NET.mode === 'online' && !netFrames) return; // онлайн-бой шагает только по кадрам сервера (netPlay), иначе клиенты разойдутся
     if (netFrames) M.players.forEach((p, i) => { if (!p.bot && p.u) applyFrame(p.u, netFrames[i]); }); else if (!me.dead) applyFrame(me, produceFrame()); else { me.mx = me.mz = 0; pressQ.length = 0; }
@@ -213,15 +278,15 @@ function camera(dt) {
 }
 addEventListener('wheel', e => { if (state === 'fight') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
 const dbg = { hold: false }; let prev = 0, slow = 0, nf = 0; const STEP = 1 / 60;
-function render() { if (S.gfx === 'low') renderer.render(scene, cam); else composer.render(); }
+function render() { grade.uniforms.hit.value = fx.sh * fx.sh; if (S.gfx === 'low') renderer.render(scene, cam); else composer.render(); }
 function tick(now) {
   requestAnimationFrame(tick); lastRaf = performance.now(); if (dbg.hold) return; let dt = Math.min(.2, (now - prev) / 1000 || 0); const real = (now - prev) / 1000 || 0; prev = now; frameGap = real * 1000; perf.frame(frameGap, now, NET.mode === 'online' && w ? { jitter: clock.jitter, buf: clock.buf, queue: NET.q.length, stalls: NET.stats.stalls, skipped: NET.stats.skipped } : null); if (paused) { render(); return; } slowmo = Math.max(0, slowmo - dt); if (slowmo > .35) dt *= .3;
   if (state === 'lobby') { stepShow(dt); fx.update(dt); } else if (w) {
     fx.time = w.time;
     if (NET.mode === 'online' && state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
     if (NET.mode === 'online' && state === 'fight') netPlay(dt);
-    else { acc += dt * (ff ? 5 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
-    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); for (const [u, v] of views) { if (v.g.visible) v.update(dt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(dt); if (state === 'demo') demoCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
+    else { acc += dt * (ff ? 5 : 1) * (state === 'lab' && LB?.slow ? .3 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
+    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
   }
   sky.userData.mat.uniforms.t.value += dt; sky.position.x = cam.position.x * .5; render();
   // автоподстройка качества
@@ -229,5 +294,5 @@ function tick(now) {
 }
 input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
-function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
-window.__g = { get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };
+function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
+window.__g = { renderer, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };

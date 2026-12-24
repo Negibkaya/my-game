@@ -11,10 +11,10 @@ export class UI {
   // ---------- лобби / выбор героя между раундами
   lobby(match) {
     this.clear(); const S = this.S, l = this.lob = $(`<div id="lobby"><div class="top"><h1 class="logo" aria-label="Обвал"><i>О</i><i>Б</i><i>В</i><i>А</i><i>Л</i></h1><p>${match ? `Раунд ${match.round + 1}. Можно сменить героя.` : 'Каждый сам за себя на острове, который разваливается под ногами. Побеждает последний, кто не упал.'}</p><div class="sp"></div>${match ? `<div class="scores">${match.players.map((p, i) => this.chip(p, i)).join('')}</div>` : ''}</div>
-      <div class="heroes">${HERO_IDS.map(h => `<button class="hc" data-h="${h}" style="--hc:${HEROES[h].c}"><img alt="" src="${this.img[h]}"><b>${HEROES[h].n}</b></button>`).join('')}</div><div class="stage"><div class="keys"></div></div><div class="info"></div>
+      <div class="heroes">${HERO_IDS.map(h => `<button class="hc" data-h="${h}" style="--hc:${HEROES[h].c}"><img alt="" src="${this.img[h]}"><b>${HEROES[h].n}</b></button>`).join('')}</div><div class="stage"><button class="sec labbtn" title="Зайти в тренировочное лобби и пощупать героя вживую">▶ Тренировочное лобби</button><div class="keys"></div></div><div class="info"></div>
       <div class="bar">${match ? '' : this.seg('bots', 'Соперники', [1, 2, 3, 4, 5].map(n => [n, n])) + this.seg('level', 'Уровень ботов', Object.entries(LEVELS).map(([k, v]) => [k, v.n])) + this.seg('goal', 'Матч до', [[10, '10'], [20, '20'], [30, '30 очков']])}${match ? '<button class="sec quit">Выйти из матча</button>' : '<button class="sec mback">← Меню</button>'}<button class="go">${match ? 'Следующий раунд' : 'В бой'}</button></div></div>`);
     this.r.append(l); this.bind(l, k => { if (k === 'scheme') { this.info(); this.keys(); } });
-    l.querySelector('.heroes').onclick = e => { const b = e.target.closest('.hc'); if (b) { S.hero = b.dataset.h; this.info(); this.on.hero(S.hero); } }; l.querySelector('.go').onclick = () => this.on.start(); if (match) l.querySelector('.quit').onclick = () => this.on.quit(); const mb = l.querySelector('.mback'); if (mb) mb.onclick = () => this.on.menu('back'); this.info(); this.keys();
+    l.querySelector('.heroes').onclick = e => { const b = e.target.closest('.hc'); if (b) { S.hero = b.dataset.h; this.info(); this.on.hero(S.hero); } }; l.querySelector('.go').onclick = () => this.on.start(); l.querySelector('.labbtn').onclick = () => this.on.menu('labLobby'); if (match) l.querySelector('.quit').onclick = () => this.on.quit(); const mb = l.querySelector('.mback'); if (mb) mb.onclick = () => this.on.menu('back'); this.info(); this.keys();
   }
   // ---------- главное меню (фон — демо-бой ботов)
   menu() {
@@ -30,6 +30,7 @@ export class UI {
         <div id="netmsg"></div><button class="sec qcancel" hidden>Отменить поиск</button>
       </div>
       <button class="mbtn" data-a="bots">Против ботов</button>
+      <button class="mbtn gallery" data-a="lab">Тренировочное лобби</button>
       <div id="adminslot">${this.isAdmin() ? '<button class="mbtn adminbtn" data-a="admin">Админ-панель</button>' : ''}</div>
       <button class="mbtn" data-a="settings">Настройки</button>
       <p class="mfoot">Онлайн: «Поиск» подберёт матч, в «Лобби» можно создать своё и дать код друзьям. Без сети — всегда можно против ботов.</p></div></div>`);
@@ -39,7 +40,7 @@ export class UI {
     nameIn.onchange = () => { S.name = nameIn.value.trim(); this.on.set('name'); this.refreshAdmin(); };
     this.refreshAdmin();
     m.querySelector('[data-a=lobby]').onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) nameIn.focus(); };
-    for (const a of ['quick', 'bots', 'settings']) m.querySelector(`[data-a=${a}]`).onclick = () => this.on.menu(a);
+    for (const a of ['quick', 'bots', 'settings', 'lab']) m.querySelector(`[data-a=${a}]`).onclick = () => this.on.menu(a);
     m.querySelector('.create').onclick = () => { S.name = nameIn.value.trim(); this.on.createRoom({ size: +S.rsize || 6, fill: S.fillbots === 'on', goal: +S.goal || 20 }); };
     m.querySelector('.join').onclick = () => { const code = m.querySelector('#code').value.trim().toUpperCase(); S.name = nameIn.value.trim(); if (code) this.on.joinRoom(code); else this.netMsg('Введи код лобби.'); };
     m.querySelector('.qcancel').onclick = () => this.on.cancelQueue();
@@ -53,6 +54,27 @@ export class UI {
     inp.onchange = () => { this.S.name = inp.value.trim(); this.on.set('name'); this.refreshAdmin(); };
     c.querySelector('.go').onclick = () => this.close();
   }
+  // ---------- тренировочное лобби: герой против манекенов вживую
+  // слева сверху — «Предпоказ» вкл/выкл: вкл = автопоказ способностей по кругу, выкл = обычный режим как в игре
+  lab(hero, state, on) {
+    this.clear(); const h = HEROES[hero];
+    const tg = (k, n) => `<button class="tg ${state[k] ? 'on' : ''}" data-t="${k}">${n}</button>`;
+    const l = this.lob = $(`<div id="lab" style="--hc:${h.c}">
+      <button class="tg labprev ${state.auto ? 'on' : ''}" title="Предпоказ: герой сам показывает способности. Выключи — и играй как в бою: WASD, мышь, клавиши">Предпоказ: ${state.auto ? 'вкл' : 'выкл'}</button>
+      <div class="lab-heroes">${HERO_IDS.map(id => `<button class="hc ${id === hero ? 'on' : ''}" data-h="${id}" style="--hc:${HEROES[id].c}" title="${HEROES[id].n}"><img alt="" src="${this.img[id]}"><b>${HEROES[id].n}</b></button>`).join('')}</div>
+      <div class="lab-title"><h2>${h.n}</h2><p>${h.t}</p></div>
+      <div class="lab-opts">${tg('slow', 'Замедление')}${tg('close', 'Крупный план')}${tg('shoot', 'Обстрел')}<button class="tg exit">← Выйти</button></div>
+      <div class="lab-bar">${['A', 'Q', 'E', 'F', 'R'].map(k => { const a = h.kit[k]; return `<button class="lab-ab ${k === 'R' ? 'ult' : ''}" data-k="${k}"><span class="ic">${icon(a.i)}</span><span class="tx"><b>${a.n}</b><kbd>${k === 'A' ? 'ЛКМ' : SCHEMES[this.S.scheme].lab[k]}</kbd></span></button>`; }).join('')}<p class="lab-desc">Нажми на способность или её клавишу. WASD — ходить, Esc — выйти.</p></div></div>`);
+    this.r.append(l);
+    l.querySelector('.lab-heroes').onclick = e => { const b = e.target.closest('.hc'); if (b) on.hero(b.dataset.h); };
+    l.querySelector('.lab-opts').onclick = e => { const b = e.target.closest('.tg'); if (!b) return; if (b.classList.contains('exit')) return on.exit(); b.classList.toggle('on'); on.toggle(b.dataset.t); };
+    const prev = l.querySelector('.labprev');
+    prev.onclick = () => { on.toggle('auto'); const on2 = prev.classList.toggle('on'); prev.textContent = `Предпоказ: ${on2 ? 'вкл' : 'выкл'}`; };
+    const bar = l.querySelector('.lab-bar'), desc = l.querySelector('.lab-desc');
+    bar.onclick = e => { const b = e.target.closest('.lab-ab'); if (b) { on.cast(b.dataset.k); b.blur(); } };
+    bar.onmouseover = e => { const b = e.target.closest('.lab-ab'); if (b) desc.textContent = h.kit[b.dataset.k].d; };
+  }
+  labFlash(k) { const b = this.lob?.querySelector(`.lab-ab[data-k="${k}"]`); if (!b || k === 'B') return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); const d = this.lob.querySelector('.lab-desc'), a = HEROES[this.lob.querySelector('.lab-heroes .on').dataset.h].kit[k]; if (d && a) d.textContent = a.d; }
   // ---------- админ-панель: только при нике Negibkiy, кнопка — над «Настройки» в главном меню
   isAdmin() { return (this.S.name || '').trim().toLowerCase() === 'negibkiy'; }
   refreshAdmin() { const slot = this.r.querySelector('#adminslot'); if (!slot) return; slot.innerHTML = this.isAdmin() ? '<button class="mbtn adminbtn" data-a="admin">Админ-панель</button>' : ''; const b = slot.querySelector('button'); if (b) b.onclick = () => this.on.menu('admin'); }

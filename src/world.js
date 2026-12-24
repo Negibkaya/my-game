@@ -63,7 +63,7 @@ export class World {
     o.dmgMul ??= (o.u.own || o.u)._dmgMul; o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t = o.delay || 0; if (o.t > 0) { o.v = this.fx.tele(o.x, o.z, o.r, o.t, o.c, o.own); this.areas.push(o); } else this.boom(o); return o;
   }
   boom(o) {
-    if (o.boomFx !== false) this.fx.boom(o.x, o.z, o.r, o.c, o.kind); if (o.tile) this.arena.damage(o.x, o.z, o.tr ?? o.r * .85, o.tile);
+    if (o.boomFx !== false) this.fx.boom(o.x, o.z, o.r, o.c, o.kind, o.own?.hero); if (o.tile) this.arena.damage(o.x, o.z, o.tr ?? o.r * .85, o.tile);
     let n = 0; for (const t of this.foes(o.u)) if (t.y < 1.6 && hyp(t.x - o.x, t.z - o.z) < o.r + t.r * .7) { const h = { ab: true, fx: o.x, fz: o.z, ...o }; if (o.pull) { const d = hyp(t.x - o.x, t.z - o.z); h.kb = -Math.min(o.pull, Math.max(0, d - 1)) / 1.35 / (1 + .9 * (1 - t.hp / t.max)); } if (this.hit(o.u, t, h)) { n++; o.each?.(t); } }
     for (const p of this.props) if (hyp(p.x - o.x, p.z - o.z) < o.r + p.r * .5) this.hurtProp(p, 1, o.u, o.dmg || 1); o.done?.(n); return n;
   }
@@ -78,7 +78,7 @@ export class World {
   zone(o) { o.dmgMul ??= (o.u.own || o.u)._dmgMul; o.own = o.u.own || o.u; o.c ??= HEROES[o.own.hero].c; o.T = o.t; o.acc = 0; o.v = this.fx.zone(o); this.zones.push(o); return o; }
   wall(o) { o.own = o.u.own || o.u; o.T = o.t; o.v = this.fx.wall(o); this.walls.push(o); return o; }
   channel(u, d, o) { o.dmgMul ??= (u.own || u)._dmgMul; u.channel = { t: 0, d, mv: 0, ...o }; u.act = { n: o.act || 'chan', t: 0, w: d * .15, d: d * 1.15 }; if (o.inv) u.invuln = d + .05; }
-  teleport(u, x, z) { this.fx.blink(u.x, u.z, x, z, HEROES[(u.own || u).hero].c); u.x = x; u.z = z; u.vx = u.vz = 0; u.y = 0; u.vy = 0; u.falling = false; u.dash = u.leap = null; u.coy = 0; }
+  teleport(u, x, z) { this.fx.blink(u.x, u.z, x, z, HEROES[(u.own || u).hero].c, (u.own || u).hero); u.x = x; u.z = z; u.vx = u.vz = 0; u.y = 0; u.vy = 0; u.falling = false; u.dash = u.leap = null; u.coy = 0; }
   hurtProp(p, n, src, rn) { if (p.dead) return; p.hp -= p.rune ? (rn ?? n) : n; this.fx.burst(p.x, .8, p.z, p.kind === 'runeHeal' ? '#7dff9a' : p.kind === 'runeDouble' ? '#6db7ff' : '#d8c9a8', 6, { sp: 3, add: 0 }); if (!p.rune) this.fx.propHit(p); if (p.hp <= 0) { p.dead = true; if (p.rune) this.runeBonus(p, src); this.fx.propDie(p); } }
   spawnRune() {
     const old = this.props.find(p => p.rune && !p.dead); this.runeNext += CFG.runes.every;

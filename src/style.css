@@ -86,6 +86,27 @@ input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .adm-h summary span{color:var(--dim)}
 .adm-ab{border-top:1px solid rgba(255,255,255,.08);padding-top:8px;margin-top:8px}
 .adm-ab>b{font-size:17px}
+/* ---- тренировочное лобби ---- */
+.stage{position:relative}
+.labbtn{position:absolute;left:6px;top:6px;z-index:3;pointer-events:auto;background:linear-gradient(100deg,#ffc94d,#ff8a3c);color:var(--ink)}
+.labbtn:hover{filter:brightness(1.1)}
+.mbtn.gallery{background:linear-gradient(100deg,#ffc94d,#ff8a3c);color:var(--ink)}
+.mbtn.gallery:hover{filter:brightness(1.1);background:linear-gradient(100deg,#ffd76a,#ff9a4c);color:var(--ink)}
+#lab{position:fixed;inset:0;pointer-events:none}#lab>*{pointer-events:auto}
+.labprev{position:absolute;left:14px;top:14px;width:164px}
+.lab-heroes{position:absolute;left:14px;top:64px;bottom:14px;width:164px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;overflow:auto;padding:2px}
+.lab-heroes .hc{aspect-ratio:auto;height:80px}.lab-heroes{grid-auto-rows:80px}.lab-heroes .hc b{font-size:14px;padding-bottom:3px}
+.lab-title{position:absolute;left:194px;top:14px;background:#1a1728e0;clip-path:var(--chip);padding:12px 18px 10px}.lab-title h2{color:var(--hc);font-size:30px}.lab-title p{color:var(--dim);font-weight:700}
+.lab-opts{position:absolute;right:14px;top:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.tg{background:#1a1728e0;clip-path:var(--chip);padding:9px 14px;font-weight:700}.tg.on{background:var(--hc);color:var(--ink)}
+.lab-bar{position:absolute;left:194px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.lab-ab{display:flex;align-items:center;gap:10px;background:#1a1728ea;clip-path:var(--chip);padding:8px 14px 8px 8px;text-align:left}
+.lab-ab .ic{width:42px;height:42px;padding:8px;background:var(--ink3);color:var(--hc);clip-path:var(--chip)}.lab-ab.ult .ic{background:var(--hc);color:var(--ink)}
+.lab-ab .tx{display:flex;flex-direction:column;gap:3px;align-items:flex-start;line-height:1.1}
+.lab-ab:hover{background:var(--ink3)}.lab-ab.hit{animation:labhit .5s ease-out}
+@keyframes labhit{0%{background:var(--hc);transform:translateY(-6px)}100%{background:#1a1728ea;transform:none}}
+.lab-desc{flex:0 0 100%;text-align:center;font-size:16px;font-weight:700;background:#1a1728c8;padding:6px 12px;clip-path:var(--chip);order:-1;width:fit-content;min-height:32px}
+@media(max-width:720px){.lab-heroes{top:auto;right:14px;width:auto;height:92px;bottom:auto;display:flex;top:84px}.lab-heroes .hc{flex:0 0 72px}.lab-title,.lab-bar{left:14px}.lab-ab .tx b{display:none}}
 @media (max-width:1060px){.pslot{width:58px}.pslot img,.pempty{width:40px;height:40px}.ptimer{font-size:26px;padding:8px}.menu-col{left:18px}.logo.big{font-size:42px}}
 @media (max-width:1060px){#lobby{grid-template:auto minmax(0,1fr) auto auto/minmax(250px,300px) 1fr;grid-template-areas:'top top' 'grid info' 'stage stage' 'bar bar';padding:10px 12px;gap:8px}.top p{display:none}.heroes{grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(56px,1fr);align-content:stretch;max-height:440px;gap:5px}.hc{aspect-ratio:auto}.hc b{font-size:15px}.logo{font-size:30px}.info{justify-self:end;width:min(100%,400px)}.go{font-size:21px;padding:12px 22px}.bar{gap:8px 14px;padding:10px 12px}}
 @media (max-width:760px){.goal{top:auto;bottom:128px;left:10px}.feed{top:120px;right:8px}.pc{width:52px}.pc img{width:46px}.clock{top:80px;font-size:16px}.me-p{display:none}.sl{width:50px;height:50px;padding:10px}.sl.R{width:58px;height:58px}}
