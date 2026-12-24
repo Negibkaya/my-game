@@ -95,6 +95,10 @@ input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #lab{position:fixed;inset:0;pointer-events:none}#lab>*{pointer-events:auto}
 .labprev{position:absolute;left:14px;top:14px;width:164px}
 .labhud .chips,.labhud .clock,.labhud .goal,.labhud .feed{display:none!important}
+#runeplate{position:fixed;left:0;top:0;width:56px;margin-left:-28px;text-align:center;pointer-events:none;z-index:4;will-change:transform}
+#runeplate b{font:700 15px/1 'Sofia Sans Condensed',sans-serif;color:#fff;text-shadow:0 0 3px #1a1728,0 1px 3px #1a1728}
+#runeplate .rh{height:6px;background:#1a1728e0;border-radius:2px;padding:1px;margin-top:2px}
+#runeplate .rh i{display:block;height:100%;background:var(--gold);transform-origin:0 50%}
 .lab-heroes{position:absolute;left:14px;top:64px;bottom:14px;width:164px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;overflow:auto;padding:2px}
 .lab-heroes .hc{aspect-ratio:auto;height:80px}.lab-heroes{grid-auto-rows:80px}.lab-heroes .hc b{font-size:14px;padding-bottom:3px}
 .lab-info{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:min(265px,92vw);max-height:82vh;background:#1a1728e6;clip-path:var(--chip);padding:12px 14px 8px;overflow:auto}

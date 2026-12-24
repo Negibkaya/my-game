@@ -317,6 +317,17 @@ function camera(dt) {
 addEventListener('wheel', e => { if (state === 'fight' || state === 'lab') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
 const dbg = { hold: false }; let prev = 0, slow = 0, nf = 0; const STEP = 1 / 60;
 function render() { grade.uniforms.hit.value = fx.sh * fx.sh; if (S.gfx === 'low') renderer.render(scene, cam); else composer.render(); }
+// плашка текущего HP над руной
+let runePlateEl = null;
+function updateRunePlate() {
+  const p = w?.props?.find(q => q.rune && !q.dead);
+  if (!p) { if (runePlateEl) runePlateEl.style.display = 'none'; return; }
+  if (!runePlateEl) { runePlateEl = document.createElement('div'); runePlateEl.id = 'runeplate'; runePlateEl.innerHTML = '<b></b><div class="rh"><i></i></div>'; document.body.append(runePlateEl); runePlateEl._b = runePlateEl.querySelector('b'); runePlateEl._i = runePlateEl.querySelector('.rh i'); }
+  runePlateEl.style.display = ''; const pr = proj(p.x, 1.75, p.z); runePlateEl.style.transform = `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px)`;
+  const hp = Math.max(0, Math.ceil(p.hp));
+  if (runePlateEl._hp !== hp) { runePlateEl._hp = hp; runePlateEl._b.textContent = hp; runePlateEl._i.style.transform = `scaleX(${Math.max(0, p.hp / (p.max || CFG.runes.hp))})`; }
+  if (runePlateEl._kind !== p.kind) { runePlateEl._kind = p.kind; runePlateEl._i.style.background = p.kind === 'runeHeal' ? '#7fe08a' : '#5fb4ff'; }
+}
 function tick(now) {
   requestAnimationFrame(tick); lastRaf = performance.now(); if (dbg.hold) return; let dt = Math.min(.2, (now - prev) / 1000 || 0); const real = (now - prev) / 1000 || 0; prev = now; frameGap = real * 1000; perf.frame(frameGap, now, NET.mode === 'online' && w ? { jitter: clock.jitter, buf: clock.buf, queue: NET.q.length, stalls: NET.stats.stalls, skipped: NET.stats.skipped } : null); if (paused) { render(); return; } slowmo = Math.max(0, slowmo - dt); if (slowmo > .35) dt *= .3;
   if (state === 'lobby') { stepShow(dt); fx.update(dt); } else if (w) {
@@ -324,7 +335,7 @@ function tick(now) {
     if (NET.mode === 'online' && state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
     if (NET.mode === 'online' && state === 'fight') netPlay(dt);
     else { acc += dt * (ff ? 5 : 1) * (state === 'lab' && LB?.slow ? .3 : 1); let n = 0; while (acc >= STEP && n++ < 14 && w) { acc -= STEP; stepGame(STEP); } if (acc > .2) acc = 0; }
-    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
+    if (w) { if (NET.mode === 'online' && state === 'fight') blend(w, NET.acc); if (state !== 'intro') av.update(dt); const vdt = state === 'lab' && LB?.slow ? dt * .3 : dt; for (const [u, v] of views) { if (v.g.visible) v.update(vdt, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(vdt); if (state === 'demo') demoCamera(dt); else if (state === 'lab') labCamera(dt); else camera(dt); cam.updateMatrixWorld(); updateRunePlate(); if (ui.np) ui.frame(w, proj, input.armed); restore(); }
   }
   sky.userData.mat.uniforms.t.value += dt; sky.position.x = cam.position.x * .5; render();
   // автоподстройка качества
@@ -332,5 +343,5 @@ function tick(now) {
 }
 input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
-function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); if (ui.np) ui.frame(w, proj, input.armed); } }
+function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); updateRunePlate(); if (ui.np) ui.frame(w, proj, input.armed); } }
 window.__g = { renderer, cam, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };

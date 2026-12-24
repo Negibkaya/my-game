@@ -3,7 +3,7 @@ import * as D from './dmath.js';
 import { Arena } from './arena.js'; import { World } from './world.js'; import { Bot } from './ai.js'; import { HERO_IDS } from './heroes.js';
 import { CFG } from './balance.js';
 export const BOT_NAMES = ['Гроза района', 'Мармелад', 'Тётя Зина', 'Кирпич', 'Шпрот', 'Барсук', 'Капитан Штиль', 'Пельмень', 'Лунатик', 'Сквозняк'];
-export function ringsFor(n) { return Math.max(4, Math.min(16, 7 + n + CFG.arena.ringsAdd)); }
+export function ringsFor(n) { return Math.max(4, Math.min(18, 9 + n + CFG.arena.ringsAdd)); } // база +2 круга к прежним 7+n
 // сидированный ГСЧ (mulberry32): одинаковый сид + одинаковые инпуты = одинаковая симуляция на всех клиентах (lockstep)
 export function rngFromSeed(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function makeRound(players, { fx, rnd = Math.random, level = 'normal', theme }) {

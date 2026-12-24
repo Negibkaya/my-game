@@ -129,5 +129,5 @@ export const HEROES = {
   },
 };
 // общий темп: атаки и способности реже, а HP больше — раунд живёт ~2 минуты и решает пропасть, а не DPS
-for (const h of Object.values(HEROES)) { h.hp = Math.round((h.hp || 54) * 2.7); for (const k in h.kit) { const a = h.kit[k]; a.cd = k === 'A' ? +(a.cd * 2.3).toFixed(2) : Math.round(a.cd * 2.4 * 2) / 2; } }
+for (const h of Object.values(HEROES)) { h.hp = 25; for (const k in h.kit) { const a = h.kit[k]; a.cd = k === 'A' ? +(a.cd * 2.3).toFixed(2) : Math.round(a.cd * 2.4 * 2) / 2; } }
 export const HERO_IDS = Object.keys(HEROES);

@@ -2,7 +2,7 @@
 import * as D from './dmath.js';
 import { HEROES, BLINK } from './heroes.js';
 import { CFG, dmgMulFor } from './balance.js';
-export const ULT_AT = 25, SPEED = 5.9, KD = 5.2, FALL_DEATH = -13;
+export const ULT_AT = 25, SPEED = 5.31, KD = 5.2, FALL_DEATH = -13; // SPEED −10% от прежних 5.9
 // руны в центре: первая на 35 с боя, дальше каждые 45 с, типы чередуются (двойной урон, лечение, ...)
 export const RUNE_FIRST = 35, RUNE_EVERY = 45, RUNE_HP = 10, RUNE_HEAL = 50, RUNE_DOUBLE_T = 12;
 export const noFx = () => { const p = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : p, apply: () => p, set: () => true }); return p; };
@@ -84,7 +84,7 @@ export class World {
     const old = this.props.find(p => p.rune && !p.dead); this.runeNext += CFG.runes.every;
     if (old) { old.dead = true; this.fx.propDie(old); }
     const t = this.arena.tileAt(0, 0); if (!t || t.state === 'void' || t.state === 'falling') return;
-    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x: t.x, z: t.z, r: .5, hp: CFG.runes.hp, kind, rune: 1 };
+    const kind = this.runeN++ % 2 ? 'runeHeal' : 'runeDouble', p = { x: t.x, z: t.z, r: .5, hp: CFG.runes.hp, max: CFG.runes.hp, kind, rune: 1 };
     this.props.push(p); this.fx.runeSpawn(p);
   }
   runeBonus(p, src) { // бонус уходит нанёсшему последний удар; руна лечения не перелечивает (heal упирается в max)
