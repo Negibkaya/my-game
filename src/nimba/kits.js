@@ -31,14 +31,22 @@ const kitMasks = {
       for (const t of w.foes(u)) { const dx = t.x - u.x, dz = t.z - u.z, d = hyp(dx, dz); if (t.y > 1.5 || d > rng + t.r) continue; let an = Math.abs(D.atan2(dx, dz) - f); if (an > Math.PI) an = Math.PI * 2 - an; if (an < arc / 2 + .2 || d < .9) w.hit(u, t, { dmg: .5, ab: true, sleep: big ? 2.8 : 2.1 }); }
       w.fx.nimLullaby(u, f, rng, arc);
     } },
-  F: { n: 'Зеркальный обмен', i: 'nswap', cd: 9, w: .15, act: ['nSwap', .5], s: 'blink', rng: 9, move: 1, d: 'Мысль летит вперёд: первый задетый враг меняется с тобой местами и получает {dmg} урона (в Гневе больше). Стой над пропастью — и он окажется там.', ai: { k: 'aim', sp: 18 },
-    fn: (w, u, a) => { const fury = (u.mood | 0) === 2; w.proj({ u, dx: a.dx, dz: a.dz, look: 'nimthought', sp: 18, r: .45, rng: 9, on: (t, p) => {
-      const o = p.u; if (!w.hit(o, t, { dmg: fury ? 3.5 : 1.5, dmgMul: p.dmgMul, ab: true, stun: .15 }) || t.dead || o.dead) return;
-      const ax = o.x, az = o.z, bx = t.x, bz = t.z; w.interrupt(t); t.dash = t.leap = o.dash = o.leap = null; t.y = o.y = 0;
-      o.x = bx; o.z = bz; t.x = ax; t.z = az; o.vx = o.vz = t.vx = t.vz = o.mvx = o.mvz = t.mvx = t.mvz = 0; o.coy = t.coy = 0; o.falling = false; w.fx.nimSwap(ax, az, bx, bz);
-    } }); } },
-  R: { lg: 3, n: 'Маскарад', i: 'nmask', cd: 19, w: .3, act: ['nMasq', .8], s: 'shadow', rng: 4.8, d: 'Все вокруг надевают чужие лица: 3 с управление движением перевёрнуто, {dmg} урона. На тающем острове это приговор.', ai: { k: 'self', r: 4.2 },
-    fn: (w, u) => { w.area({ u, x: u.x, z: u.z, r: 4.8, dmg: 2.5, confuse: 3, kind: 'nimmasq', boomFx: false }); w.fx.nimMasquerade(u.x, u.z, 4.8 * (u._pmul?.rad ?? 1)); } },
+  F: { n: 'Теневой шаг', i: 'nfeint', cd: 9, w: .15, act: ['nFeint', .5], s: 'blink', rng: 5, pt: 1, move: 1, d: 'Рывок по прицелу; в точке старта остаётся теневая маска на {dur} с. Первый коснувшийся враг ломает её по лику в момент каста: Покой — {dmg} урона и отброс {kb}, Радость — лечит тебя, Гнев — сильный урон, Сон — замедление.', ai: { k: 'move' },
+    fn: (w, u, a) => {
+      const m = u.mood | 0, sx = u.x, sz = u.z; let done = false;
+      const z = w.zone({ u, x: sx, z: sz, r: .95, t: 3, kind: 'nimtrap', moodTrap: m, on: () => {
+        if (done || u.dead) return; done = true; z.t = 0;
+        const base = { u, x: sx, z: sz, r: z.r, boomFx: false, kind: 'nimpulse' };
+        if (m === 0) w.area({ ...base, dmg: 2, kb: 1.4 });
+        else if (m === 1) { const n = w.foes(u).filter(t => !t.dead && t.y < 1.6 && hyp(t.x - sx, t.z - sz) < z.r + .7).length; w.area({ ...base, dmg: .5 }); if (n) w.heal(u, 2.5); }
+        else if (m === 2) w.area({ ...base, dmg: 3.5, kb: 2.2 });
+        else w.area({ ...base, dmg: 1, slow: [.55, 1.6] });
+        w.fx.nimBurst(sx, .9, sz, MOODS[m].c, 18, 3.4, .13, .5);
+      } });
+      w.dash(u, { dx: a.dx, dz: a.dz, dist: a.d, sp: 20, ghost: 1, trail: MOODS[m].c });
+    } },
+  R: { lg: 3, n: 'Маскарад', i: 'nmask', cd: 19, w: .3, act: ['nMasq', .8], s: 'shadow', rng: 4.8, d: 'Все вокруг надевают чужие лица: {dur} с управление движением перевёрнуто, {dmg} урона. На тающем острове это приговор.', ai: { k: 'self', r: 4.2 },
+    fn: (w, u) => { w.area({ u, x: u.x, z: u.z, r: 4.8, dmg: 2.5, confuse: 3 * (u._pmul?.dur ?? 1), kind: 'nimmasq', boomFx: false }); w.fx.nimMasquerade(u.x, u.z, 4.8 * (u._pmul?.rad ?? 1)); } },
 };
 
 const base = { group: 'nimba', speed: 1, hover: .55, hard: 3 };

@@ -40,10 +40,10 @@ const CLIPS = {
     K(.9, { chest: [0, .2, .18], neck: [.1, 0, .42], shR: [-1.15, 0, .5], shL: [-1.15, 0, -.5], elR: [-2.1, 0, 0], elL: [-2.1, 0, 0], lift: .08 }, 'io'),
     K(1.35, { chest: [.12, -.2, -.14], neck: [.05, 0, -.3], shR: [-1.45, 0, -.55], shL: [-1.45, 0, .55], elR: [-.35, 0, 0], elL: [-.35, 0, 0], wrR: [-.6, 0, 0], wrL: [-.6, 0, 0], lift: .14 }, 'out'),
   ] },
-  // обмен местами: руки крест, затем разлёт
-  nSwap: { halo: 'hand', keys: [
-    K(.8, { chest: [.05, .7, 0], neck: [0, -.55, 0], shR: [-2.6, 0, -.4], elR: [-.4, 0, 0], shL: [.5, 0, .7], knL: [.8, 0, 0], lift: .06 }, 'out'),
-    K(1.2, { chest: [.12, -.75, 0], neck: [0, .55, 0], shR: [-.7, 0, .75], elR: [-.5, 0, 0], shL: [-1.7, 0, .6], elL: [-.2, 0, 0], hipR: [.45, 0, 0], knR: [.7, 0, 0], fwd: .08 }, 'pop'),
+  // теневой шаг: шаг назад с броском маски, затем рывок вперёд
+  nFeint: { halo: 'hand', keys: [
+    K(.8, { root: [.15, -.5, 0], chest: [-.15, .6, 0], neck: [0, -.4, 0], shR: [.9, 0, -.4], elR: [-1.8, 0, 0], shL: [-1.2, 0, .5], elL: [-.4, 0, 0], hipL: [-.3, 0, 0], knL: [.7, 0, 0], lift: -.08 }, 'out'),
+    K(1.2, { root: [.95, 0, 0], chest: [.35, -.4, 0], neck: [-.3, .3, 0], shR: [-2.2, 0, -.3], elR: [-.15, 0, 0], shL: [.7, 0, .8], elL: [-.6, 0, 0], hipR: [.5, 0, 0], knR: [.4, 0, 0], hipL: [-.8, 0, 0], knL: [1.4, 0, 0], fwd: .16, lift: .18 }, 'pop'),
   ] },
   // маскарад: реверанс с разлётом плаща
   nMasq: { halo: 'wide', keys: [
@@ -64,27 +64,29 @@ function sample(clip, ph, base, out) {
 const full = (base, p) => { const o = zero(); copy(o, base); for (const c in p) { if (c === 'lift' || c === 'fwd') o[c] = p[c]; else o[c] = p[c].slice(); } return o; };
 const copy = (a, b) => { for (const c in b) { if (c === 'lift' || c === 'fwd') a[c] = b[c]; else { a[c][0] = b[c][0]; a[c][1] = b[c][1]; a[c][2] = b[c][2]; } } };
 
-const HIP = .76, N_HALO = 5, N_MOTE = 16, N_SHED = 26;
+const HIP = .62, N_HALO = 5, N_MOTE = 16, N_SHED = 26;
 const MOOD_FACE = ['calm', 'joy', 'fury', 'dream'];
 const pivot = (parent, x, y, z, o) => { const g = new THREE.Group(); g.position.set(x, y, z); if (o) g.add(o); parent.add(g); return g; };
 
 export class NimbaRig {
   constructor(id) {
     const b = bakedParts(), M = this.mats = makeMats();
-    this.id = id; this.nim = true; this.spec = { aura: 'nimba', kind: 'float', s: 1.04 }; this.scale = 1.04;
-    this.root = new THREE.Group(); this.root.scale.setScalar(this.scale);
+    this.id = id; this.nim = true; this.spec = { aura: 'nimba', kind: 'float', s: 1 }; this.scale = 1;
+    // Высота урезана сегментами рига (HIP/шея/колено), а не масштабом: ширина с фронта как у остальных героев.
+    // Сама фигурка при этом ниже, но парит над землёй — макушка выходит примерно на рост Инеи.
+    this.root = new THREE.Group(); this.root.scale.setScalar(this.scale); this.root.position.y = .2;
     this.flip = pivot(this.root, 0, HIP, 0); // общий наклон тела вокруг таза
     const J = this.joint = {};
     J.pelvis = pivot(this.flip, 0, 0, 0, inst(b.pelvis, M));
     J.chest = pivot(J.pelvis, 0, .12, 0, inst(b.chest, M));
-    J.neck = pivot(J.chest, 0, .42, .01, inst(b.head, M));
+    J.neck = pivot(J.chest, 0, .3, .01, inst(b.head, M));
     for (const [n, s, i] of [['R', -1, 0], ['L', 1, 1]]) {
       // крен кисти-плеча считается от опущенного положения
-      J['sh' + n] = pivot(J.chest, s * .245, .3, 0, inst(b.arm[s === 1 ? 0 : 1], M));
+      J['sh' + n] = pivot(J.chest, s * .245, .24, 0, inst(b.arm[s === 1 ? 0 : 1], M));
       J['el' + n] = pivot(J['sh' + n], 0, -.26, 0, inst(b.fore, M));
       J['wr' + n] = pivot(J['el' + n], 0, -.24, 0, inst(b.hand[i === 0 ? 1 : 0], M));
       J['hip' + n] = pivot(this.flip, s * .09, -.06, 0, inst(b.thigh, M));
-      J['kn' + n] = pivot(J['hip' + n], 0, -.34, 0, inst(b.shin, M));
+      J['kn' + n] = pivot(J['hip' + n], 0, -.26, 0, inst(b.shin, M));
     }
     this.body = J.pelvis; this.head = J.neck; this.handR = pivot(J.wrR, 0, -.08, 0); this.handL = pivot(J.wrL, 0, -.08, 0);
     // лицо
@@ -98,7 +100,7 @@ export class NimbaRig {
     });
     // хвосты шарфа
     this.tails = [[-.09, .02], [.09, -.02]].map(([x], i) => {
-      const at = pivot(J.chest, x, .4, -.19), s1 = pivot(at, 0, 0, 0, inst(b.tail, M)), s2 = pivot(s1, 0, -.17, 0, inst(b.tail2, M));
+      const at = pivot(J.chest, x, .3, -.19), s1 = pivot(at, 0, 0, 0, inst(b.tail, M)), s2 = pivot(s1, 0, -.17, 0, inst(b.tail2, M));
       return { s1, s2, x: .4, v: 0, ph: i * 1.7, roll: i ? .22 : -.22 };
     });
     // ореол: независимые сегменты

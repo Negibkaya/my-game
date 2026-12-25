@@ -68,7 +68,7 @@ F.nimMasquerade = function (x, z, r) {
 F.nimWake = function (t) { this.nimBurst(t.x, 1.4, t.z, '#8fb4ff', 16, 3.5, .14, .45); this.nimSquare(t.x, t.z, 1, '#ffffff', .3); snd('reflect', t.x, t.z); };
 
 // --- подмена общих эффектов для Нимба ---
-const cast = F.cast, charge = F.charge, death = F.death, proj = F.proj, tele = F.tele, impact = F.impact;
+const cast = F.cast, charge = F.charge, death = F.death, proj = F.proj, tele = F.tele, impact = F.impact, zone = F.zone;
 // предупреждение об ударе: квадратные «уголки», сжимающиеся к центру, и растущая россыпь пикселей (чужие — красные)
 F.tele = function (x, z, r, dur, c, own) {
   if (!isNim(own?.hero)) return tele.call(this, x, z, r, dur, c, own);
@@ -83,6 +83,30 @@ F.tele = function (x, z, r, dur, c, own) {
   });
 };
 F.impact = function (x, y, z, hero, strong) { if (!isNim(hero)) return impact.call(this, x, y, z, hero, strong); this.nimBurst(x, y, z, THEME[hero].c, strong ? 12 : 7, strong ? 3.5 : 2.4, .12, .35); };
+// теневая маска «Теневого шага»: парящая маска с глазами текущего лика над квадратной рамкой
+F.nimTrap = function (o) {
+  if (this.quiet) return { update() { }, end() { } };
+  const c = MOODC[o.moodTrap | 0] || MOODC[0], g = new THREE.Group(); this.g.add(g); g.position.set(o.x, 0, o.z);
+  const mats = [], m = (col, op = 1) => { const mm = mat(col, op); mats.push(mm); return mm; };
+  const base = new THREE.Mesh(SQUARE, m(c, .95)); base.position.y = .12; base.scale.set(.68, 1, .68); g.add(base);
+  const mask = new THREE.Group(); mask.position.y = .95; g.add(mask);
+  const body = new THREE.Mesh(BOX, m('#2a1c50')); body.scale.set(.46, .56, .16); mask.add(body);
+  const band = new THREE.Mesh(BOX, m(c)); band.scale.set(.5, .1, .18); band.position.set(0, .19, .01); mask.add(band);
+  const eyeY = (o.moodTrap | 0) === 3;
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(BOX, m(c)); e.scale.set(eyeY ? .16 : .07, eyeY ? .04 : .13, .04); e.position.set(s * .115, .02, .1); mask.add(e); }
+  const bits = Array.from({ length: 4 }, () => { const q = new THREE.Mesh(BOX, m(c)); q.scale.setScalar(.07); g.add(q); return q; });
+  let t = 0;
+  return {
+    update: (dt, oo) => {
+      t += dt; const k = Math.min(1, (oo?.t ?? 1) * 2.2); g.scale.setScalar(Math.max(.01, k));
+      g.rotation.y = Math.sin(t * 1.7) * .3; base.rotation.y = t * .8;
+      mask.position.y = .95 + Math.sin(t * 3) * .05; mask.rotation.x = -.12 + Math.sin(t * 2.2) * .06;
+      bits.forEach((q, i) => { const a = t * 2.6 + i * PI / 2; q.position.set(Math.cos(a) * .52, .95 + Math.sin(a * 2 + t) * .1, Math.sin(a) * .52); q.rotation.set(a, a, 0); });
+    },
+    end: () => { this.nimBurst(o.x, .9, o.z, c, 12, 2.4, .11, .4); g.removeFromParent(); for (const mm of mats) mm.dispose(); },
+  };
+};
+F.zone = function (o) { return o.kind === 'nimtrap' ? this.nimTrap(o) : zone.call(this, o); };
 F.cast = function (u, k) {
   if (!isNim(u.hero)) return cast.call(this, u, k);
   const c = THEME[u.hero].c, x = u.x + Math.sin(u.face) * .7, z = u.z + Math.cos(u.face) * .7;
