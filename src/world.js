@@ -10,7 +10,7 @@ const hyp = D.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Unit {
   constructor(o) {
-    Object.assign(this, { hp: 20, max: 20, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, mvx: 0, mvz: 0, face: 0, r: .5, mx: 0, mz: 0, ax: 0, az: 1, stun: 0, root: 0, sil: 0, disarm: 0, slowT: 0, slowM: 1, hasteT: 0, hasteM: 1, shock: 0, burn: 0, frost: 0, lift: 0, liftMax: 1, rotT: 0, invis: 0, reveal: 0, invuln: 0, reflect: 0, flash: 0, portT: 0, doubleT: 0, eggT: 0, atkN: 0, atkReset: 0, cd: { A: 0, Q: 0, E: 0, F: 0, R: 0, B: 0 }, recast: {}, hist: [], charge: 0, coy: 0, kills: 0, dmgDone: 0, falling: false, dead: false, wants: {}, buf: null, act: null }, o);
+    Object.assign(this, { hp: 20, max: 20, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, mvx: 0, mvz: 0, face: 0, r: .5, mx: 0, mz: 0, ax: 0, az: 1, stun: 0, root: 0, sil: 0, disarm: 0, slowT: 0, slowM: 1, hasteT: 0, hasteM: 1, shock: 0, burn: 0, frost: 0, lift: 0, liftMax: 1, rotT: 0, invis: 0, reveal: 0, invuln: 0, reflect: 0, flash: 0, portT: 0, doubleT: 0, eggT: 0, atkN: 0, atkReset: 0, sleep: 0, confuse: 0, mood: 0, cd: { A: 0, Q: 0, E: 0, F: 0, R: 0, B: 0 }, recast: {}, hist: [], charge: 0, coy: 0, kills: 0, dmgDone: 0, falling: false, dead: false, wants: {}, buf: null, act: null }, o);
     this.kit = HEROES[this.hero].kit; this.hp = this.max = HEROES[this.hero].hp || 54; this.speed = SPEED * (HEROES[this.hero].speed || 1);
   }
   get busy() { return this.casting || this.channel; }
@@ -30,6 +30,8 @@ export class World {
     if (o.root) t.root = Math.max(t.root, o.root); if (o.sil) t.sil = Math.max(t.sil, o.sil); if (o.disarm) t.disarm = Math.max(t.disarm, o.disarm);
     if (o.slow) { const [m, d] = o.slow; if (m <= t.slowM || t.slowT <= 0) { t.slowM = m; t.slowT = Math.max(t.slowT, d); } }
     if (o.shock) { t.shock = o.shock; t.shockBy = s; }
+    if (o.sleep) { t.sleep = o.sleep; t.stun = Math.max(t.stun, o.sleep); this.interrupt(t); t.dash = null; }
+    if (o.confuse) t.confuse = Math.max(t.confuse, o.confuse);
   }
   haste(u, m, d) { const pm = (u.own || u)._pmul; if (pm) d *= pm.dur; u.hasteM = Math.max(u.hasteT > 0 ? u.hasteM : 1, m); u.hasteT = Math.max(u.hasteT, d); }
   interrupt(u) { u.casting = null; if (u.channel) { const c = u.channel; u.channel = null; u.invuln = 0; c.stop?.(); } }
@@ -38,6 +40,7 @@ export class World {
     let d = (o.dmg || 0) * (o.dmgMul ?? s._dmgMul ?? 1); // множитель урона из админ-балаанса (на способность)
     if (d > 0 && t.mark?.by === s && t.mark.n > 0 && !o.dot) { d += 1.5; t.mark.n--; }
     if (d > 0 && t.rotT > 0 && t.rotBy === s && !o.dot) d += 1;
+    if (d > 0 && t.sleep > 0 && !o.dot && !o.sleep) { d *= 2; t.sleep = 0; t.stun = 0; this.fx.nimWake(t); } // будящий удар
     if (d > 0 && s.doubleT > 0) d *= 2; // руна двойного урона: ×2 на весь исходящий урон
     if (o.ab && t.shock > 0 && t.shockBy === s) { t.shock = 0; o = { ...o, stun: Math.max(o.stun || 0, .8) }; this.fx.burst(t.x, 1, t.z, '#ffe27a', 14, { sp: 5 }); }
     if (o.frost) this.frost(s, t, o.frost);
@@ -129,7 +132,7 @@ export class World {
   }
   unitStep(u, dt) {
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt;
-    for (const k of ['stun', 'root', 'sil', 'disarm', 'slowT', 'hasteT', 'shock', 'burn', 'frost', 'rotT', 'invis', 'reveal', 'invuln', 'reflect', 'flash', 'portT', 'doubleT', 'eggT']) if (u[k] > 0) u[k] -= dt;
+    for (const k of ['stun', 'root', 'sil', 'disarm', 'slowT', 'hasteT', 'shock', 'burn', 'frost', 'rotT', 'invis', 'reveal', 'invuln', 'reflect', 'flash', 'portT', 'doubleT', 'eggT', 'sleep', 'confuse']) if (u[k] > 0) u[k] -= dt;
     if (u.stun <= 0) u.ice = 0; if (u.slowT <= 0) u.slowM = 1; if (u.hasteT <= 0) u.hasteM = 1; if (u.atkReset > 0 && (u.atkReset -= dt) <= 0) u.atkN = 0;
     if (u.hist.length && this.time - u.hist[0].t > 3) u.hist.shift(); if (u.mark && u.mark.t < this.time) u.mark = null;
     if (u.act && (u.act.t += dt) > u.act.d) u.act = null;
@@ -145,12 +148,12 @@ export class World {
       if (this.collide(u) && !D.ghost) D.left = 0; if (D.left <= .001 && u.dash === D) { u.dash = null; D.end?.(); } if (u.dash) return;
     } else {
       const kn = hyp(u.vx, u.vz), ctl = 1 - Math.min(.85, kn / 9); let sp = u.speed * (u.slowT > 0 ? u.slowM : 1) * (u.hasteT > 0 ? u.hasteM : 1) * (u.casting ? u.casting.mv : u.channel ? u.channel.mv : 1);
-      if (u.stun > 0 || u.root > 0 || !this.live) sp = 0; const m = hyp(u.mx, u.mz), k = 1 - D.exp(-dt * 16), n = m > 1 ? 1 / m : 1; u.mvx += (u.mx * n * sp - u.mvx) * k; u.mvz += (u.mz * n * sp - u.mvz) * k;
+      if (u.stun > 0 || u.root > 0 || !this.live) sp = 0; const m = hyp(u.mx, u.mz), k = 1 - D.exp(-dt * 16), n = (m > 1 ? 1 / m : 1) * (u.confuse > 0 ? -1 : 1); u.mvx += (u.mx * n * sp - u.mvx) * k; u.mvz += (u.mz * n * sp - u.mvz) * k;
       u.x += (u.mvx * ctl + u.vx) * dt; u.z += (u.mvz * ctl + u.vz) * dt; const f = D.exp(-KD * dt); u.vx *= f; u.vz *= f; if (kn > 6) this.fx.burst(u.x, .15, u.z, '#d9cdb8', 1, { sp: .8, add: 0, l: .5, sz: .5 });
       if (!u.casting && !u.channel && !u.act && m > .1 && u.stun <= 0) { let d = D.atan2(u.mx, u.mz) - u.face; d = D.atan2(D.sin(d), D.cos(d)); u.face += d * (1 - D.exp(-dt * 14)); }
       this.collide(u);
     }
-    if (!this.arena.footing(u.x, u.z)) { if ((u.coy += dt) > .07) { u.falling = true; u.vy = -1; u.vx = u.vx * .6 + u.mvx * .5; u.vz = u.vz * .6 + u.mvz * .5; this.interrupt(u); this.fx.snd('fall', u.x, u.z); if (u.own) this.endClone(u.own); } } else u.coy = 0;
+    if (!this.arena.footing(u.x, u.z)) { if ((u.coy += dt) > (HEROES[u.hero].hover || .07)) { u.falling = true; u.vy = -1; u.vx = u.vx * .6 + u.mvx * .5; u.vz = u.vz * .6 + u.mvz * .5; this.interrupt(u); this.fx.snd('fall', u.x, u.z); if (u.own) this.endClone(u.own); } } else u.coy = 0;
   }
   collide(u) { let h = false; for (const p of this.props) if (!p.dead) { const dx = u.x - p.x, dz = u.z - p.z, d = hyp(dx, dz) || .01, o = u.r * .8 + p.r - d; if (o > 0) { u.x += dx / d * o; u.z += dz / d * o; h = true; } } return h; }
   projStep(p, dt) {

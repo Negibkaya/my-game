@@ -1,0 +1,106 @@
+// Хват оружия: у оружия свои ключевые позы (относительно торса), а руки дотягиваются до рукоятей двухзвенной ИК.
+// Поэтому кисти всегда лежат на рукояти — в покое, на бегу и во время ударов.
+import * as THREE from 'three';
+import { bake, inst, cyl } from './modelkit.js';
+
+const V = () => new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
+const S = V(), T = V(), D = V(), N = V(), E = V(), X = V(), Y = V(), Z = V();
+const M4 = new THREE.Matrix4(), QU = new THREE.Quaternion(), QF = new THREE.Quaternion();
+const outCubic = k => 1 - (1 - k) ** 3;
+const outBack = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const stringCache = {};
+
+// ориентация кости: -Y вдоль dir, локальная X остаётся «вбок», чтобы наплечники не проворачивались
+function aim(q, dir) {
+  Y.copy(dir).negate().normalize();
+  X.set(1, 0, 0).addScaledVector(Y, -Y.x);
+  if (X.lengthSq() < .04) X.set(0, 0, 1).addScaledVector(Y, -Y.z);
+  X.normalize(); Z.crossVectors(X, Y);
+  return q.setFromRotationMatrix(M4.makeBasis(X, Y, Z));
+}
+
+export class Hold {
+  constructor(rig, baked, mats, pivot) {
+    const s = rig.spec, h = this.h = s.hold;
+    this.rig = rig;
+    this.weapon = pivot(rig.body, h.idle[0], h.idle[1], h.idle[2], inst(baked.weapon, mats));
+    this.weapon.rotation.order = 'YXZ';
+    this.weapon.scale.setScalar(s.weaponScale || 1);
+    this.cur = [...h.idle];
+    if (s.string) {
+      const key = rig.id;
+      stringCache[key] ??= bake([cyl(s.string.color, [0, 0, 0], [0, 1, 0], .006, .006, { g: 1.4, seg: 4 })]);
+      this.strings = [s.string.top, s.string.bottom].map(end => { const g = inst(stringCache[key], mats, false); this.weapon.add(g); return { g, end: new THREE.Vector3(...end) }; });
+      this.rest = new THREE.Vector3(0, 0, s.string.top[2]);
+      this.nockP = this.rest.clone();
+      if (baked.nock) { this.nock = inst(baked.nock, mats, false); this.weapon.add(this.nock); }
+    }
+  }
+  // целевая поза для текущего состояния
+  target(st) {
+    const h = this.h, idle = h.idle, a = st.act;
+    this.draw = 0;
+    if (st.dead) return mix(idle, [idle[0] - .05, idle[1] - .06, idle[2], .5, idle[4], idle[5], 1, 0], 1);
+    if (st.fall || st.lift) return h.fall || [-.48, .5, .1, -1.3, -.4, .2, 1, 0];
+    if (st.win) return h.win || [-.46, .56 + Math.abs(Math.sin(this.rig.t * 5)) * .06, .14, -1.45, 0, 0, 1, 0];
+    const A = a && h.acts[a.n];
+    if (!A) return idle;
+    const k = a.w > 0 ? outCubic(Math.min(1, a.t / a.w)) : 1, s = a.t < a.w ? 0 : Math.min(1, (a.t - a.w) / Math.max(.01, a.d - a.w));
+    const hit = s <= 0 ? 0 : outBack(Math.min(1, s / .3)), back = s < .55 ? 0 : (s - .55) / .45, sm = back * back * (3 - 2 * back);
+    const out = mix(mix(mix(idle, A[0], k), A[1], hit), idle, sm);
+    if (a.n === 'bow') this.draw = s <= 0 ? k : 0;
+    return out;
+  }
+  update(dt, st) {
+    const rig = this.rig, J = rig.J, goal = this.target(st), c = this.cur;
+    const f = 1 - Math.exp(-dt * (st.act ? 30 : 12));
+    for (let i = 0; i < 8; i++) c[i] += (goal[i] - c[i]) * f;
+    // покачивание в такт шагам и дыханию
+    const run = rig.run, bob = Math.sin(rig.ph * 2) * .022 * run + Math.sin(rig.t * 2.1) * .008;
+    const w = this.weapon;
+    w.position.set(c[0], c[1] + bob, c[2] + Math.sin(rig.ph) * .025 * run);
+    w.rotation.set(c[3] + Math.sin(rig.ph * 2) * .05 * run, c[4], c[5]);
+    if (this.strings) this.updateString(st);
+    w.updateMatrix();
+    const sp = rig.spec, al = sp.al || .29, fl = sp.fl || .3;
+    const clamp = v => Math.max(0, Math.min(1, v));
+    if (this.h.R) this.reach(rig.armR, rig.elR, rig.handR, this.grip(this.h.R, this.draw), clamp(c[6]), -1, al, fl);
+    else this.restore(rig.elR, rig.handR, al, fl);
+    if (this.h.L) this.reach(rig.armL, rig.elL, rig.handL, this.grip(this.h.L), clamp(c[7]), 1, al, fl);
+    else this.restore(rig.elL, rig.handL, al, fl);
+    // правая рука тянет тетиву: у лука нет постоянной точки хвата
+    if (!this.h.R && this.strings && c[6] > .01) this.reach(rig.armR, rig.elR, rig.handR, T.copy(this.nockP).applyMatrix4(w.matrix), clamp(c[6]), -1, al, fl);
+  }
+  grip(p) { return T.set(p[0], p[1], p[2]).applyMatrix4(this.weapon.matrix); }
+  restore(elbow, hand, al, fl) { elbow.position.y = -al; hand.position.y = -fl; }
+  updateString(st) {
+    const pull = this.draw > 0 ? Math.max(this.draw, .05) : 0;
+    this.nockP.set(0, 0, this.rest.z - .17 * pull);
+    for (const { g, end } of this.strings) {
+      D.subVectors(this.nockP, end); const len = D.length();
+      g.position.copy(end); g.quaternion.setFromUnitVectors(UP, D.divideScalar(len)); g.scale.set(1, len, 1);
+    }
+    if (this.nock) { this.nock.visible = pull > 0; this.nock.position.copy(this.nockP); }
+  }
+  // двухзвенная ИК в пространстве торса; weight плавно смешивает с обычной анимацией руки
+  reach(arm, elbow, hand, target, weight, side, al, fl) {
+    S.copy(arm.position); D.subVectors(target, S);
+    const dist = D.length() || .001, stretch = Math.max(1, Math.min(1.22, dist / ((al + fl) * .97)));
+    const a = al * stretch, b = fl * stretch, d = Math.max(Math.abs(a - b) + .02, Math.min(a + b - .002, dist));
+    D.divideScalar(dist);
+    N.set(side * .9, -.55, -.45).addScaledVector(D, -N.dot(D)).normalize(); // локоть — наружу и назад
+    const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+    E.copy(S).addScaledVector(D, a * cos).addScaledVector(N, a * sin);
+    aim(QU, X.subVectors(E, S).clone());
+    T.copy(S).addScaledVector(D, d);
+    aim(QF, X.subVectors(T, E).clone());
+    QF.premultiply(QU.clone().invert());
+    arm.quaternion.slerp(QU, weight); elbow.quaternion.slerp(QF, weight);
+    hand.quaternion.slerp(QU.identity(), weight);
+    elbow.position.y = -(al + (a - al) * weight); hand.position.y = -(fl + (b - fl) * weight);
+  }
+  // точка на оружии в мировых координатах (для эффектов)
+  point(z, out) { this.weapon.updateWorldMatrix(true, false); return out.set(0, 0, z).applyMatrix4(this.weapon.matrixWorld); }
+}

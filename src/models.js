@@ -2,7 +2,11 @@
 import * as THREE from 'three';
 import { ball, gem, rbox, lathe, cap, cyl, spike, torus, tube, plate, feather, crystal, rock, hash, bake, inst, toon, outlineMat } from './modelkit.js';
 import { SPEC } from './heroModels.js';
-export { Rig } from './rig.js';
+import { Rig as BaseRig } from './rig.js';
+import { NimbaRig } from './nimba/rig.js';
+import { NIM_PROJ } from './nimba/proj.js';
+// у Нимба собственный риг и анимации
+export function Rig(id) { return id.startsWith('nim') ? new NimbaRig(id) : new BaseRig(id); }
 export { toon };
 export const heroIds = Object.keys(SPEC);
 
@@ -31,10 +35,16 @@ const PSPEC = {
     ...LR.flatMap(s => [cap('#d9d2ba', [s * .07, .08, 0], [s * .11, -.2, s * .11], .03, .025), ball('#d9d2ba', [s * .11, -.22, s * .11 + .03], [.05, .03, .08])]), cap('#d9d2ba', [-.13, .36, 0], [-.2, .24, .16], .03, .025), plate('#8f9bb0', [[-.04, 0], [.04, 0], [.035, .36], [0, .44], [-.035, .36]], .018, { p: [-.2, .24, .2], r: [1.25, 0, 0], m: 1 }), cyl('#39414f', [.18, .24, .12], [.18, .24, .17], .15, .14, { m: 1 }), ball(c, [.18, .24, .18], [.04, .04, .02], { g: 1.6 })],
   hand: c => [cap('#d9d2ba', [-.03, -.05, 0], [-.02, .46, 0], .05, .042), cap('#bdb29a', [.04, -.05, 0], [.03, .46, 0], .035, .03), ball('#e9e2ca', [0, .53, 0], [.13, .11, .055]), ...[-1.5, -.5, .5, 1.5].flatMap(i => [ball('#e9e2ca', [i * .075, .64, .01], .034), cap('#e9e2ca', [i * .07, .64, .01], [i * .12, .83, .07], .029, .024), ball('#d9d2ba', [i * .12, .83, .07], .03), cap('#d9d2ba', [i * .12, .83, .07], [i * .12, .94, .2], .023, .016), spike('#fff8e4', [i * .12, .94, .2], [i * .11, .95, .27], .018)]), cap('#e9e2ca', [-.11, .5, .02], [-.21, .65, .14], .032, .022), torus(c, .09, .014, [0, .42, 0], { r: [PI / 2, 0, 0], g: 1.8 }), ball(c, [0, .53, .058], .038, { g: 1.8 })],
   meteor: c => [rock('#3c3350', [0, 0, 0], .56, 9, { d: 2, rough: .28 }), ...range(9).map(i => { const a = i * 2.4, y = 1 - i / 4.5, r = Math.sqrt(Math.max(0, 1 - y * y)) * .5; return rock(c, [Math.cos(a) * r, y * .5, Math.sin(a) * r], .16, i + 20, { g: 1.6 }); }), ball('#ffffff', [.2, -.34, .2], .17, { g: 1.6 })],
-  spear: c => [cyl('#8a4a2a', [0, 0, -.72], [0, 0, .26], .025), crystal('#fff4c0', [0, 0, .28], [0, 0, .82], .1, { g: 1.8, c2: c }), torus('#ffd76a', .08, .016, [0, 0, .28], { g: 1.3 }), ...range(6).map(i => spike('#ffd76a', [Math.sin(i * 1.047) * .08, Math.cos(i * 1.047) * .08, .28], [Math.sin(i * 1.047) * .2, Math.cos(i * 1.047) * .2, .2], .022, { g: 1.6 })), ...LR.flatMap(s => range(3).map(i => feather(i ? '#ffd76a' : '#ff6a2a', .42 - i * .09, .12, { p: [s * .03, 0, .12 - i * .1], r: [PI / 2, s * (.35 + i * .2), 0], g: 1.3 }))), ...range(3).map(i => feather('#fff6e4', .24, .09, { p: [0, 0, -.55], r: [PI / 2 - .2, 0, i * 2.09] }))],
+  firewave: c => {
+    // дуга с острыми концами: внешний край выгнут вперёд сильнее внутреннего
+    const N = 12, edge = (w, bulge, shift) => range(N + 1).map(k => { const x = (k / N - .5) * 2; return [x * w, bulge * (1 - x * x) + shift]; });
+    const arc = [...edge(.7, .46, -.24), ...edge(.7, .14, -.24).reverse().slice(1, -1)], q = { r: [PI / 2, .5, 0, 'ZXY'] };
+    return [plate('#ff5214', arc, .06, { ...q, g: 1.35 }), plate(c, arc.map(([x, y]) => [x * .8, y * .8 + .02]), .09, { ...q, g: 1.5 }), plate('#fff2b0', arc.map(([x, y]) => [x * .55, y * .65 + .04]), .12, { ...q, g: 1.7 }),
+      ...range(5).map(i => { const x = (i - 2) * .22, z = .06 - Math.abs(x) * .55, y = -x * .55; return spike(i % 2 ? '#ffb01c' : '#ff6a18', [x, y, z], [x * 1.2, y * 1.2, z - .55 + Math.abs(x) * .35], .07, { g: 1.5, flatten: .4 }); })];
+  },
 };
 const pc = {}, pm = { toon: toon(), glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), line: outlineMat(.018) }; pm.line.userData.shared = pm.toon.userData.shared = pm.glow.userData.shared = 1;
-export function projMesh(look, color) { const k = look + color; pc[k] ??= bake((PSPEC[look] || PSPEC.orb)(color)); return inst(pc[k], pm); }
+export function projMesh(look, color) { const k = look + color; pc[k] ??= bake((PSPEC[look] || NIM_PROJ[look] || PSPEC.orb)(color)); return inst(pc[k], pm); }
 
 // ---------- реквизит острова ----------
 const blob = (c, x, y, z, r, seed, sy = .85) => rock(c, [x, y, z], [r, r * sy, r], seed, { d: 2, rough: .18 });

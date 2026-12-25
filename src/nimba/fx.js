@@ -1,0 +1,107 @@
+// VFX Нимба. Свой визуальный язык: кубы-пиксели, квадратные кольца, лучи-нити и гексы острова.
+import * as THREE from 'three';
+import { FX, THEME } from '../fx.js';
+import { T, col } from '../vfx.js';
+import { snd } from '../audio.js';
+
+const PI = Math.PI, TAU = PI * 2, R = Math.random, V = (x, y, z) => new THREE.Vector3(x, y, z);
+const isNim = h => typeof h === 'string' && h.startsWith('nim');
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const SQUARE = new THREE.RingGeometry(1.24, 1.4, 4, 1, PI / 4).rotateX(-PI / 2); // квадратная рамка
+const mat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: col(c, 1.15), transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+
+Object.assign(THEME, {
+  nimMasks: { c: '#ff9ad8', c2: '#c98bff', tex: T.chip, tex2: T.dot, g: -1, sides: 4, glyph: 4 },
+});
+
+const F = FX.prototype;
+// --- базовые кирпичики ---
+// облако кубов: from(i) -> [x,y,z], at(i,k,p) может двигать как угодно
+F.nimCubes = function (n, dur, color, step) {
+  if (this.quiet) return;
+  const m = mat(color), mesh = new THREE.InstancedMesh(BOX, m, n), o = new THREE.Object3D(), seed = Array.from({ length: n }, () => [R(), R(), R()]);
+  mesh.frustumCulled = false; m.userData.own = 1;
+  this.tw(mesh, dur, k => { for (let i = 0; i < n; i++) { const s = step(i, k, o.position, seed[i]); o.scale.setScalar(Math.max(.0001, s)); o.rotation.set(k * 6 + i, k * 4 + i * 2, 0); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); } mesh.instanceMatrix.needsUpdate = true; m.opacity = Math.min(1, (1 - k) * 2.5); });
+};
+F.nimBurst = function (x, y, z, c, n = 14, sp = 3, size = .13, dur = .7) {
+  this.nimCubes(n, dur, c, (i, k, p, [a, b, d]) => { const an = a * TAU, v = sp * (.35 + b), e = 1 - (1 - k) ** 2; p.set(x + Math.cos(an) * v * e * dur, Math.max(.06, y + (d - .3) * v * e * dur * 1.6 - k * k * .9), z + Math.sin(an) * v * e * dur); return size * (.5 + d) * (1 - k * .7); });
+};
+F.nimSquare = function (x, z, r, c, dur = .45, from = .2, y = .13, spin = 1.2) {
+  if (this.quiet) return;
+  const m = new THREE.Mesh(SQUARE, mat(c)); m.position.set(x, y, z);
+  this.tw(m, dur, k => { const s = r * (from + (1 - from) * (1 - (1 - k) ** 3)); m.scale.set(s, 1, s); m.rotation.y = k * spin; m.material.opacity = 1 - k * k; });
+};
+F.nimBeam = function (a, b, c, w = .09, dur = .4, delay = 0) {
+  if (this.quiet) return;
+  const g = new THREE.Group(), d = V().subVectors(b, a), l = d.length() || .01;
+  const core = new THREE.Mesh(BOX, mat('#e9cfff', .9)), out = new THREE.Mesh(BOX, mat(c, .4));
+  g.add(core, out); g.position.copy(a).addScaledVector(d, .5); g.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); g.visible = !delay;
+  this.tw(g, dur + delay, k => { const t = k * (dur + delay) - delay; g.visible = t >= 0; const u = Math.max(0, t / dur), s = u < .15 ? u / .15 : 1 - (u - .15) / .85; core.scale.set(w * s * .5, w * s * .5, l); out.scale.set(w * s * 1.7, w * s * 1.7, l); core.material.opacity = s * .85; out.material.opacity = s * .4; });
+  const n = Math.min(16, Math.ceil(l * 2.4));
+  this.after(delay, () => this.nimCubes(n, .55, c, (i, k, p, [u, v, q]) => { p.lerpVectors(a, b, (i + u) / n); p.y += k * (.4 + v) * .9; p.x += (q - .5) * k; return .11 * (1 - k); }));
+};
+
+F.nimPulse = function (x, z, r, c) { this.nimSquare(x, z, r / 1.2, c, .45, .15, .14, 1.6); this.nimSquare(x, z, r / 1.45, '#ffffff', .35, .1, .18, -1.6); this.nimBurst(x, .5, z, c, 20, r * 1.8, .12, .5); };
+// --- II. Лики ---
+const MOODC = ['#c98bff', '#ff9ad8', '#ff5d8f', '#8fb4ff'];
+const GLYPH = [[[-1, 1], [-1, 0], [-1, -1], [1, 1], [1, 0], [1, -1]], [[-2, 0], [-1.4, .8], [-.8, 0], [.8, 0], [1.4, .8], [2, 0]], [[-2, 1], [-1.3, .4], [-.6, -.2], [2, 1], [1.3, .4], [.6, -.2]], [[-2, 0], [-1.4, 0], [-.8, 0], [.8, 0], [1.4, 0], [2, 0]]];
+// большая пиксельная эмоция над головой, всегда лицом к камере
+F.nimGlyph = function (u, m, dur = .7, s = .17) {
+  this.nimCubes(GLYPH[m].length, dur, MOODC[m], (i, k, p) => { const [gx, gy] = GLYPH[m][i], e = Math.min(1, k * 6), q = this.cam ? this.cam.quaternion : null; p.set(gx * s * e, gy * s * e, 0); if (q) p.applyQuaternion(q); p.x += u.x; p.y += 2.55 + k * .35 + (u.y || 0); p.z += u.z; return s * .9 * (k > .75 ? (1 - k) * 4 : 1); });
+};
+F.nimMood = function (u, m) { this.nimGlyph(u, m, .8); this.nimSquare(u.x, u.z, 2, MOODC[m], .5); this.nimCubes(24, .6, MOODC[m], (i, k, p) => { const a = i / 24 * TAU * 2 + k * 5, r = .75 - k * .3; p.set(u.x + Math.cos(a) * r, i / 24 * 2 * Math.min(1, k * 2.4), u.z + Math.sin(a) * r); return .1 * (1 - k); }); snd('time', u.x, u.z); };
+F.nimLullaby = function (u, f, rng, arc) {
+  for (let w = 0; w < 4; w++) this.after(w * .07, () => this.nimCubes(17, .55, w % 2 ? '#f6e8ff' : '#8fb4ff', (i, k, p) => { const a = f - arc / 2 + arc * i / 16, r = .5 + (rng - .5) * (1 - (1 - k) ** 2); p.set(u.x + Math.sin(a) * r, .7 + Math.sin(k * 9 + i * .8 + w) * .22, u.z + Math.cos(a) * r); return .14 * (1 - k * .6); }));
+  snd('slurp', u.x, u.z);
+};
+F.nimSwap = function (ax, az, bx, bz) {
+  const d = V(bx - ax, 0, bz - az), side = V(-d.z, 0, d.x).normalize().multiplyScalar(Math.min(2, d.length() * .3));
+  for (const [s, c] of [[1, '#c98bff'], [-1, '#ff9ad8']]) this.nimCubes(26, .55, c, (i, k, p) => { const u = Math.max(0, Math.min(1, k * 1.7 - i / 26 * .7)), t = s > 0 ? u : 1 - u; p.set(ax + d.x * t + side.x * Math.sin(u * PI) * s, .8 + Math.sin(u * PI) * .9, az + d.z * t + side.z * Math.sin(u * PI) * s); return .2 * (1 - i / 40); });
+  for (const [x, z] of [[ax, az], [bx, bz]]) { this.nimSquare(x, z, 1.1, '#f6e8ff', .4); this.nimBeam(V(x, 0, z), V(x, 3.2, z), '#ff9ad8', .5, .35); }
+  snd('blink', ax, az);
+};
+F.nimMasquerade = function (x, z, r) {
+  this.nimPulse(x, z, r, '#ff9ad8');
+  for (let j = 0; j < 8; j++) { const a = j / 8 * TAU, m = j % 4; this.nimCubes(6, 1.1, MOODC[m], (i, k, p) => { const [gx, gy] = GLYPH[m][i], q = r * .8 * Math.min(1, k * 3), an = a + k * 2.4; p.set(x + Math.sin(an) * q + Math.cos(an) * gx * .14, 1.1 + gy * .16 + Math.sin(k * 8 + j) * .1, z + Math.cos(an) * q - Math.sin(an) * gx * .14); return .14 * (k > .7 ? (1 - k) / .3 : 1); }); }
+  this.shake(.35, x, z); snd('void', x, z);
+};
+F.nimWake = function (t) { this.nimBurst(t.x, 1.4, t.z, '#8fb4ff', 16, 3.5, .14, .45); this.nimSquare(t.x, t.z, 1, '#ffffff', .3); snd('reflect', t.x, t.z); };
+
+// --- подмена общих эффектов для Нимба ---
+const cast = F.cast, charge = F.charge, death = F.death, proj = F.proj, tele = F.tele, impact = F.impact;
+// предупреждение об ударе: квадратные «уголки», сжимающиеся к центру, и растущая россыпь пикселей (чужие — красные)
+F.tele = function (x, z, r, dur, c, own) {
+  if (!isNim(own?.hero)) return tele.call(this, x, z, r, dur, c, own);
+  const cc = own !== this.me ? '#ff3b4f' : c, g = new THREE.Group(), m = mat(cc, .95), fillM = mat(cc, .16), N = 36; g.position.set(x, .12, z);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 8).rotateX(-PI / 2), fillM); disc.scale.set(r, 1, r);
+  const rim = Array.from({ length: N }, (_, i) => { const q = new THREE.Mesh(BOX, m), a = i / N * TAU; q.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); q.rotation.y = a; q.scale.set(TAU * r / N * .62, .03, .09); g.add(q); return q; });
+  const corners = [0, 1, 2, 3].map(() => { const h = new THREE.Group(); for (const [w, d, px, pz] of [[.42, .09, -.165, 0], [.09, .42, 0, -.165]]) { const q = new THREE.Mesh(BOX, m); q.scale.set(w, .04, d); q.position.set(px, 0, pz); h.add(q); } g.add(h); return h; });
+  g.add(disc); disc.userData.geo = 1; m.userData.own = fillM.userData.own = 1;
+  return this.tw(g, dur + .02, k => {
+    const q = r * (1.15 - k * .85); corners.forEach((h, i) => { const a = PI / 4 + i * PI / 2 + k * PI / 2; h.position.set(Math.sin(a) * q, .02, Math.cos(a) * q); h.rotation.y = a - PI / 4; });
+    rim.forEach((s, i) => { s.visible = i / N <= k * 1.15 || i % 3 === 0; }); disc.scale.set(r * k, 1, r * k); fillM.opacity = .1 + k * .2;
+  });
+};
+F.impact = function (x, y, z, hero, strong) { if (!isNim(hero)) return impact.call(this, x, y, z, hero, strong); this.nimBurst(x, y, z, THEME[hero].c, strong ? 12 : 7, strong ? 3.5 : 2.4, .12, .35); };
+F.cast = function (u, k) {
+  if (!isNim(u.hero)) return cast.call(this, u, k);
+  const c = THEME[u.hero].c, x = u.x + Math.sin(u.face) * .7, z = u.z + Math.cos(u.face) * .7;
+  this.nimBurst(x, 1.15 + (u.y || 0), z, c, k === 'A' ? 7 : 14, k === 'A' ? 2 : 3.2, .1, .4);
+};
+F.charge = function (u, d) {
+  if (!isNim(u.hero)) return charge.call(this, u, d);
+  const c = THEME[u.hero].c;
+  this.nimCubes(20, d, c, (i, k, p, [a, b]) => { const t = (k * 2 + a) % 1, an = b * TAU + k * 3, r = (1 - t) * 1.7; p.set(u.x + Math.cos(an) * r, .2 + b * .5 + t * 1.1, u.z + Math.sin(an) * r); return .11 * t; });
+  this.nimSquare(u.x, u.z, 1.3, c, d, 1, .12, -3);
+};
+F.death = function (u, cause) {
+  if (!isNim(u.hero)) return death.call(this, u, cause);
+  if (cause !== 'fall') { this.nimBurst(u.x, 1.1, u.z, THEME[u.hero].c, 40, 4, .2, 1.2); this.nimGlyph(u, 3, 1.3); this.nimSquare(u.x, u.z, 1.8, '#c98bff', .7); } else this.nimBurst(u.x, -8, u.z, THEME[u.hero].c, 30, 6, .35, 1);
+  snd('death', u.x, u.z); this.on.death?.(u, cause);
+};
+// кубический шлейф за снарядами
+F.proj = function (p) {
+  const v = proj.call(this, p); if (!isNim(p.own?.hero) || !p.look.startsWith('nim')) return v;
+  let acc = 0; const c = p.c;
+  return { update: (dt, q) => { v.update(dt, q); acc += dt; while (acc > .045) { acc -= .045; const x = q.x, z = q.z, y = q.y; this.nimCubes(1, .3, c, (i, k, pos, [a, b, d]) => { pos.set(x + (a - .5) * .3, y + (b - .5) * .3 - k * .2, z + (d - .5) * .3); return .13 * (1 - k); }); } }, end: hit => { if (hit) this.nimBurst(p.x, p.y, p.z, c, 8, 2.2, .1, .35); v.end(false); } };
+};

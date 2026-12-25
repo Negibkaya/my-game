@@ -1,4 +1,4 @@
-import { HEROES, HERO_IDS, BLINK } from './heroes.js'; import { SCHEMES } from './input.js'; import { icon } from './icons.js'; import { LEVELS } from './ai.js'; import { ULT_AT, SPEED } from './world.js';
+import { HEROES, HERO_IDS, BLINK } from './heroes.js'; import { SCHEMES } from './input.js'; import { icon } from './icons.js'; import { labOrder } from './nimba/lab.js'; import { LEVELS } from './ai.js'; import { ULT_AT, SPEED } from './world.js';
 import { getBalance, sanitizeBalance, defaultBalance, SLOTS, pmRelevant, pmBase, LEAPDUR, spellDesc } from './balance.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); const SL = ['A', 'Q', 'E', 'F', 'R', 'B']; const num = n => String(+n.toFixed(1)).replace('.', ',');
@@ -31,6 +31,7 @@ export class UI {
       </div>
       <button class="mbtn" data-a="bots">Против ботов</button>
       <button class="mbtn gallery" data-a="lab">Тренировочное лобби</button>
+      <button class="mbtn nimbtn" data-a="nim">✦ Нимба — Лики</button>
       <div id="adminslot">${this.isAdmin() ? '<button class="mbtn adminbtn" data-a="admin">Админ-панель</button>' : ''}</div>
       <button class="mbtn" data-a="settings">Настройки</button>
       <p class="mfoot">Онлайн: «Поиск» подберёт матч, в «Лобби» можно создать своё и дать код друзьям. Без сети — всегда можно против ботов.</p></div></div>`);
@@ -40,7 +41,7 @@ export class UI {
     nameIn.onchange = () => { S.name = nameIn.value.trim(); this.on.set('name'); this.refreshAdmin(); };
     this.refreshAdmin();
     m.querySelector('[data-a=lobby]').onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) nameIn.focus(); };
-    for (const a of ['quick', 'bots', 'settings', 'lab']) m.querySelector(`[data-a=${a}]`).onclick = () => this.on.menu(a);
+    for (const a of ['quick', 'bots', 'settings', 'lab', 'nim']) m.querySelector(`[data-a=${a}]`).onclick = () => this.on.menu(a);
     m.querySelector('.create').onclick = () => { S.name = nameIn.value.trim(); this.on.createRoom({ size: +S.rsize || 6, fill: S.fillbots === 'on', goal: +S.goal || 20 }); };
     m.querySelector('.join').onclick = () => { const code = m.querySelector('#code').value.trim().toUpperCase(); S.name = nameIn.value.trim(); if (code) this.on.joinRoom(code); else this.netMsg('Введи код лобби.'); };
     m.querySelector('.qcancel').onclick = () => this.on.cancelQueue();
@@ -62,7 +63,7 @@ export class UI {
     const tg = (k, n) => `<button class="tg ${state[k] ? 'on' : ''}" data-t="${k}">${n}</button>`;
     const l = this.lob = $(`<div id="lab" style="--hc:${h.c}">
       <button class="tg labprev ${state.auto ? 'on' : ''}" title="Предпоказ: герой сам показывает способности. Выключи — и играй как в бою: WASD, мышь, клавиши">Предпоказ: ${state.auto ? 'вкл' : 'выкл'}</button>
-      <div class="lab-heroes">${HERO_IDS.map(id => `<button class="hc ${id === hero ? 'on' : ''}" data-h="${id}" style="--hc:${HEROES[id].c}" title="${HEROES[id].n}"><img alt="" src="${this.img[id]}"><b>${HEROES[id].n}</b></button>`).join('')}</div>
+      <div class="lab-heroes">${labOrder().map(id => `<button class="hc ${id === hero ? 'on' : ''}" data-h="${id}" style="--hc:${HEROES[id].c}" title="${HEROES[id].n}"><img alt="" src="${this.img[id]}"><b>${HEROES[id].n}</b></button>`).join('')}</div>
       <div class="lab-opts">${tg('slow', 'Замедление')}${tg('close', 'Крупный план')}${tg('shoot', 'Обстрел')}<button class="tg exit">← Выйти</button></div>
       <div class="lab-info"><h2>${h.n}</h2><div class="ttl">${h.t}</div><div class="role">${h.role} · ${h.hp || 54} HP · ${['', 'легко освоить', 'средняя сложность', 'сложный'][h.hard]}</div>${['A', 'Q', 'E', 'F', 'R'].map(k => { const a = h.kit[k]; return `<button class="ab ${k === 'R' ? 'ult' : ''}" data-k="${k}"><span class="ic">${icon(a.i)}</span><span><h3><kbd>${L[k]}</kbd>${a.n}<small>${k === 'A' ? 'ЛКМ' : num(a.cd) + ' с'}</small></h3><p>${spellDesc(hero, k)}</p></span></button>`; }).join('')}</div></div>`);
     this.r.append(l);

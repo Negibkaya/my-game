@@ -335,19 +335,19 @@ export class FX {
   // ---------- снаряды ----------
   proj(p) {
     const m = projMesh(p.look, p.c), L = p.look, hero = p.own?.hero; this.g.add(m);
-    const TR = { spark: ['#7fd8ff', .2], orb: [p.c, .2], big: [p.c, .5], shard: ['#8fe4ff', .2], arrow: ['#d8ffe0', .07], bigarrow: ['#b8ffd0', .3], glaive: ['#b388ff', .34], dagger: ['#b388ff', .1], rocket: ['#ff9a3c', .14], pellet: ['#ffc04a', .08], crescent: ['#ff6a1a', .55], bola: ['#ff8a2f', .3], gust: ['#e8fff0', .5], skel: ['#4ae89a', .22], spear: ['#ffc04a', .2] }[L];
+    const TR = { spark: ['#7fd8ff', .2], orb: [p.c, .2], big: [p.c, .5], shard: ['#8fe4ff', .2], arrow: ['#d8ffe0', .07], bigarrow: ['#b8ffd0', .3], glaive: ['#b388ff', .34], dagger: ['#b388ff', .1], rocket: ['#ff9a3c', .14], pellet: ['#ffc04a', .08], crescent: ['#ff6a1a', .55], bola: ['#ff8a2f', .3], gust: ['#e8fff0', .5], skel: ['#4ae89a', .22], firewave: ['#ff6a1a', .6] }[L];
     const trail = TR && new Trail(TR[0], TR[1], { life: L === 'glaive' || L === 'bigarrow' ? .28 : .18 }); if (trail) { this.g.add(trail.mesh); this.trails.add(trail); }
     let links, acc = 0, last = 0;
     if (p.chain) { links = range(26).map(i => { const o = new THREE.Mesh(G.link, LINK); this.g.add(o); return o; }); }
     const upd = dt => {
       const y = p.y + (L === 'skel' ? Math.abs(Math.sin(p.t * 14)) * .15 : 0); m.position.set(p.x, y, p.z); m.rotation.y = Math.atan2(p.dx, p.dz);
-      if (p.spin) m.rotation.y += p.t * 24; if (L === 'bola') m.rotation.y += p.t * 16; if (L === 'bigarrow' || L === 'gust' || L === 'spear' || L === 'spark') m.rotation.z = p.t * 12; if (L === 'big') m.rotation.set(p.t * 2, p.t * 3, p.t); if (L === 'bomb') m.rotation.x = p.t * 9;
+      if (p.spin) m.rotation.y += p.t * 24; if (L === 'bola') m.rotation.y += p.t * 16; if (L === 'bigarrow' || L === 'gust' || L === 'spark') m.rotation.z = p.t * 12; if (L === 'big') m.rotation.set(p.t * 2, p.t * 3, p.t); if (L === 'bomb') m.rotation.x = p.t * 9;
       if (L === 'rockwave' || L === 'icewave') { const s = Math.min(1, p.t * 7) * (.85 + Math.sin(p.t * 30) * .15); m.scale.set(1, s, 1); } if (L === 'orb') m.scale.setScalar(1 + Math.sin(p.t * 40) * .1);
       if (links) links.forEach((o, i) => { const k = (i + .5) / links.length; o.position.set(p.u.x + (p.x - p.u.x) * k, .95 + Math.sin(k * PI) * .12 + Math.sin(k * 14 - p.t * 30) * .05 * (1 - k), p.u.z + (p.z - p.u.z) * k); o.lookAt(p.x, .95, p.z); o.rotateZ(i % 2 ? PI / 2 : 0); o.visible = i < Math.hypot(p.x - p.u.x, p.z - p.u.z) / .2; });
       if (!dt) return;
       trail?.step(dt, this.cam, m.position);
       acc += dt; const tick = acc > .022; if (tick) acc = 0; const bx = p.x - p.dx * .25, bz = p.z - p.dz * .25;
-      const halo = { spark: ['#8fd8ff', 1.1], orb: [p.c, 1.1], big: [p.c, 2], shard: ['#8fe4ff', .9], glaive: ['#b388ff', 1.1], spear: ['#ffb84a', 1], bigarrow: ['#9df0b4', 1.3], crescent: ['#ff6a1a', 1.5], pellet: ['#ffc04a', .5], dagger: ['#b388ff', .6] }[L];
+      const halo = { spark: ['#8fd8ff', 1.1], orb: [p.c, 1.1], big: [p.c, 2], shard: ['#8fe4ff', .9], glaive: ['#b388ff', 1.1], firewave: ['#ff8a2a', 1.5], bigarrow: ['#9df0b4', 1.3], crescent: ['#ff6a1a', 1.5], pellet: ['#ffc04a', .5], dagger: ['#b388ff', .6] }[L];
       if (halo) this.p(p.x, y, p.z, { c: halo[0], tex: T.glow, sz: halo[1], l: .05, a: .55 });
       if (!tick) return;
       const spit = (c, tex, o = {}, n) => this.spray(bx, y, bz, 1, { c, tex, sz: .3, sp: 1, l: .35, ...o }, n);
@@ -364,7 +364,7 @@ export class FX {
       else if (L === 'bola') spit('#ff8a2f', T.flame, { sz: .6, r: .35, rot: 0, sp: .5, g: -2 });
       else if (L === 'gust') { const a = p.t * 22 + R(); this.p(p.x + p.dz * Math.cos(a) * .8, y + Math.sin(a) * .6, p.z - p.dx * Math.cos(a) * .8, { c: '#cfe86a', tex: T.leaf, sz: .34, l: .45, vx: p.dx * 4, vz: p.dz * 4, rot: a, spin: 9 }, true); spit('#e8fff0', T.smoke, { sz: .8, a: .25, l: .35, grow: 1 }, true); }
       else if (L === 'skel') { spit('#6dffb4', T.flame, { sz: .5, l: .4, g: -2, rot: 0, sp: .4 }); if (R() < .25) this.dust(p.x, p.z, 1); }
-      else if (L === 'spear') { spit('#ff8a2a', T.flame, { sz: .45, rot: 0, sp: .3, l: .25 }); if (R() < .45) spit('#ffd76a', T.feather, { sz: .32, l: .65, g: 2, sp: 1.2 }); }
+      else if (L === 'firewave') { spit('#ff8a2a', T.flame, { sz: .45, rot: 0, sp: .3, l: .25 }); if (R() < .45) spit('#ffd76a', T.feather, { sz: .32, l: .65, g: 2, sp: 1.2 }); }
       else if (L === 'rockwave') { this.puffs(p.x, .25, p.z, '#cbb493', 1, { sz: 1, sp: 1.4, l: .7 }); for (let i = 0; i < 2; i++) this.rocks.add(p.x, .15, p.z, i ? '#8a8490' : '#6f7480', { sp: 3, up: 4.5, sz: .12, r: .7, l: .6 }); this.sparks(p.x, .2, p.z, '#ffab4d', 2, { sp: 4, up: 3 }); if (p.t - last > .075) { last = p.t; this.decal(p.x, p.z, .95, decalTex('crack'), '#1d110c', 2.2); this.decal(p.x, p.z, .7, decalTex('crack'), '#ff8a2a', .55, { add: 1, k: 1.6 }); } }
       else if (L === 'icewave') { this.puffs(p.x, .2, p.z, '#e4f6ff', 1, { sz: .9, a: .45, l: .6 }); spit('#ffffff', T.snow, { r: .7, sp: 1.5, up: 1.5, g: 2, l: .6 }); if (p.t - last > .085) { last = p.t; this.decal(p.x, p.z, 1, decalTex('frost'), '#dff6ff', 1.8, { a: .7 }); this.crystals(p.x - p.dx * .5, p.z - p.dz * .5, .55, 2, .65, { h: .55 }); } }
       else if (L === 'hook') { if (R() < .4) spit('#c9d3e4', T.star, { sz: .25 }); }

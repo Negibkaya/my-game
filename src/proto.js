@@ -1,5 +1,5 @@
 // Общий протокол клиента и сервера. Время боя ведёт сервер: 60 тиков/с, ввод игрока = «последнее известное состояние».
-export const PROTO = 4, TICK_MS = 1000 / 60, BATCH = 2, INTRO_MS = 3600;
+export const PROTO = 5, TICK_MS = 1000 / 60, BATCH = 2, INTRO_MS = 3600;
 const r2 = v => Math.round(v * 100) / 100, num = (v, m) => { v = +v; return Number.isFinite(v) ? r2(Math.max(-m, Math.min(m, v))) : 0; };
 export const cleanInput = f => Array.isArray(f) ? [num(f[0], 1), num(f[1], 1), num(f[2], 60), num(f[3], 60), f[4] ? 1 : 0, typeof f[5] === 'string' && f[5].length === 1 && 'QEFRB'.includes(f[5]) ? f[5] : 0] : [0, 0, 0, 0, 0, 0];
 // Сжатие: 0 вместо кадра игрока = «всё как в прошлом тике, без новых нажатий»; 0 вместо всего тика = не изменился никто.

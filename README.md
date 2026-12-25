@@ -6,7 +6,7 @@
 - `node tools/sim.mjs 500` — бои ботов без графики, таблица баланса
 - `python3 tools/test.py` — проверка клавиш и полного матча (нужен Playwright)
 
-Герои и их цифры: `src/heroes.js`. Остров: `src/arena.js`. Модели: `src/models.js`. Боты: `src/ai.js`.
+Герои и их цифры: `src/heroes.js`. Остров: `src/arena.js`. Модели героев: `src/heroModels.js` (общие детали — `src/heroKit.js`), хват оружия и ИК рук — `src/hold.js`, снаряды: `src/models.js`. Боты: `src/ai.js`.
 
 ## Онлайн (сервер для Render)
 

@@ -2,6 +2,7 @@
 // pt — точка прицеливания ограничена дальностью rng; w — замах (сек); act — анимация; ai — подсказка ботам.
 import * as D from './dmath.js';
 import { segCross } from './world.js';
+import { NIM_HEROES } from './nimba/kits.js';
 const fwd = (a, d) => ({ dx: a.dx, dz: a.dz, dist: d });
 const rot = (dx, dz, a) => ({ dx: dx * D.cos(a) + dz * D.sin(a), dz: dz * D.cos(a) - dx * D.sin(a) });
 const toPt = (u, a, sp = 17) => ({ dx: a.dx, dz: a.dz, dist: a.d, sp });
@@ -84,7 +85,7 @@ export const HEROES = {
   },
   icarus: { hp: 52,
     n: 'Икар', t: 'Пернатый феникс', c: '#ff9a5c', c2: '#ffd76a', role: 'Дальний бой · полёт и возрождение', hard: 3, speed: 1.04, kit: {
-      A: { n: 'Солнечное копьё', i: 'spear', cd: .6, w: .13, act: ['shoot', .42], s: 'throw', rng: 9.5, d: 'Копьё на {dmg} урона и лёгкое замедление. Попадание ускоряет тебя.', ai: { k: 'aim', sp: 19 }, fn: (w, u, a) => w.proj({ u, dx: a.dx, dz: a.dz, look: 'spear', sp: 19, r: .3, rng: 9.5, on: (t, p) => { w.hit(p.u, t, { dmg: 1.5, slow: [.8, 1] }); w.haste(u.own || u, 1.18, 1.2); } }) },
+      A: { n: 'Пламенный взмах', i: 'firesword', cd: .6, w: .13, act: ['slash', .42], s: 'blade', rng: 9.5, d: 'Взмах огненным мечом пускает волну пламени: {dmg} урона и лёгкое замедление. Попадание ускоряет тебя.', ai: { k: 'aim', sp: 19 }, fn: (w, u, a) => { w.fx.slash(u, u.face, 1.7, 2.3, '#ff8a2a'); w.proj({ u, dx: a.dx, dz: a.dz, look: 'firewave', sp: 19, r: .3, rng: 9.5, on: (t, p) => { w.hit(p.u, t, { dmg: 1.5, slow: [.8, 1] }); w.haste(u.own || u, 1.18, 1.2); } }); } },
       Q: { n: 'Веер жар-птицы', i: 'fan', cd: 5, w: .18, act: ['throw', .5], s: 'fire', rng: 8, d: 'Три огненных гребня веером: по {dmg} урона, пробивают насквозь и поджигают. Горящих сильно замедляет.', ai: { k: 'aim', sp: 15 }, fn: (w, u, a) => { for (const s of [-.28, 0, .28]) w.proj({ u, ...rot(a.dx, a.dz, s), look: 'crescent', sp: 15, r: .55, rng: 8, pierce: 1, on: (t, p) => { const b = t.burn > 0; w.hit(p.u, t, { dmg: 1.5, ab: true, slow: b ? [.5, 1.2] : null }); t.burn = 3; } }); } },
       E: { n: 'Солнечное крыло', i: 'shield', cd: 9, w: .02, act: ['raise', .4], s: 'reflect', rng: 2.6, d: '1,5 с отражает снаряды. Включаясь, отталкивает всех рядом ({dmg} урон) и ускоряет тебя.', ai: { k: 'self', r: 2.4, def: 1 }, fn: (w, u) => { u.reflect = 1.5; w.area({ u, x: u.x, z: u.z, r: 2.7, dmg: 1, kb: 4, kind: 'wind', c: '#ffb35c' }); w.haste(u.own || u, 1.2, 1.5); } },
       F: { n: 'Полёт', i: 'jump', cd: 8, w: .1, act: ['leap', .5], rng: 8, pt: 1, move: 1, s: 'wind', d: 'Взлетаешь и перелетаешь в точку через пропасть. Приземление: порыв ветра — {dmg} урон и отброс.', ai: { k: 'gap' }, fn: (w, u, a) => w.leap(u, { x: a.x, z: a.z, h: 3, d: .85, land: () => w.area({ u, x: u.x, z: u.z, r: 2.2, dmg: 1, kb: 2.5, kind: 'wind' }) }) },
@@ -128,6 +129,7 @@ export const HEROES = {
     }
   },
 };
+Object.assign(HEROES, NIM_HEROES); // до общего темпа: новые герои получают те же HP и множители перезарядки
 // общий темп: атаки и способности реже, а HP больше — раунд живёт ~2 минуты и решает пропасть, а не DPS
 for (const h of Object.values(HEROES)) { h.hp = 40; for (const k in h.kit) { const a = h.kit[k]; a.cd = k === 'A' ? +(a.cd * 2.3).toFixed(2) : Math.round(a.cd * 2.4 * 2) / 2; } }
 export const HERO_IDS = Object.keys(HEROES);

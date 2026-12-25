@@ -9,7 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { HERO_IDS } from './src/heroes.js';
+import { HEROES, HERO_IDS } from './src/heroes.js';
 import { PROTO, TICK_MS, BATCH, INTRO_MS, cleanInput, pack } from './src/proto.js';
 import { sanitizeBalance } from './src/balance.js';
 
@@ -78,7 +78,7 @@ function beginPick(room) {
 function syncSlotGone(room) { if (room.slots) for (const s of room.slots) if (s.id != null && !room.members.some(m => m.id === s.id)) s.gone = true; }
 function endPick(room) {
   const used = new Set();
-  const take = preferred => { if (preferred && HERO_IDS.includes(preferred) && !used.has(preferred)) { used.add(preferred); return preferred; } const free = HERO_IDS.filter(h => !used.has(h)); const h = free[rndInt(free.length)]; used.add(h); return h; };
+  const take = preferred => { if (preferred && HERO_IDS.includes(preferred) && !used.has(preferred)) { used.add(preferred); return preferred; } const taken = new Set([...used].map(h => HEROES[h].group).filter(Boolean)); const free = HERO_IDS.filter(h => !used.has(h) && !taken.has(HEROES[h].group)); const h = free[rndInt(free.length)]; used.add(h); return h; };
   for (const s of room.slots) s.hero = take(s.bot ? null : room.picks[s.id]);
   room.phase = 'playing'; room.round++; room.nextTick = 0; room.t0 = performance.now() + INTRO_MS; room.last = []; room.out = []; room.reports.clear(); room.ready.clear(); room.hashes.clear(); room.desync = false;
   for (const s of room.slots) s.in = { f: null, a: 0, q: [], at: 0 };

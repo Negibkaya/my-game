@@ -23,8 +23,12 @@ export function aura(fx, rig, hero, dt, s = {}) {
   const hand = h => h.getWorldPosition(pa);
   const around = (r, h0, h1) => { const a = R() * TAU; return [x + Math.cos(a) * r, y + h0 + R() * (h1 - h0), z + Math.sin(a) * r]; };
   switch (rig.spec.aura) {
+    case 'nimba': { // под парящей Нимба мерцает квадратный след
+      if (every(1, 1.1)) fx.nimSquare(x, z, .55 * sc, HEROES[hero].c, .9, .35, y + .11, .8);
+      break;
+    }
     case 'storm': {
-      rig.handR.updateWorldMatrix(true, false); pa.set(0, 0, .98).applyMatrix4(rig.handR.matrixWorld);
+      rig.hold.point(rig.spec.tip, pa);
       fx.p(pa.x, pa.y, pa.z, { c: '#8fe9ff', tex: T.glow, sz: .55 + Math.sin(rig.auraT * 13) * .08, l: .05, a: .7 });
       if (every(1, .32)) fx.arc(pa.clone(), pb.set(pa.x + (R() - .5) * .8, pa.y + (R() - .5) * .8, pa.z + (R() - .5) * .8).clone(), '#8fe4ff', .022, .09, { depth: 3, branch: 0, amp: .45 });
       if (every(2, .16)) fx.p(...around(.55, .1, 1.6), { c: R() < .7 ? '#8fe4ff' : '#ffe27a', tex: T.star, sz: .18, l: .35, k: 1.6 });
@@ -72,6 +76,9 @@ export function aura(fx, rig, hero, dt, s = {}) {
       break;
     }
     case 'phoenix': {
+      // языки пламени вдоль клинка огненного меча
+      if (every(3, .035)) { rig.hold.point(.22 + R() * .72, pa); fx.p(pa.x, pa.y, pa.z, { c: R() < .6 ? '#ff6a1a' : '#ffc04a', tex: T.flame, sz: .24 * sc, l: .24, vy: 1.1, rot: (R() - .5) * .6, k: 1.25 }); }
+      rig.hold.point(.55, pa); fx.p(pa.x, pa.y, pa.z, { c: '#ff8a2a', tex: T.glow, sz: .7, l: .04, a: .35 });
       if (every(1, .08)) fx.p(...around(.55, .2, 1.4), { c: R() < .5 ? '#ffb23c' : '#ffe08a', tex: T.dot, sz: .11, l: .9, vy: .9, k: 1.8 });
       if (every(2, .7)) fx.p(...around(.6, 1, 1.6), { c: R() < .5 ? '#ffd76a' : '#ff8a3c', tex: T.feather, sz: .28, l: 1.6, vy: -.4, spin: 3, k: 1.1 });
       break;
@@ -178,7 +185,9 @@ export class UnitView {
     let mv = Math.hypot(u.mvx, u.mvz); if (u.dash || u.leap || !this.live) mv = this.live ? mv : 0;
     g.position.set(u.x, u.y, u.z); const ch = u.chrono && u.chrono > fx.time, frozen = (u.ice && u.stun > 0) || ch;
     let act = u.act; if (u.channel && act && act.t > act.w * .8 && act.n !== 'bow') act = { ...act, t: Math.min(act.t, act.w + (act.d - act.w) * .45) };
-    rig.pose(dt, { face: u.face, speed: u.falling ? 0 : mv, act, stun: u.stun > 0 && !u.lift, lift: u.lift > 0, fall: u.falling, air: !!u.leap, dash: !!u.dash && !u.dash.forced, frozen, dead: u.dead, win: this.win, hurt: u.flash > 0 });
+    if (u.preview) { const { st, y } = u.preview; rig.pose(dt, st); g.position.y = y; rig.fade(1); rig.tint('#000000', 0); this.la = 1; this.ring.visible = false; if (this.arr) this.arr.visible = false; for (const e of Object.values(this.fxo)) e.g.visible = false; return; }
+    const nim = rig.nim ? { mood: u.mood, sleep: u.sleep > 0 } : null;
+    rig.pose(dt, { ...nim, face: u.face, speed: u.falling ? 0 : mv, act, stun: u.stun > 0 && !u.lift, lift: u.lift > 0, fall: u.falling, air: !!u.leap, dash: !!u.dash && !u.dash.forced, frozen, dead: u.dead, win: this.win, hurt: u.flash > 0 });
     let a = 1; if (u.hidden) a = 0; else if (u.invis > 0) a = u.reveal > 0 ? .7 : this.me ? .35 : 0; if (u.own) a = .75; if (u.dead) { this.dead += dt; if (!u.falling) { a = Math.max(0, 1 - Math.max(0, this.dead - .7) * 1.6); } else a = 0; }
     this.a += (a - this.a) * Math.min(1, dt * 14); if (this.a > .98) this.a = 1; if (Math.abs(this.a - (this.la ?? 1)) > .01 || (a === 1 && this.la !== 1)) { rig.fade(this.a); this.la = this.a; }
     this.ring.visible = !u.dead && !u.falling && this.a > .3; if (this.arr) { this.arr.visible = this.ring.visible; this.arr.rotation.y = Math.atan2(u.ax - u.x, u.az - u.z); } this.ring.position.y = .09 - u.y; if (this.arr) this.arr.position.y = .1 - u.y;
@@ -189,7 +198,7 @@ export class UnitView {
     this.toggle('magnet', alive && u.reflect > 0 && u.hero === 'klats', dt, fx);
     this.toggle('power', alive && u.doubleT > 0, dt, fx);
     this.toggle('ice', alive && !!u.ice && u.stun > 0, dt, fx);
-    this.toggle('stars', alive && !eggOn && u.stun > 0 && !frozen, dt, fx);
+    this.toggle('stars', alive && !eggOn && u.stun > 0 && !frozen && !(u.sleep > 0), dt, fx);
     if (u.flash > 0) rig.tint('#ffffff', .75); else if (u.doubleT > 0) rig.tint('#2f7bff', .3); else if (ch) rig.tint('#c98a1a', .45); else if (u.frost > 0) rig.tint('#2f8fd0', .4); else if (u.burn > 0) rig.tint('#d8480a', .3 + Math.sin(rig.t * 18) * .12); else if (u.shock > 0) rig.tint('#d8b020', Math.sin(rig.t * 40) > .3 ? .4 : .08); else if (u.rotT > 0) rig.tint('#5f9a1a', .35); else if (u.own) rig.tint('#ff6a10', .5); else rig.tint('#000000', 0);
     // момент удара/выстрела
     if (u.act && u.act.t >= u.act.w && this.casted !== u.act && alive) { this.casted = u.act; if (u.act.w > 0) { const n = u.act.n; fx.cast(u, ['punch', 'slash'].includes(n) || (u.cd.A > 0 && u.cdMax?.A - u.cd.A < .45) ? 'A' : 'Q'); } }
@@ -202,6 +211,10 @@ export class UnitView {
   }
   trail(dt, fx, alive) {
     const u = this.u, moving = alive && !!(u.dash || u.leap || (Math.hypot(u.vx, u.vz) > 8));
+    if (this.rig.nim) { // свой шлейф: остаточные «пиксельные силуэты» вместо лент
+      if (moving && dt > 0 && (this.ghost = (this.ghost || 0) - dt) <= 0) { this.ghost = .035; const x = u.x, y = u.y, z = u.z; fx.nimCubes(9, .32, HEROES[u.hero].c, (i, k, pp) => { pp.set(x + (i % 3 - 1) * .17, y + .35 + Math.floor(i / 3) * .42, z + ((i * 7) % 3 - 1) * .08); return .17 * (1 - k); }); }
+      return;
+    }
     if (!this.tr) { if (!moving) return; const th = THEME[u.hero]; this.tr = [new Trail(th.c, .55, { life: .22, k: 1.1 }), new Trail(th.c2, .12, { life: .3, k: 1.6 })]; for (const t of this.tr) this.scene.add(t.mesh); }
     const p = V().set(u.x, u.y + .8, u.z);
     this.tr.forEach((t, i) => { if (i) p.y += .45; t.step(dt, fx.cam, moving ? p : null); });
@@ -209,6 +222,9 @@ export class UnitView {
   }
   statuses(dt, fx, mv) {
     const u = this.u, roll = rate => R() < dt * rate, near = (r, h) => [u.x + (R() - .5) * r, u.y + h + R() * .8, u.z + (R() - .5) * r];
+    if (u.sleep > 0 && roll(5)) fx.nimCubes(7, 1.1, '#8fb4ff', (i, k, pp) => { const [a, b] = [[-1, 1], [0, 1], [1, 1], [0, 0], [-1, -1], [0, -1], [1, -1]][i], s = .06 + k * .05; pp.set(u.x + .3 + k * .6 + a * s, u.y + 2 + k * .9 + b * s, u.z); return s * (1 - k * k); });
+    if (u.confuse > 0 && roll(14)) { const a = fx.rt * 7; fx.p(u.x + Math.cos(a) * .55, u.y + 2.15, u.z + Math.sin(a) * .55, { c: '#ff9ad8', tex: T.chip, sz: .24, l: .45, spin: 6, k: 1.5 }); }
+    if (u.coy > .08 && u.hero.startsWith('nim') && !u.falling && roll(30)) fx.p(u.x + (R() - .5) * .7, u.y + .1, u.z + (R() - .5) * .7, { c: '#c98bff', tex: T.chip, sz: .2, l: .35, vy: -1.5, k: 1.5 });
     if (u.burn > 0 && roll(30)) fx.p(...near(.9, .2), { c: R() < .5 ? '#ff6a1a' : '#ffc04a', tex: T.flame, sz: .55, l: .4, vy: 1.8, rot: 0 });
     if (u.shock > 0 && roll(9)) { const a = near(1, .2), b = near(1, .2); fx.arc(V().set(...a), V().set(...b), '#ffe27a', .03, .1, { depth: 3, branch: 0, amp: .4 }); }
     if (u.frost > 0 && roll(16)) fx.p(...near(.9, .2), { c: '#cfefff', tex: T.snow, sz: .24, l: .7, vy: -.5, spin: 3 });

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { bake, inst, makeMats } from './modelkit.js';
 import { SPEC } from './heroModels.js';
+import { Hold } from './hold.js';
 
 const PI = Math.PI;
 const outCubic = k => 1 - (1 - k) ** 3;
@@ -13,7 +14,7 @@ function baked(id) {
   if (cache[id]) return cache[id];
   const s = SPEC[id](), one = k => s[k] ? bake(typeof s[k] === 'function' ? s[k](1) : s[k]) : null, two = k => s[k] ? [bake(s[k](1)), bake(s[k](-1))] : null;
   return cache[id] = {
-    s, torso: one('torso'), head: one('head'), eyes: one('eyes'), weapon: one('weapon'), off: one('off'), leg: one('leg'),
+    s, torso: one('torso'), head: one('head'), eyes: one('eyes'), weapon: one('weapon'), off: one('off'), leg: one('leg'), nock: one('nock'),
     arm: two('arm'), fore: two('fore'), thigh: two('thigh'), shin: two('shin'),
     wings: s.wings && [1, -1].map(k => { const w = s.wings(k); return { inner: bake(w.inner), outer: bake(w.outer), elbow: w.elbow }; }),
     chains: (s.chains || []).map(c => ({ ...c, segs: c.segs.map(bake) })),
@@ -31,9 +32,11 @@ export class Rig {
     this.body = pivot(this.root, 0, hip, 0, inst(b.torso, M));
     this.head = pivot(this.body, 0, s.headY ?? .56, 0, inst(b.head, M));
     this.eyes = pivot(this.head, 0, s.eyeY ?? .22, 0, inst(b.eyes, M, false));
-    const arm = (i, side) => { const a = pivot(this.body, side * sx, sy, 0, inst(b.arm[i], M)), e = pivot(a, 0, -al, 0, inst(b.fore[i], M)), h = pivot(e, 0, -.3, 0); return [a, e, h]; };
+    const arm = (i, side) => { const a = pivot(this.body, side * sx, sy, 0, inst(b.arm[i], M)), e = pivot(a, 0, -al, 0, inst(b.fore[i], M)), h = pivot(e, 0, -(s.fl || .3), 0); return [a, e, h]; };
     [this.armR, this.elR, this.handR] = arm(0, -1); [this.armL, this.elL, this.handL] = arm(1, 1);
-    if (b.weapon) this.handR.add(inst(b.weapon, M));
+    this.head.scale.setScalar(s.hs || 1);
+    if (s.hold) this.hold = new Hold(this, b, M, pivot);
+    else if (b.weapon) this.handR.add(inst(b.weapon, M));
     if (b.off) this.handL.add(inst(b.off, M));
     if (b.thigh) { const leg = (i, side) => { const a = pivot(this.root, side * hx, hip - .02, 0, inst(b.thigh[i], M)); return [a, pivot(a, 0, -tl, 0, inst(b.shin[i], M))]; };[this.legR, this.knR] = leg(0, -1);[this.legL, this.knL] = leg(1, 1); }
     if (b.leg) this.legs = [.7, 1.57, 2.44, -.7, -1.57, -2.44].map((a, i) => { const y = pivot(this.root, Math.sin(a) * .3, hip - .06, Math.cos(a) * .3); y.rotation.y = a; const p = pivot(y, 0, 0, 0, inst(b.leg, M)); p.userData = { a, ph: (i % 2) * PI + (i > 2 ? PI : 0) }; return p; });
@@ -98,13 +101,14 @@ export class Rig {
     if (this.wasAir && !st.air) this.sqv -= 3.2; if (!this.wasAir && st.air) this.sqv += 2.4; this.wasAir = !!st.air;
     const step = Math.min(dt, .033); this.sqv += (-this.sq * 210 - this.sqv * 14) * step; this.sq += this.sqv * step;
     this.apply(st, dt);
+    this.hold?.update(dt, st);
   }
   apply(st, dt) {
     const J = this.J, t = this.t, sc = this.scale, sq = Math.max(-.25, Math.min(.25, this.sq));
     this.root.rotation.set(J.rx, (st.face ?? 0) + J.spin, J.rz, 'YXZ'); this.root.scale.set(sc * (1 - sq * .55), sc * (1 + sq), sc * (1 - sq * .55));
     this.body.position.y = this.hipY + J.by; this.body.rotation.set(J.tx, J.ty, J.tz); this.head.rotation.set(J.hx - J.tx * .7, J.hy - J.ty * .6, J.hz);
-    this.armR.rotation.set(J.arx, J.ary, J.arz); this.elR.rotation.x = J.elr; this.handR.rotation.x = J.wr;
-    this.armL.rotation.set(J.alx, J.aly, J.alz); this.elL.rotation.x = J.ell; this.handL.rotation.x = J.wl;
+    this.armR.rotation.set(J.arx, J.ary, J.arz); this.elR.rotation.set(J.elr, 0, 0); this.handR.rotation.set(J.wr, 0, 0);
+    this.armL.rotation.set(J.alx, J.aly, J.alz); this.elL.rotation.set(J.ell, 0, 0); this.handL.rotation.set(J.wl, 0, 0);
     if (this.legR) { this.legR.rotation.x = J.lrx; this.legL.rotation.x = J.llx; this.knR.rotation.x = J.kr; this.knL.rotation.x = J.kl; this.legR.position.y = this.legL.position.y = this.hipY - .02 + J.by * .6; }
     if (this.legs) for (const p of this.legs) { const w = this.ph * 1.2 + p.userData.ph; p.rotation.x = -Math.max(0, Math.sin(w)) * .42 * this.run; p.rotation.y = Math.cos(w) * .3 * this.run; if (st.fall) p.rotation.x = Math.sin(t * 20 + p.userData.ph) * .5; else if (!this.run) p.rotation.x = -Math.max(0, Math.sin(t * 1.7 + p.userData.ph * 1.7) - .9) * 2; }
     // моргание
@@ -154,7 +158,7 @@ const ACTS = {
   slam: { arx: [-3.05, -.6], alx: [-3.05, -.6], arz: [-.25, .12], alz: [.25, -.12], elr: [-.55, 0], ell: [-.55, 0], tx: [-.4, .85], wr: [0, .9], by: [.16, -.17], hx: [-.3, .22], kr: [0, .5], kl: [0, .5] },
   raise: { arx: [-.3, -2.85], alx: [-.3, -2.85], arz: [-.55, -.48], alz: [.55, .48], elr: [-1.45, -.12], ell: [-1.45, -.12], tx: [.3, -.2], by: [-.14, .13], hx: [.24, -.34], kr: [.45, 0], kl: [.45, 0] },
   spin: { spin: [-.7, 12.566], arz: [-.6, -1.55], alz: [.6, 1.55], arx: [0, 0], alx: [0, 0], elr: [-1, 0], ell: [-1, 0], wr: [0, 1.57], by: [-.1, .08] },
-  bow: { ty: [-1.1, -1.05], alx: [-1.55, -1.55], alz: [.9, .9], ell: [0, 0], wl: [0, 0], arx: [-1.5, -1.3], arz: [.6, -1.1], elr: [-1.9, -.7], hy: [.9, .9] },
+  bow: { ty: [-.36, -.36], arx: [-1.5, -1], arz: [-.3, -.8], elr: [-1.9, -.9], hy: [.3, .3], tx: [-.04, .03] },
   leap: { tx: [.55, -.12], arx: [.9, -2.25], alx: [.9, -2.25], arz: [-.3, -.55], alz: [.3, .55], elr: [-.4, -.4], ell: [-.4, -.4], by: [-.22, .06], kr: [1.1, .45], kl: [1.1, .45], lrx: [-.7, -.3], llx: [-.7, -.3] },
   chan: { arx: [-1.6, -2.4], alx: [-1.6, -2.4], arz: [-.4, -.6], alz: [.4, .6], elr: [-.5, -.3], ell: [-.5, -.3], hx: [-.2, -.35], tx: [0, -.12], by: [.05, .1] },
   aimhold: { arx: [-1.3, -1.45], elr: [-.3, 0], wr: [1.3, 1.45], alx: [-1, -1.1], ell: [-.5, -.4], alz: [-.2, -.3], tx: [.12, -.14] },
