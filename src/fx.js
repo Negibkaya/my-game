@@ -182,7 +182,7 @@ export class FX {
   colOf(u) { return this.colors?.(u) || '#ffffff'; }
   // ---------- телеграф: враждебные зоны всегда с красной кромкой, свои — цветом героя ----------
   tele(x, z, r, Tm, c, own) {
-    const foe = own !== this.me, th = THEME[own?.hero] || THEME.volta, g = new THREE.Group(), cc = foe ? '#ff3b2a' : c;
+    const foe = !!this.me && (own?.own || own)?.team !== this.me.team, th = THEME[own?.hero] || THEME.volta, g = new THREE.Group(), cc = foe ? '#ff3b2a' : c;
     const rim = new THREE.Mesh(G.ring, glow(cc, 1.4, .95, !foe)), base = new THREE.Mesh(G.disc, glow(cc, 1, .13, !foe));
     const fill = new THREE.Mesh(G.quad, shader(`vec2 p=vUv*2.-1.; float r=length(p); if(r>1.) discard; float e=smoothstep(.09,0.,abs(r-k)); float inner=step(r,k)*(.16+.3*r*r/(k*k+.01)); float pulse=smoothstep(.08,0.,abs(r-fract(t*1.8)))*.25; gl_FragColor=vec4(mix(c,vec3(1.8),e*.5),(inner+e*.85+pulse));`, { c: C(cc, 1) }, { add: !foe }));
     const rune = new THREE.Mesh(G.quad, new THREE.MeshBasicMaterial({ map: runeTex(th.sides, th.glyph, th.star), color: C(foe ? '#ff6a4a' : c, 1), transparent: true, depthWrite: false, opacity: 0 }));
@@ -190,7 +190,7 @@ export class FX {
     return this.tw(g, Tm + .02, (k, q, dt) => { fill.material.uniforms.k.value = k; fill.material.uniforms.t.value += dt || 0; rune.material.opacity = Math.min(1, k * 4) * (.45 + k * .5); rune.rotation.y += (dt || 0) * (1 + k * 3); if (R() < .5 && !this.quiet) { const a = R() * TAU; this.p(x + Math.cos(a) * r, .15, z + Math.sin(a) * r, { c: cc, tex: T.dot, sz: .2, l: .5, vy: 1.5 + R() * 2 }); } });
   }
   teleLine(u, len, w, Tm) {
-    const foe = u !== this.me, m = new THREE.Mesh(G.plane, shader(`float x=abs(vUv.x-.5)*2.; float along=1.-vUv.y; float ch=smoothstep(.12,.0,abs(fract(along*9.-t*3.+x*.6)-.5)-.12); float edge=smoothstep(.82,.95,x); float al=.14+k*.2+ch*.3+edge*.7; gl_FragColor=vec4(c,al*smoothstep(1.,.9,along));`, { c: C(foe ? '#ff3b2a' : this.colOf(u), 1.2) }, { add: !foe }));
+    const foe = !!this.me && (u.own || u).team !== this.me.team, m = new THREE.Mesh(G.plane, shader(`float x=abs(vUv.x-.5)*2.; float along=1.-vUv.y; float ch=smoothstep(.12,.0,abs(fract(along*9.-t*3.+x*.6)-.5)-.12); float edge=smoothstep(.82,.95,x); float al=.14+k*.2+ch*.3+edge*.7; gl_FragColor=vec4(c,al*smoothstep(1.,.9,along));`, { c: C(foe ? '#ff3b2a' : this.colOf(u), 1.2) }, { add: !foe }));
     this.tw(m, Tm, (k, q, dt) => { const dx = Math.sin(u.face), dz = Math.cos(u.face); m.position.set(u.x + dx * len / 2, .11, u.z + dz * len / 2); m.rotation.y = u.face; m.scale.set(w * 2 * (.4 + .6 * k), 1, len); m.material.uniforms.k.value = k; m.material.uniforms.t.value += dt || 0; });
   }
   // ---------- конструкции ----------

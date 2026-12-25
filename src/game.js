@@ -1,19 +1,20 @@
 import './heroes.js'; /* порядок важен: цикл heroes ↔ balance ↔ world */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'; import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import './nimba/fx.js'; import { UnitView, aura } from './view.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
+import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import './nimba/fx.js'; import { UnitView, aura } from './view.js'; import { Input, SCHEMES, setBinds, getBinds, bound, cloneBinds, keyLabel } from './input.js'; import { UI } from './ui.js';
+import { COLORS, MODES, BOT_LEVELS, cleanSettings, reseat, startProblem, teamOf, goalsFor } from './modes.js'; import { set, getState, api, toast } from './store.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake, setVolume } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
 import { CFG, applyBalance, sanitizeBalance, defaultBalance } from './balance.js';
 
 const store = { get() { try { return JSON.parse(localStorage.getItem('obval') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('obval', JSON.stringify(v)); } catch { } } };
-const S = { hero: 'volta', bots: 5, level: 'normal', goal: 20, scheme: 'wasd', sound: 'on', gfx: 'high', name: '', rsize: 6, fillbots: 'on', ...store.get() }; if (!HEROES[S.hero]) S.hero = 'volta'; if (!SCHEMES[S.scheme]) S.scheme = 'wasd'; if (![2, 3, 4, 5, 6].includes(+S.rsize)) S.rsize = 6;
+const S = { hero: 'volta', bots: 5, level: 'normal', goal: 20, scheme: 'wasd', sound: 'on', gfx: 'high', name: '', volume: 70, dmgText: 'on', shake: 'on', mode: '2v2', scoring: null, binds: null, ...store.get() }; if (!HEROES[S.hero]) S.hero = 'volta'; if (!SCHEMES[S.scheme]) S.scheme = 'wasd'; if (!MODES[S.mode]) S.mode = '2v2'; if (!['points', 'wins'].includes(S.scoring)) S.scoring = MODES[S.mode].teams ? 'wins' : 'points'; setBinds(S.binds); S.binds = cloneBinds(getBinds());
 // базовый баланс из админ-панели (localStorage; в онлайне сервер пришлёт свой и он применится со следующего раунда)
 const balStore = { get() { try { return JSON.parse(localStorage.getItem('obval-balance') || 'null'); } catch { return null; } }, set(v) { try { localStorage.setItem('obval-balance', JSON.stringify(v)); } catch { } } };
 let pendingBalance = null;
 function applyPendingBalance() { if (!pendingBalance) return; const b = applyBalance(pendingBalance); balStore.set(b); pendingBalance = null; }
 defaultBalance(); // зафиксировать исходный баланс до применения сохранённого
 { const savedBal = balStore.get(); if (savedBal) applyBalance(savedBal); }
-const canvas = document.getElementById('c'); let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('load').textContent = 'Нужен WebGL: включи аппаратное ускорение в настройках браузера.'; throw e; }
+const canvas = document.getElementById('c'), loading = document.getElementById('load'); let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { loading.textContent = 'Нужен WebGL: включи аппаратное ускорение в настройках браузера.'; throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 5, 420); scene.fog = new THREE.Fog('#fff', 62, 96);
 const sun = new THREE.DirectionalLight('#fff', 2.1), hemi = new THREE.HemisphereLight('#fff', '#888', 1.5); sun.position.set(-9, 22, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 48 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sun, sun.target, hemi);
@@ -22,7 +23,7 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, 
 const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, hit: { value: 0 }, aspect: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform float hit,aspect; varying vec2 u; void main(){ vec2 d=u-.5; vec2 s=d*hit*.012; vec3 c=vec3(texture2D(tDiffuse,u-s).r, texture2D(tDiffuse,u).g, texture2D(tDiffuse,u+s).b); float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.1); c=(c-.5)*1.04+.5; c*=1.-smoothstep(.45,.95,length(d*vec2(min(aspect,1.4),1.)))*.28; gl_FragColor=vec4(c,1.); }' }); composer.addPass(grade);
 let W = 1, H = 1, pr = 1; const maxPR = () => S.gfx === 'low' ? 1 : Math.min(devicePixelRatio || 1, 1.75);
 function resize() { W = innerWidth || 1; H = innerHeight || 1; renderer.setPixelRatio(pr); renderer.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); grade.uniforms.aspect.value = W / H; }
-function gfx() { pr = maxPR(); sun.castShadow = S.gfx !== 'low'; resize(); }
+function gfx() { pr = maxPR(); sun.castShadow = S.gfx !== 'low'; document.body.classList.toggle('lowfx', S.gfx === 'low'); resize(); }
 const fx = new FX(scene); fx.cam = cam; fx.colors = u => HEROES[u.hero].c;
 const input = new Input(canvas), ui = new UI(document.getElementById('ui'), S);
 
@@ -57,51 +58,102 @@ let lastRaf = 0; const asleep = () => document.hidden || performance.now() - las
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3(), pv = new THREE.Vector3();
 const proj = (x, y, z) => { pv.set(x, y, z).project(cam); return { x: (pv.x + 1) * W / 2, y: (1 - pv.y) * H / 2 }; };
 const aim = () => { ndc.set(input.mouse.x / W * 2 - 1, 1 - input.mouse.y / H * 2); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(gp, hitP) || hitP; };
-function newMatch() { const names = [...BOT_NAMES].sort(() => Math.random() - .5); M = { goal: S.goal, round: 0, players: [{ name: 'Ты', hero: S.hero, score: 0, prev: 0 }, ...Array.from({ length: S.bots }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0 }))], th: Math.floor(Math.random() * 3) }; startRound(); }
 function clearRound() { for (const v of views.values()) v.dispose(); views.clear(); av?.dispose(); av = null; fx.reset(); w = null; }
 function startRound(netp = null) {
   endShow(); clearRound(); M.round++; pressQ.length = 0; hbufs.clear();
-  let seed = (Math.random() * 4294967296) >>> 0, thIdx = (M.th + M.round) % 3;
-  if (netp) { M.goal = netp.goal; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal' })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); Object.assign(NET, { tick: 0, q: [], last: [], acc: 0, starve: 0, sent: null, acked: false, stats: { stalls: 0, maxQ: 0, skipped: 0 } }); clock.newRound(); }
-  else M.players[0].hero = S.hero;
+  let seed = (Math.random() * 4294967296) >>> 0, thIdx = M.fixed ? M.th : (M.th + M.round) % 3;
+  if (netp) { M.goal = netp.goal; M.scoring = ['points', 'wins'].includes(netp.scoring) ? netp.scoring : netp.players[0]?.tm ? 'wins' : 'points'; M.players = netp.players.map((q, i) => ({ name: q.name, hero: q.hero, score: netp.scores?.[i] || 0, prev: netp.scores?.[i] || 0, bot: q.bot ? 1 : 0, level: q.level || 'normal', color: q.color, team: q.team, tm: !!q.tm })); seed = netp.seed >>> 0; thIdx = netp.theme; NET.mySlot = Math.max(0, netp.players.findIndex(q => q.id === NET.myId)); Object.assign(NET, { tick: 0, q: [], last: [], acc: 0, starve: 0, sent: null, acked: false, stats: { stalls: 0, maxQ: 0, skipped: 0 } }); clock.newRound(); }
+  else M.players.find(p => p.me).hero = S.hero;
   const rnd = rngFromSeed(seed);
   if (!netp) { randomHeroes(M.players, rnd); for (const p of M.players) p.prev = p.score; }
   setTheme(THEMES[thIdx]);
   applyPendingBalance(); // баланс с сервера применяется только между раундами, иначе клиенты разойдутся
-  w = makeRound(M.players, { fx, rnd, level: S.level, theme }); mp = netp ? M.players[NET.mySlot] : M.players[0]; me = mp.u; fx.me = me; av = new ArenaView(w.arena, theme); scene.add(av.group); fx.addProps(w, theme); for (const m of fx.props.values()) m.visible = false;
-  M.players.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, PCOL[i], p === mp))); for (const v of views.values()) v.g.visible = false; w.onKill = onKill; ui.show = false; ui.battle(M, me); state = 'intro'; st = 0; ff = false; paused = false; acc = 0; clickTo = null; input.mouse.lt = input.mouse.rt = false; zoom = 1; M.cd = 4; M.ultSaid = false; input.active = true; input.armed = null; document.body.classList.add('play'); cen.set(me.x * .3, 0, me.z * .3); canvas.focus({ preventScroll: true });
+  w = makeRound(M.players, { fx, rnd, level: S.level, theme }); mp = netp ? M.players[NET.mySlot] : M.players.find(p => p.me); me = mp.u; fx.me = me; av = new ArenaView(w.arena, theme); scene.add(av.group); fx.addProps(w, theme); for (const m of fx.props.values()) m.visible = false;
+  M.players.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, COLORS[p.color], p === mp))); for (const [u, v] of views) v.ally = u.team === me.team; for (const v of views.values()) v.g.visible = false; w.onKill = onKill; ui.show = false; ui.battle(M, me); state = 'intro'; st = 0; ff = false; paused = false; acc = 0; clickTo = null; input.mouse.lt = input.mouse.rt = false; zoom = 1; M.cd = 4; M.ultSaid = false; input.active = true; input.armed = null; document.body.classList.add('play'); cen.set(me.x * .3, 0, me.z * .3); canvas.focus({ preventScroll: true });
 }
-fx.on.text = (u, v, c, s) => { if (!w) return; if (u === me || s === me || c === 'heal' || Math.hypot(u.x - me.x, u.z - me.z) < 14) ui.pop(u, v, c, s); if (u === me && c === '') fx.shake(Math.min(.5, v * .09), me.x, me.z); };
+fx.on.text = (u, v, c, s) => { if (!w) return; if (S.dmgText !== 'off' && (u === me || s === me || c === 'heal' || Math.hypot(u.x - me.x, u.z - me.z) < 14)) ui.pop(u, v, c, s); if (u === me && c === '') fx.shake(Math.min(.5, v * .09), me.x, me.z); };
 fx.on.unit = u => { const v = new UnitView(u, scene, '#ff9a3c', false); v.live = true; views.set(u, v); }; fx.on.unitGone = u => { const v = views.get(u); if (v) { fx.burst(u.x, 1, u.z, '#ff8a2f', 24, { sp: 5 }); v.dispose(); views.delete(u); } };
 fx.on.runeSpawn = p => { if (state === 'fight' && me && !me.dead) ui.ban(p.kind === 'runeHeal' ? 'Руна лечения в центре!' : 'Руна двойного урона в центре!', p.kind === 'runeHeal' ? `Добей её последним ударом — +${CFG.runes.heal} HP` : `Добей её последним ударом — ×2 урона на ${CFG.runes.doubleT} с`, 2200); };
 fx.on.runeBonus = (p, s) => { if (s === me && p.kind === 'runeDouble') ui.ban('Двойной урон ×2!', '', 1300); else if (s === me) ui.ban(`Лечение +${CFG.runes.heal} HP`, '', 1300); };
-function onKill(u, by, cause) { scoreKill(M.players, u, by); ui.kill(u, by, cause); if (by === me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900); if (u === me) { ui.ban('Ты выбыл', NET.mode === 'online' ? 'Смотри, кто устоит' : 'Enter — перемотать раунд до конца', 0); input.armed = null; snd('lose'); } const a = w.alive(); if (a.length <= 1 && state === 'fight') { state = 'over'; st = 0; slowmo = 1; const win = a[0]?.p || u.p; M.win = win; win.score++; if (a[0]) views.get(a[0]).win = true; a[0] && (a[0].invuln = 99, a[0].stun = 0); ui.chips(); ui.ban(win === mp ? 'Ты устоял!' : 'Раунд окончен', win === mp ? 'Последний на острове' : `Устоял ${win.name}`, 0); snd(win === mp ? 'win' : 'lose'); ff = false; if (NET.mode === 'online') netRoundOver(); } }
+function onKill(u, by, cause) {
+  scoreKill(M.players, u, by, M.scoring); ui.kill(u, by, cause); if (by === me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900);
+  const a = w.alive(), tm = M.players[0].tm, over = new Set(a.map(x => x.team)).size <= 1;
+  if (u === me) { ui.ban('Ты выбыл', NET.mode === 'online' ? (tm ? 'Следи за своей командой' : 'Смотри, кто устоит') : `${keyLabel(getBinds().skip[0] || getBinds().skip[1])} — перемотать раунд до конца`, 0); input.armed = null; snd('lose'); }
+  if (!over || state !== 'fight') return;
+  state = 'over'; st = 0; slowmo = 1;
+  const team = a[0] ? a[0].team : u.team, win = a[0]?.p || u.p; M.win = win;
+  if (tm) for (const p of M.players) { if (p.team === team) p.score++; } else win.score++;
+  for (const x of a) { views.get(x).win = true; x.invuln = 99; x.stun = 0; }
+  const mine = tm ? team === me.team : win === mp;
+  ui.chips(); ui.ban(mine ? (tm ? 'Раунд за вами!' : 'Ты устоял!') : 'Раунд окончен', tm ? (mine ? 'Команда удержала остров' : 'Соперники удержали остров') : mine ? 'Последний на острове' : `Устоял ${win.name}`, 0); snd(mine ? 'win' : 'lose'); ff = false; if (NET.mode === 'online') netRoundOver();
+}
+function showResult() {
+  const tm = M.players[0].tm, mine = tm ? M.win.team === me.team : M.win === mp;
+  ui.result({ final: M.final, mine, team: tm, scoring: M.scoring || (tm ? 'wins' : 'points'), winName: M.win.name, winTeam: M.win.team, myTeam: me.team, goal: M.goal, round: M.round, players: M.players.map(p => ({ name: p.name, me: p === mp, hero: p.hero, score: p.score, add: p.score - p.prev, kills: p.u.kills, dmg: Math.round(p.u.dmgDone), color: p.color, team: p.team, bot: !!p.bot })) });
+}
 input.onSlot = k => { if (state === 'lab') { pressQ.push(k); ui.labFlash(k); return; } if (state !== 'fight' || paused || me.dead) return; ui.press(k); pressQ.push(k); if (pressQ.length > 4) pressQ.shift(); if (!w.ready(me, k) && (me.cd[k] > .3 || (k === 'R' && w.time < ULT_AT))) snd('deny'); };
-input.onAny = (c, d) => { if (d) wake(); if (state === 'lobby') ui.key(c, d); };
-input.onKey = c => { if (state === 'lab' && c === 'Escape') { exitLab(); return true; } if (c === 'Escape' || c === 'KeyP') { if (state === 'lab') return true; if (state !== 'lobby' && state !== 'result') { paused ? ui.on.resume() : pause(); } return true; } if (c === 'Enter' || c === 'NumpadEnter') { if (me?.dead && state === 'fight' && NET.mode !== 'online') { ff = true; ui.ban(''); } else if (state === 'lobby') ui.on.start(); else if (state === 'result') ui.on.next(M.final); return true; } if (c === 'KeyM') { S.sound = S.sound === 'on' ? 'off' : 'on'; ui.on.set('sound'); return true; } };
-input.onFocus = on => ui.focus(on || state === 'lobby' || state === 'result' || paused);
+input.onAny = (c, d) => { if (d) wake(); };
+input.onKey = c => {
+  if (c === 'Escape' && getState().modal && state !== 'lab') { set({ modal: null }); if (getState().screen === 'menu') api.closeModal(); return true; }
+  if (state === 'lab' && c === 'Escape') { exitLab(); return true; }
+  if (c === 'Escape' || (c === 'KeyP' && !Object.values(getBinds()).some(l => l.includes(c)))) { if (state === 'lab') return true; if (state !== 'lobby' && state !== 'result' && state !== 'demo') { paused ? ui.on.resume() : pause(); } return true; }
+  if (bound('skip', c)) { if (me?.dead && state === 'fight' && NET.mode !== 'online') { ff = true; ui.ban(''); } else if (state === 'lobby') ui.on.start(); else if (state === 'result') ui.on.next(M.final); return true; }
+  if (bound('mute', c)) { S.sound = S.sound === 'on' ? 'off' : 'on'; ui.on.set('sound'); toast(S.sound === 'on' ? 'Звук включён' : 'Звук выключен', 1200); return true; }
+};
+input.onZoom = d => { if (state === 'fight' || state === 'lab') zoom = Math.max(.75, Math.min(1.35, zoom * (d > 0 ? 1.07 : .935))); };
+input.onFocus = on => ui.focus(on || state === 'demo' || state === 'lobby' || state === 'result' || paused);
 function pause() { if (NET.mode === 'online') { ui.ban('В онлайне паузы нет', '', 1200); return; } paused = true; input.active = false; ui.pause(); }
 ui.on = {
-  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (state === 'lab') { LB.manual = 0; labCast(k); snd('ui'); return; } if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
-  start() { if (NET.mode === 'online') { if (NET.isHost && NET.roomSt?.phase === 'pick') net.send({ t: 'startPick' }); return; } wake(); snd('go'); store.set(S); ui.focus(true); if (M) startRound(); else newMatch(); }, resume() { paused = false; input.active = true; ui.close(); canvas.focus({ preventScroll: true }); }, quit() { if (NET.mode === 'online') leaveOnline(); else { M = null; toLobby(); } }, next(final) { if (NET.mode === 'online') { netNext(final); return; } if (final) M = null; toLobby(); },
+  set(k) { store.set(S); if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; if (k === 'volume') setVolume(S.volume / 100); ui.refresh(); }, hero(h) { snd('ui'); store.set(S); setHero(h); ui.refresh(); }, demo, arm(k) { if (state === 'lab') { LB.manual = 0; labCast(k); snd('ui'); return; } if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
+  start() { if (NET.mode === 'online') { if (NET.isHost && NET.roomSt?.phase === 'pick') net.send({ t: 'startPick' }); return; } if (!M) return; wake(); snd('go'); store.set(S); ui.focus(true); startRound(); }, resume() { paused = false; input.active = true; ui.close(); set({ screen: 'none', modal: null }); canvas.focus({ preventScroll: true }); }, quit() { if (NET.mode === 'online') leaveOnline(); else { M = null; toMenu(); } }, next(final) { if (NET.mode === 'online') { netNext(final); return; } if (final) { M = null; toMenu(); openLocal(); return; } toLobby(); },
 };
 function toLobby() { if (!M) { toMenu(); return; } state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(M); }
 function toMenu() { NET.mode = 'offline'; NET.inQueue = false; M = null; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); ui.menu(); startDemo(); }
+
+// ---------- локальное лобби (игра с ботами и лобби без сервера)
+let LOC = null;
+const botPool = () => [...BOT_NAMES].sort(() => Math.random() - .5);
+function localBot(level = 'normal') { const used = new Set(LOC.seats.map(s => s?.name)); return { kind: 'bot', level, name: botPool().find(n => !used.has(n)) || 'Бот' }; }
+function makeLocal(mode, offlineNote = false) {
+  const settings = cleanSettings({ mode, size: MODES[mode].size, scoring: S.scoring });
+  LOC = { local: true, offlineNote, settings, seats: Array(settings.size).fill(null) }; LOC.seats[0] = { kind: 'human', me: true, host: true };
+  if (!offlineNote) for (let i = 1; i < settings.size; i++) LOC.seats[i] = localBot(S.level);
+}
+const localView = () => ({ local: true, offlineNote: LOC.offlineNote, isHost: true, phase: 'waiting', code: '', settings: LOC.settings, seats: LOC.seats.map(s => s && (s.kind === 'human' ? { ...s, name: S.name || 'Игрок' } : { ...s })) });
+function showLocal() { ui.room(localView()); }
+function openLocal(mode = S.mode, offlineNote = false) { makeLocal(mode, offlineNote); showLocal(); }
+function localSettings(patch) { const next = cleanSettings({ ...LOC.settings, ...patch }); if (patch.mode && patch.mode !== LOC.settings.mode) { const hadBots = LOC.seats.every(Boolean); LOC.seats = reseat(LOC.seats, next.size); LOC.settings = next; if (hadBots) LOC.seats = LOC.seats.map(s => s || localBot(S.level)); S.mode = next.mode; store.set(S); } else { LOC.seats = reseat(LOC.seats, next.size); LOC.settings = next; } showLocal(); }
+function localSeat(i, what, level) {
+  const seat = LOC.seats[i];
+  if (what === 'bot' && seat?.kind !== 'human') { LOC.seats[i] = seat ? { ...seat, level } : localBot(level); S.level = level; store.set(S); }
+  else if (what === 'open' && seat?.kind === 'bot') LOC.seats[i] = null;
+  else if (what === 'move' && !seat) { const from = LOC.seats.findIndex(s => s?.kind === 'human'); LOC.seats[i] = LOC.seats[from]; LOC.seats[from] = null; }
+  showLocal();
+}
+function localStart() {
+  const problem = startProblem(LOC.settings, LOC.seats); if (problem) { toast(problem); snd('deny'); return; }
+  const { settings } = LOC, tm = !!MODES[settings.mode].teams, seats = LOC.seats.map(s => s || (settings.fill ? localBot('normal') : null));
+  const players = seats.map((s, i) => s && { name: s.kind === 'human' ? 'Ты' : s.name, me: s.kind === 'human', bot: s.kind === 'bot' ? 1 : 0, level: s.level, hero: s.kind === 'human' ? S.hero : null, score: 0, prev: 0, color: i, team: teamOf(settings, i), tm }).filter(Boolean);
+  wake(); snd('ui'); NET.mode = 'offline';
+  M = { goal: settings.goal, scoring: settings.scoring, round: 0, players, th: settings.theme >= 0 ? settings.theme : Math.floor(Math.random() * 3), fixed: settings.theme >= 0 };
+  state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(M);
+}
 // ---------- демо-бой на фоне главного меню (все боты)
 let dmT = 0, demoYaw = 0;
 function startDemo() {
   applyPendingBalance();
   endShow(); clearRound();
-  const names = [...BOT_NAMES].sort(() => Math.random() - .5), pls = Array.from({ length: 6 }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0 }));
+  const names = [...BOT_NAMES].sort(() => Math.random() - .5), pls = Array.from({ length: 6 }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0, color: i }));
   randomHeroes(pls); M = { goal: 20, round: 1, players: pls, th: 0 };
   setTheme(THEMES[Math.floor(Math.random() * 3)]);
   w = makeRound(pls, { fx, level: 'normal', theme }); mp = pls[0]; me = mp.u; fx.me = me;
   av = new ArenaView(w.arena, theme); av.introT = 1.7; av.refresh(); scene.add(av.group); fx.addProps(w, theme);
-  pls.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, PCOL[i], false)));
+  pls.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, COLORS[i], false)));
   for (const v of views.values()) { v.live = true; v.g.visible = true; }
   w.live = true; dmT = 0; state = 'demo'; ui.show = false;
 }
-function demoCamera(dt) { demoYaw += dt * .07; const r = 58; cam.clearViewOffset(); cam.position.set(Math.sin(demoYaw) * r, 34, Math.cos(demoYaw) * r); cam.lookAt(0, 0, 0); audio.x = 0; audio.z = 0; }
+function demoCamera(dt) { demoYaw += dt * .05; const r = 52; cam.position.set(Math.sin(demoYaw) * r, 32, Math.cos(demoYaw) * r); cam.lookAt(0, 0, 0); if (W > 900) cam.setViewOffset(W, H, -W * .11, 0, W, H); else cam.clearViewOffset(); // остров смещён вправо, чтобы не прятаться за меню
+  audio.x = 0; audio.z = 0; }
 // ---------- тренировочное лобби: герой против манекенов, все способности вживую ----------
 // «Предпоказ» (LB.auto, кнопка слева сверху) сам кастует способности по кругу; выключен —
 // обычный режим как в игре: WASD/мышь/клавиши, прицел как в бою.
@@ -113,7 +165,7 @@ function startLab(hero = S.hero, from = 'menu') {
   applyPendingBalance();
   endShow(); clearRound(); wake(); S.hero = hero; store.set(S); labFrom = from; if (from === 'lobby' && !(M && M.goal === 99)) labPrevM = M; // матч между раундами не теряем
   const dummies = ['volta', 'ineya', 'silfa', 'bazalt'].filter(h => h !== hero).slice(0, 3);
-  const pls = [{ name: 'Ты', hero, score: 0, prev: 0 }, ...dummies.map(h => ({ name: 'Манекен', hero: h, score: 0, prev: 0 }))];
+  const pls = [{ name: 'Ты', me: true, hero, score: 0, prev: 0, color: 0 }, ...dummies.map((h, i) => ({ name: 'Манекен', hero: h, score: 0, prev: 0, color: i + 1 }))];
   M = { goal: 99, round: 1, players: pls, th: 0 }; setTheme(THEMES[0]);
   w = makeRound(pls, { fx, rnd: rngFromSeed(11), level: 'normal', theme }); mp = pls[0]; me = mp.u; fx.me = me;
   w.props.length = 0; w.runeNext = 1e9; w.time = 100; w.onKill = () => { };
@@ -122,7 +174,7 @@ function startLab(hero = S.hero, from = 'menu') {
   for (const p of pls.slice(1)) { p.u.max = 9999; p.u.hp = 9999; } // манекены практически бессмертны
   av = new ArenaView(w.arena, theme); av.introT = 1.7; av.refresh(); scene.add(av.group);
   const homes = [labAt(-3, 0), labAt(2.6, -2.4), labAt(3, .2), labAt(2.2, 2.8)];
-  pls.forEach((p, i) => { const u = p.u; Object.assign(u, homes[i]); u.home = homes[i]; u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z); u.ax = homes[2].x; u.az = homes[2].z; views.set(u, new UnitView(u, scene, PCOL[i], i === 0)); });
+  pls.forEach((p, i) => { const u = p.u; Object.assign(u, homes[i]); u.home = homes[i]; u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z); u.ax = homes[2].x; u.az = homes[2].z; views.set(u, new UnitView(u, scene, COLORS[i], i === 0)); });
   for (const v of views.values()) { v.live = true; v.g.visible = true; }
   const keep = LB || { auto: true, slow: false, close: false, shoot: false };
   LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0, clock: 0, healT: 10 };
@@ -131,7 +183,7 @@ function startLab(hero = S.hero, from = 'menu') {
   ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
 }
 function exitLab() {
-  if (labFrom === 'lobby') { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
+  if (labFrom === 'lobby' && labPrevM) { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
   else toMenu();
 }
 // остров в лабе сам восстанавливается: повреждённые плитки лечатся, рухнувшие встают через 5 с
@@ -202,12 +254,13 @@ function labCamera(dt) {
 // ---------- онлайн: экраны, сеть, lockstep
 function netName() { let n = (S.name || '').trim().slice(0, 16); if (!n) { n = 'Игрок-' + Math.floor(Math.random() * 9000 + 1000); S.name = n; store.set(S); } return n; }
 function enterOnline() { endShow(); clearRound(); state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); showcase(); }
-function leaveOnline() { net.send({ t: 'leave' }); NET.mode = 'offline'; NET.code = ''; NET.inQueue = false; NET.q = []; M = null; toMenu(); }
+function lobbyBackdrop() { if (state !== 'demo') { paused = false; input.active = false; document.body.classList.remove('play'); ui.clear(); startDemo(); } }
+function leaveOnline() { net.send({ t: 'leave' }); NET.mode = 'offline'; NET.code = ''; NET.inQueue = false; NET.q = []; NET.roomSt = null; M = null; toMenu(); }
 function netNext(final) {
   if (NET.acked) return; NET.acked = true;
   net.send({ t: 'next' });
   state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase();
-  ui.pickScreen({ phase: 'waitingNext', meId: NET.myId, isHost: NET.isHost, timeLeft: null, players: M.players.map((p, i) => ({ id: p.id || null, me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score })) });
+  ui.pickScreen({ phase: 'waitingNext', isHost: NET.isHost, timeLeft: null, scoring: NET.roomSt?.settings?.scoring, goal: NET.roomSt?.settings?.goal, players: M.players.map((p, i) => ({ me: i === NET.mySlot, name: p.name, bot: !!p.bot, hero: p.hero, score: p.score, color: p.color, team: p.team, tm: p.tm })) });
 }
 // Сервер сам ведёт время и шлёт кадры боя по расписанию; здесь их только проигрываем.
 // NET.q — принятые, но ещё не сыгранные тики. Небольшой запас сглаживает рывки сети, лишний запас плавно съедается.
@@ -244,21 +297,23 @@ function netRoundOver() { net.send({ t: 'roundEnd', scores: M.players.map(p => p
 document.addEventListener('visibilitychange', () => { if (document.hidden && NET.mode === 'online' && state === 'fight') netInput(true); }); // свернул — герой останавливается, бой идёт дальше
 net.onOpen = () => { };
 setInterval(() => { if (net.online) net.send({ t: 'ping', c: performance.now() }); }, 1000);
-net.onClose = () => { if (NET.mode === 'online') { ui.netMsg('Соединение с сервером потеряно.'); if (state === 'fight' || state === 'intro') leaveOnline(); } NET.inQueue = false; };
+net.onClose = () => { set({ online: null, queue: null }); NET.inQueue = false; if (NET.mode === 'online') { leaveOnline(); toast('Соединение с сервером потеряно.'); } };
 net.onMsg = m => {
+  if (m.t === 'online') { set({ online: m.n }); return; }
   if (m.t === 'welcome') { NET.myId = m.id; if (m.balance) pendingBalance = m.balance; return; }
   if (m.t === 'balance') { pendingBalance = m.balance; if (!['fight', 'intro', 'over'].includes(state)) applyPendingBalance(); return; }
   if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.lag = m.lag; return; }
   if (m.t === 'error') { ui.netMsg(m.msg); snd('deny'); return; }
-  if (m.t === 'queue') { NET.inQueue = !!m.inQueue; ui.queueUi(m.inQueue, m.text || (m.inQueue ? 'Ищем матч…' : '')); return; }
+  if (m.t === 'queue') { NET.inQueue = !!m.inQueue; const q = getState().queue; ui.queueUi(m.inQueue ? { mode: m.mode, scoring: m.scoring || q?.scoring || S.scoring, count: m.count, size: m.size, since: q?.since || Date.now() } : null); return; }
   if (m.t === 'room') {
-    NET.roomSt = m; NET.code = m.code; NET.players = m.players || []; NET.isHost = !!m.isHost;
+    NET.roomSt = m; NET.code = m.code; NET.isHost = !!m.isHost; NET.inQueue = false;
     if (m.phase === 'playing') return;
-    NET.mode = 'online'; if (state !== 'lobby') enterOnline();
-    if (m.phase === 'pick' && ui.pickActive && ui.lob) ui.pickUpdate(m); else if (m.phase === 'pick') ui.pickScreen(m); else ui.room(m);
+    NET.mode = 'online';
+    if (m.phase === 'pick') { if (state !== 'lobby') enterOnline(); else if (!show) showcase(); if (ui.pickActive) ui.pickUpdate(m); else ui.pickScreen(m); }
+    else { lobbyBackdrop(); ui.room(m); }
     return;
   }
-  if (m.t === 'roundStart') { NET.mode = 'online'; if (m.balance) pendingBalance = m.balance; M = M || { round: 0, th: 0, goal: m.goal, players: [] }; M.round = m.round - 1; startRound(m); return; }
+  if (m.t === 'roundStart') { NET.mode = 'online'; ui.pickActive = false; if (m.balance) pendingBalance = m.balance; M = M || { round: 0, th: 0, goal: m.goal, players: [] }; M.round = m.round - 1; startRound(m); return; }
   if (m.t === 'f') {
     if (NET.mode !== 'online' || !w || m.r !== M.round) return;
     clock.arrive(m.n, m.f.length, performance.now(), frameGap < 100 && performance.now() - lastRaf < 100);
@@ -267,29 +322,51 @@ net.onMsg = m => {
     if (asleep()) netAsleep(); // кадры экрана стоят, но бой держим в актуальном состоянии
   }
 };
-ui.on.menu = a => {
-  wake(); snd('ui');
-  if (a === 'quick') { if (net.connect()) { net.send({ t: 'queue', v: PROTO, name: netName() }); NET.inQueue = true; ui.queueUi(true, 'Ищем матч…'); } }
-  else if (a === 'bots') { NET.mode = 'offline'; M = null; state = 'lobby'; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(null); }
-  else if (a === 'settings') ui.settings();
-  else if (a === 'admin') ui.admin();
-  else if (a === 'lab') startLab(S.hero, 'menu');
-  else if (a === 'labLobby') startLab(S.hero, 'lobby');
-  else if (a === 'back') toMenu();
-};
-ui.on.createRoom = o => { if (net.connect()) net.send({ t: 'create', v: PROTO, name: netName(), settings: o }); };
-ui.on.joinRoom = code => { if (net.connect()) net.send({ t: 'join', v: PROTO, code, name: netName() }); };
-ui.on.cancelQueue = () => { net.send({ t: 'queueCancel' }); NET.inQueue = false; ui.queueUi(false, ''); };
-ui.on.pick = h => { S.hero = h; store.set(S); setHero(h); ui.info(); net.send({ t: 'pick', hero: h }); };
-ui.on.pickStart = () => net.send({ t: 'startPick' });
-ui.on.roomStart = () => net.send({ t: 'startMatch' });
-ui.on.leaveOnline = () => leaveOnline();
 ui.on.saveBalance = bal => { const b = applyBalance(sanitizeBalance(bal)); balStore.set(b); pendingBalance = null; if (net.online) net.send({ t: 'setBalance', balance: b }); snd('go'); };
+
+// ---------- действия меню
+const click = () => { wake(); snd('ui'); };
+let wantQueue = 0;
+Object.assign(api, {
+  openSearch() { click(); set({ modal: 'search' }); },
+  async search(mode, scoring) {
+    click(); S.mode = mode; if (['points', 'wins'].includes(scoring)) S.scoring = scoring; store.set(S); ui.refresh(); const id = ++wantQueue; ui.queueUi({ mode, scoring: S.scoring, count: 0, size: MODES[mode].size, since: Date.now(), connecting: true });
+    const ok = await net.probe(); if (id !== wantQueue) return;
+    if (!ok) { ui.queueUi({ mode, scoring: S.scoring, failed: true }); return; }
+    net.send({ t: 'queue', v: PROTO, name: netName(), mode, scoring: S.scoring }); NET.inQueue = true;
+  },
+  cancelSearch() { wantQueue++; if (NET.inQueue) net.send({ t: 'queueCancel' }); NET.inQueue = false; ui.queueUi(null); },
+  closeModal() { if (getState().screen === 'pause') { set({ modal: null }); return; } api.cancelSearch(); if (NET.mode === 'online') { leaveOnline(); return; } set({ modal: null, lobby: null }); },
+  openBots() { click(); openLocal(); },
+  openLobby() { click(); set({ modal: 'join' }); net.probe().then(ok => { if (!ok) set({ online: null }); }); },
+  async createRoom(mode) {
+    click(); S.mode = mode; store.set(S);
+    if (await net.probe()) net.send({ t: 'create', v: PROTO, name: netName(), settings: cleanSettings({ mode, size: MODES[mode].size, scoring: S.scoring }) });
+    else openLocal(mode, true);
+  },
+  async joinRoom(code) { click(); if (!code) { toast('Введи код лобби.'); return; } if (await net.probe()) net.send({ t: 'join', v: PROTO, code, name: netName() }); else toast('Сервер недоступен: вход по коду работает только в онлайне.'); },
+  settings(patch) { click(); if (NET.mode === 'online') net.send({ t: 'settings', settings: patch }); else localSettings(patch); },
+  seat(i, what, level) { click(); if (NET.mode === 'online') net.send({ t: 'seat', i, what, level }); else localSeat(i, what, level); },
+  startLobby() { if (NET.mode === 'online') { click(); net.send({ t: 'startMatch' }); } else localStart(); },
+  leaveLobby() { click(); if (NET.mode === 'online') leaveOnline(); else set({ modal: null, lobby: null }); },
+  pickHero(h) { click(); S.hero = h; store.set(S); setHero(h); ui.refresh(); if (NET.mode === 'online') net.send({ t: 'pick', hero: h }); else if (M) { M.players.find(p => p.me).hero = h; ui.lobby(M); } },
+  demo: k => demo(k),
+  fight: () => ui.on.start(),
+  leaveMatch: () => ui.on.quit(),
+  resume: () => ui.on.resume(),
+  next: () => ui.on.next(M?.final),
+  lab(fromLobby) { click(); startLab(S.hero, fromLobby ? 'lobby' : 'menu'); },
+  admin() { click(); ui.admin(); },
+  openSettings() { click(); ui.settings(); },
+  setName(name) { S.name = name.slice(0, 16); store.set(S); ui.refresh(); },
+  applySettings(draft) { Object.assign(S, draft); S.binds = cloneBinds(draft.binds); setBinds(S.binds); for (const k of ['gfx', 'sound', 'volume']) ui.on.set(k); ui.relabel(); snd('go'); },
+  captureKey(fn) { input.capture = fn; },
+});
 const RIGHT = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, UPV = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
 function produceFrame() { // сэмпл устройств локального игрока в инпут-фрейм тика: движение, прицел, зажатая атака, нажатия способностей
   if (!me || me.dead) { pressQ.length = 0; input.mouse.lt = false; return { ...ZERO_F, ax: me?.x || 0, az: me?.z || 0 }; }
   const p = aim(); me.ax = p.x; me.az = p.z; const d = input.dir(); if (d.x || d.y) { me.mx = RIGHT.x * d.x + UPV.x * d.y; me.mz = RIGHT.z * d.x + UPV.z * d.y; clickTo = null; } else { if (input.mouse.r || input.mouse.rt) { input.mouse.rt = false; if (!clickTo || Math.hypot(clickTo.x - p.x, clickTo.z - p.z) > .4) { if (!clickTo?.hold) fx.ring(p.x, p.z, .6, '#7fe08a', .3); clickTo = { x: p.x, z: p.z, hold: 1 }; } } else if (clickTo) clickTo.hold = 0; if (clickTo) { const dx = clickTo.x - me.x, dz = clickTo.z - me.z, l = Math.hypot(dx, dz); if (l < .25) { clickTo = null; me.mx = me.mz = 0; } else { me.mx = dx / l; me.mz = dz / l; } } else me.mx = me.mz = 0; }
-  const press = pressQ.length ? pressQ.shift() : null, a = (input.mouse.l || input.mouse.lt) ? 1 : 0; input.mouse.lt = false;
+  const press = pressQ.length ? pressQ.shift() : null, a = input.attack() ? 1 : 0;
   return { mx: me.mx, mz: me.mz, ax: p.x, az: p.z, a, press };
 }
 function applyFrame(u, f) { // применение фрейма одинаково на всех клиентах; буфер нажатий ~0,28 с тоже детерминирован
@@ -307,12 +384,12 @@ function stepGame(dt, netFrames = null) {
   if (state === 'fight') { if (NET.mode === 'online' && !netFrames) return; // онлайн-бой шагает только по кадрам сервера (netPlay), иначе клиенты разойдутся
     if (netFrames) M.players.forEach((p, i) => { if (!p.bot && p.u) applyFrame(p.u, netFrames[i]); }); else if (!me.dead) applyFrame(me, produceFrame()); else { me.mx = me.mz = 0; pressQ.length = 0; }
     if (!M.ultSaid && w.time > ULT_AT) { M.ultSaid = true; if (!me.dead) { ui.ban('Ульта готова', `Жми ${SCHEMES[S.scheme].lab.R}`, 1300); snd('ult'); } } }
-  if (state === 'fight') for (const u of w.units) u.bot?.update(dt); if (state === 'over') { for (const u of w.units) u.mx = u.mz = 0; if (st > 2.9) { state = 'result'; input.active = false; M.final = M.win.score >= M.goal; ui.ban(''); ui.result(M, M.win, M.final); return; } if (st > .5) { w.arena.sudden = false; w.arena.shrinkStart = 1e9; } }
+  if (state === 'fight') for (const u of w.units) u.bot?.update(dt); if (state === 'over') { for (const u of w.units) u.mx = u.mz = 0; if (st > 2.9) { state = 'result'; input.active = false; M.final = M.win.score >= M.goal; ui.ban(''); showResult(); return; } if (st > .5) { w.arena.sudden = false; w.arena.shrinkStart = 1e9; } }
   w.step(dt);
 }
 function camera(dt) {
-  let tx, tz; const a = w.alive(); if (!me.dead) { const p = aim(); tx = me.x + Math.max(-5, Math.min(5, p.x - me.x)) * .16; tz = me.z + Math.max(-5, Math.min(5, p.z - me.z)) * .16; if (me.falling) { tx = me.x; tz = me.z; } } else { tx = a.reduce((s, u) => s + u.x, 0) / (a.length || 1); tz = a.reduce((s, u) => s + u.z, 0) / (a.length || 1); }
-  if (state === 'intro') { tx *= .8; tz *= .8; } if (state === 'over' && a[0]) { tx = a[0].x; tz = a[0].z; } const k = 1 - Math.exp(-dt * 6); cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k; const D = (state === 'over' ? 34 : state === 'intro' ? 56 - Math.min(8, st * 3) : W / H < 1 ? 56 : 44) * zoom; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 3)); const d = camP.x, sh = fx.sh * fx.sh * .55, t = performance.now() * .03, pitch = .88;
+  let tx, tz; let a = w.alive(); const mates = a.filter(u => u.team === me.team); if (mates.length) a = mates; if (!me.dead) { const p = aim(); tx = me.x + Math.max(-5, Math.min(5, p.x - me.x)) * .16; tz = me.z + Math.max(-5, Math.min(5, p.z - me.z)) * .16; if (me.falling) { tx = me.x; tz = me.z; } } else { tx = a.reduce((s, u) => s + u.x, 0) / (a.length || 1); tz = a.reduce((s, u) => s + u.z, 0) / (a.length || 1); }
+  if (state === 'intro') { tx *= .8; tz *= .8; } if (state === 'over' && a[0]) { tx = a[0].x; tz = a[0].z; } const k = 1 - Math.exp(-dt * 6); cen.x += (tx - cen.x) * k; cen.z += (tz - cen.z) * k; if (S.shake === 'off') fx.sh = 0; const D = (state === 'over' ? 34 : state === 'intro' ? 56 - Math.min(8, st * 3) : W / H < 1 ? 56 : 44) * zoom; camP.x = (camP.x || D) + (D - (camP.x || D)) * (1 - Math.exp(-dt * 3)); const d = camP.x, sh = fx.sh * fx.sh * .55, t = performance.now() * .03, pitch = .88;
   cam.clearViewOffset(); cam.position.set(cen.x + Math.cos(pitch) * d * Math.SQRT1_2, Math.sin(pitch) * d, cen.z + Math.cos(pitch) * d * Math.SQRT1_2); cam.lookAt(cen.x, .4, cen.z); cam.position.x += Math.sin(t * 1.7) * sh; cam.position.y += Math.sin(t * 2.3) * sh; cam.position.z += Math.cos(t * 1.9) * sh; audio.x = cen.x; audio.z = cen.z;
 }
 addEventListener('wheel', e => { if (state === 'fight' || state === 'lab') zoom = Math.max(.75, Math.min(1.35, zoom * (e.deltaY > 0 ? 1.07 : .935))); }, { passive: true }); addEventListener('resize', resize);
@@ -331,7 +408,7 @@ function updateRunePlate() {
 }
 function tick(now) {
   requestAnimationFrame(tick); lastRaf = performance.now(); if (dbg.hold) return; let dt = Math.min(.2, (now - prev) / 1000 || 0); const real = (now - prev) / 1000 || 0; prev = now; frameGap = real * 1000; perf.frame(frameGap, now, NET.mode === 'online' && w ? { jitter: clock.jitter, buf: clock.buf, queue: NET.q.length, stalls: NET.stats.stalls, skipped: NET.stats.skipped } : null); if (paused) { render(); return; } slowmo = Math.max(0, slowmo - dt); if (slowmo > .35) dt *= .3;
-  if (state === 'lobby') { stepShow(dt); fx.update(dt); } else if (w) {
+  if (state === 'lobby') { if (show) stepShow(dt); fx.update(dt); } else if (w) {
     fx.time = w.time;
     if (NET.mode === 'online' && state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
     if (NET.mode === 'online' && state === 'fight') netPlay(dt);
@@ -342,7 +419,7 @@ function tick(now) {
   // автоподстройка качества
   if (state === 'fight' && !document.hidden) { nf++; slow += real; if (nf >= 90 || slow > 2.5) { const f = nf / slow; nf = slow = 0; if (f < 42 && !window.__noAuto) { if (pr > 1) { pr = Math.max(1, pr - .35); resize(); } else if (S.gfx === 'high') { S.gfx = 'low'; gfx(); } else if (pr > .6) { pr -= .2; resize(); } } } }
 }
-input.scheme = S.scheme; audio.on = S.sound === 'on'; portraits(); gfx(); ui.menu(); startDemo(); document.getElementById('load').remove(); requestAnimationFrame(tick);
+input.scheme = S.scheme; audio.on = S.sound === 'on'; setVolume(S.volume / 100); portraits(); gfx(); ui.menu(); ui.refresh(); startDemo(); net.probe(); set({ ready: true }); loading.remove(); requestAnimationFrame(tick);
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
 function advance(sec) { for (let i = 0; i < sec * 60 && w; i++) { fx.time = w.time; stepGame(STEP); if (!w) break; if (state !== 'intro') av.update(STEP); for (const [u, v] of views) { if (v.g.visible) v.update(STEP, fx); if (u.dead && v.dead > 2.2) v.g.visible = false; } fx.update(STEP); if (state === 'demo') demoCamera(STEP); else if (state === 'lab') labCamera(STEP); else camera(STEP); cam.updateMatrixWorld(); updateRunePlate(); if (ui.np) ui.frame(w, proj, input.armed); } }
 window.__g = { renderer, cam, startLab, labCast, get LB() { return LB; }, get hold() { return dbg.hold; }, set hold(v) { dbg.hold = v; }, run: advance, draw: render, stepShow, proj, get w() { return w; }, get me() { return me; }, get state() { return state; }, get M() { return M; }, input, S, fx, ui, net, NET, start: () => ui.on.start(), views };

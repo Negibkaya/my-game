@@ -2,7 +2,7 @@
 // ВРЕМЯ БОЯ ВЕДЁТ СЕРВЕР: ровно 60 тиков/с, кадр уходит по расписанию и никогда не ждёт игроков.
 // Ввод игрока — «последнее известное состояние»: опоздал — повторяем прошлое, молчит дольше IDLE_MS — герой стоит.
 // Саму физику сервер не считает: клиенты симулируют бой у себя (одинаковый сид + одинаковые кадры = одинаковый бой, см. src/dmath.js).
-// Запуск: npm run build && npm start   (на Render: buildCommand «npm install && npm run build», startCommand «npm start»)
+// Запуск: npm run build && npm start (отдаёт корневой index.html)   (на Render: buildCommand «npm install --include=dev && npm run build», startCommand «npm start»)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +12,11 @@ import { WebSocketServer } from 'ws';
 import { HEROES, HERO_IDS } from './src/heroes.js';
 import { PROTO, TICK_MS, BATCH, INTRO_MS, cleanInput, pack } from './src/proto.js';
 import { sanitizeBalance } from './src/balance.js';
+import { MODES, BOT_LEVELS, cleanScoring, cleanSettings, reseat, startProblem, teamOf } from './src/modes.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
-const PICK_MS = 20000, QUEUE_SIZE = 6, QUEUE_WAIT_MS = 12000, IDLE_MS = 600, RESULT_MS = 15000, ROUND_MAX_TICKS = 60 * 600, MAX_LATE = 15;
+const PICK_MS = 20000, QUEUE_WAIT_MS = 12000, IDLE_MS = 600, RESULT_MS = 15000, ROUND_MAX_TICKS = 60 * 600, MAX_LATE = 15;
 const BOT_NAMES = ['Гроза района', 'Мармелад', 'Тётя Зина', 'Кирпич', 'Шпрот', 'Барсук', 'Капитан Штиль', 'Пельмень', 'Лунатик', 'Сквозняк'];
 
 const indexPath = path.join(ROOT, 'index.html');
@@ -30,8 +31,9 @@ const wss = new WebSocketServer({ server, maxPayload: 16384 });
 let nextId = 1;
 const clients = new Map(); // ws -> client
 const rooms = new Map();   // code -> room
-const queue = [];          // client[]
-let queueTimer = null;
+// очередь — по паре (режим, подсчёт): по очкам и по победам подбирают отдельно
+const queues = new Map();
+const queueOf = (mode, scoring) => { const k = mode + ':' + scoring; if (!queues.has(k)) queues.set(k, { mode, scoring, list: [], timer: null }); return queues.get(k); };
 
 const send = (c, o) => { if (c.ws.readyState !== 1) return; if (c.ws.bufferedAmount > 1024 * 1024) { try { c.ws.terminate(); } catch { } return; } c.ws.send(JSON.stringify(o)); };
 // базовый баланс из админ-панели: живёт в balance.json, раздаётся всем клиентам (иначе lockstep разойдётся)
@@ -44,12 +46,20 @@ const cleanName = n => { const s = String(n || '').replace(/[<>"&]/g, '').trim()
 const rndInt = n => crypto.randomInt(n);
 function shuffled(a) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rndInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 
+// Комната: seats — раскладка слотов лобби (индекс = цвет и команда), slots — состав текущего матча.
+const memberById = (room, id) => room.members.find(m => m.id === id);
+function seatView(room, seat, i, forClient) {
+  if (!seat) return null;
+  const score = room.slots?.find(x => x.color === i)?.score ?? null;
+  if (seat.kind === 'bot') return { kind: 'bot', level: seat.level, name: seat.name, score };
+  const m = memberById(room, seat.id);
+  return { kind: 'human', id: seat.id, name: m?.name || 'Игрок', me: seat.id === forClient.id, host: seat.id === room.hostId, score };
+}
 function roomStateFor(room, forClient) {
-  const inPickOrEnd = room.phase === 'pick' || room.phase === 'finished';
-  const players = inPickOrEnd
-    ? room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot ? 1 : 0, hero: room.phase === 'pick' ? (room.picks[s.id] || null) : s.hero, score: s.score, me: s.id === forClient.id }))
-    : room.members.map(m => ({ id: m.id, name: m.name, bot: 0, hero: null, score: null, me: m.id === forClient.id }));
-  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil((room.pickEndsAt - Date.now()) / 1000)) : null, players };
+  const players = room.phase === 'pick'
+    ? room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot ? 1 : 0, hero: room.picks[s.id] || null, score: s.score, color: s.color, team: s.team, me: s.id === forClient.id }))
+    : [];
+  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, seats: room.seats.map((x, i) => seatView(room, x, i, forClient)), timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil((room.pickEndsAt - Date.now()) / 1000)) : null, players };
 }
 function broadcastRoom(room) { for (const m of room.members) send(m, roomStateFor(room, m)); }
 
@@ -59,19 +69,44 @@ function genCode() {
   return code;
 }
 function makeRoom(host, settings, quick = false) {
-  const room = { code: genCode(), hostId: host.id, settings, members: [host], phase: 'waiting', slots: null, picks: {}, pickEndsAt: 0, round: 0, nextTick: 0, t0: 0, last: [], out: [], lastPickBcast: 0, reports: new Map(), ready: new Set(), endAt: 0, hashes: new Map(), desync: false };
+  const room = { code: genCode(), hostId: host.id, settings, quick, members: [host], seats: Array(settings.size).fill(null), phase: 'waiting', slots: null, picks: {}, pickEndsAt: 0, round: 0, nextTick: 0, t0: 0, last: [], out: [], lastPickBcast: 0, reports: new Map(), ready: new Set(), endAt: 0, hashes: new Map(), desync: false };
+  room.seats[0] = { kind: 'human', id: host.id };
   rooms.set(room.code, room); host.room = room;
   return room;
 }
+function botName(room) {
+  const used = new Set([...room.members.map(m => m.name), ...room.seats.map(s => s?.name)]);
+  return shuffled(BOT_NAMES.filter(n => !used.has(n)))[0] || 'Бот';
+}
+const newBot = (room, level) => ({ kind: 'bot', level: BOT_LEVELS[level] ? level : 'normal', name: botName(room) });
+function addMember(room, c) { // первый открытый слот
+  const i = room.seats.indexOf(null); if (i < 0) return false;
+  room.seats[i] = { kind: 'human', id: c.id }; room.members.push(c); c.room = room; return true;
+}
+// действия со слотами: bot / open — только создатель; move — любой участник на свободное место
+function seatAction(room, c, m) {
+  if (room.phase !== 'waiting' && room.phase !== 'finished') return;
+  const i = m.i | 0; if (i < 0 || i >= room.seats.length) return;
+  const seat = room.seats[i], host = room.hostId === c.id;
+  if (m.what === 'bot' && host && seat?.kind !== 'human') room.seats[i] = { ...newBot(room, m.level), ...(seat ? { name: seat.name } : {}) };
+  else if (m.what === 'open' && host && seat?.kind === 'bot') room.seats[i] = null;
+  else if (m.what === 'move' && !seat) { const from = room.seats.findIndex(s => s?.kind === 'human' && s.id === c.id); if (from >= 0) room.seats[from] = null; room.seats[i] = { kind: 'human', id: c.id }; }
+  else return;
+  resetMatch(room); broadcastRoom(room);
+}
+function resetMatch(room) { room.slots = null; room.round = 0; room.phase = 'waiting'; }
+function changeSettings(room, c, raw) {
+  if (room.hostId !== c.id || (room.phase !== 'waiting' && room.phase !== 'finished')) return;
+  const next = cleanSettings({ ...room.settings, ...raw });
+  if (next.size < room.members.length) { send(c, { t: 'error', msg: 'В лобби больше людей, чем мест в этом режиме.' }); return; }
+  room.seats = reseat(room.seats, next.size); room.settings = next; resetMatch(room); broadcastRoom(room);
+}
 function beginPick(room) {
-  const prevById = new Map((room.slots || []).map(s => [s.id, s.score]));
-  const prevBotScores = (room.slots || []).filter(s => s.bot).map(s => s.score);
-  const usedNames = new Set(room.members.map(m => m.name));
-  const botNames = shuffled(BOT_NAMES.filter(n => !usedNames.has(n)));
-  let bi = 0;
-  const slots = room.members.map(m => ({ id: m.id, name: m.name, bot: 0, hero: null, score: prevById.get(m.id) || 0, gone: false }));
-  if (room.settings.fill || room.settings.quick) while (slots.length < room.settings.size) slots.push({ id: null, name: botNames[bi++] || ('Бот ' + (bi)), bot: 1, hero: null, score: prevBotScores[bi - 1] || 0, gone: false });
-  room.slots = slots; room.picks = {}; room.phase = 'pick'; room.pickEndsAt = Date.now() + PICK_MS;
+  const prev = new Map((room.slots || []).map(s => [s.color, s.score]));
+  if (room.settings.fill) room.seats.forEach((s, i) => { if (!s) room.seats[i] = newBot(room, 'normal'); });
+  const tm = !!MODES[room.settings.mode].teams;
+  room.slots = room.seats.map((s, i) => s && ({ id: s.kind === 'human' ? s.id : null, name: s.kind === 'human' ? memberById(room, s.id)?.name || 'Игрок' : s.name, bot: s.kind === 'bot' ? 1 : 0, level: s.level || 'normal', hero: null, score: prev.get(i) || 0, gone: false, color: i, team: teamOf(room.settings, i), tm })).filter(Boolean);
+  room.picks = {}; room.phase = 'pick'; room.pickEndsAt = Date.now() + PICK_MS;
   syncSlotGone(room);
   broadcastRoom(room);
 }
@@ -82,7 +117,7 @@ function endPick(room) {
   for (const s of room.slots) s.hero = take(s.bot ? null : room.picks[s.id]);
   room.phase = 'playing'; room.round++; room.nextTick = 0; room.t0 = performance.now() + INTRO_MS; room.last = []; room.out = []; room.reports.clear(); room.ready.clear(); room.hashes.clear(); room.desync = false;
   for (const s of room.slots) s.in = { f: null, a: 0, q: [], at: 0 };
-  const msg = { t: 'roundStart', seed: crypto.randomInt(0, 4294967296), theme: rndInt(3), round: room.round, goal: room.settings.goal, balance: serverBalance, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: 'normal' })) };
+  const msg = { t: 'roundStart', mode: room.settings.mode, scoring: room.settings.scoring, seed: crypto.randomInt(0, 4294967296), theme: room.settings.theme >= 0 ? room.settings.theme : rndInt(3), round: room.round, goal: room.settings.goal, balance: serverBalance, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: s.level, color: s.color, team: s.team, tm: s.tm })) };
   for (const m of room.members) send(m, msg);
 }
 function applyScores(room, scores) { if (room.slots && Array.isArray(scores)) room.slots.forEach((s, i) => { if (typeof scores[i] === 'number') s.score = scores[i]; }); }
@@ -121,62 +156,74 @@ function checkHash(room, m) { // сверка боёв у игроков: рас
   if (h === undefined) { room.hashes.set(m.n, m.h); if (room.hashes.size > 20) room.hashes.delete(room.hashes.keys().next().value); }
   else if (h !== m.h && !room.desync) { room.desync = true; console.warn(`РАССИНХРОН: комната ${room.code}, раунд ${room.round}, тик ${m.n}`); }
 }
-function queueNotify() { for (const c of queue) send(c, { t: 'queue', inQueue: true, text: `В очереди игроков: ${queue.length}. Ждём ${QUEUE_SIZE}…` }); }
-function startQuick() {
-  if (queueTimer) { clearTimeout(queueTimer); queueTimer = null; }
-  const picked = queue.splice(0, QUEUE_SIZE);
+function queueNotify(key) { const Q = queues.get(key); if (!Q) return; for (const c of Q.list) send(c, { t: 'queue', inQueue: true, mode: Q.mode, scoring: Q.scoring, count: Q.list.length, size: MODES[Q.mode].size }); }
+function startQuick(key) {
+  const Q = queues.get(key), mode = Q.mode, size = MODES[mode].size;
+  if (Q.timer) { clearTimeout(Q.timer); Q.timer = null; }
+  const picked = Q.list.splice(0, size);
   if (!picked.length) return;
-  for (const c of picked) { c.inQueue = false; send(c, { t: 'queue', inQueue: false, text: '' }); }
-  const room = makeRoom(picked[0], { size: QUEUE_SIZE, fill: true, goal: 20, quick: true }, true);
-  for (const c of picked.slice(1)) { room.members.push(c); c.room = room; }
+  for (const c of picked) { c.inQueue = null; send(c, { t: 'queue', inQueue: false }); }
+  const settings = cleanSettings({ mode, size, fill: true, scoring: Q.scoring });
+  const room = makeRoom(picked[0], settings, true);
+  // людей раскладываем по командам поочерёдно
+  const half = size / 2, order = MODES[mode].teams ? Array.from({ length: half }, (_, k) => [k, half + k]).flat() : [...Array(size).keys()];
+  room.seats.fill(null);
+  picked.forEach((c, k) => { room.seats[order[k]] = { kind: 'human', id: c.id }; if (k) room.members.push(c); c.room = room; });
   beginPick(room);
 }
-function armQueueTimer() {
-  if (queueTimer) clearTimeout(queueTimer);
-  queueTimer = setTimeout(() => { queueTimer = null; if (queue.length >= 2) startQuick(); else if (queue.length === 1) { send(queue[0], { t: 'queue', inQueue: true, text: 'Пока никого нет — ждём ещё…' }); armQueueTimer(); } }, QUEUE_WAIT_MS);
+function armQueueTimer(key) {
+  const Q = queues.get(key); if (!Q || Q.timer) return;
+  Q.timer = setTimeout(() => { Q.timer = null; if (Q.list.length >= 2) startQuick(key); else if (Q.list.length === 1) armQueueTimer(key); }, QUEUE_WAIT_MS);
 }
 function leaveRoom(c) {
   const room = c.room; if (!room) return; c.room = null;
   room.members = room.members.filter(m => m !== c);
   if (!room.members.length) { rooms.delete(room.code); return; }
   if (room.hostId === c.id) room.hostId = room.members[0].id;
-  if (room.phase === 'playing' || room.phase === 'ending' || room.phase === 'pick') syncSlotGone(room);
+  const i = room.seats.findIndex(s => s?.kind === 'human' && s.id === c.id), live = room.phase === 'playing' || room.phase === 'ending' || room.phase === 'pick';
+  if (i >= 0) room.seats[i] = live ? newBot(room, 'normal') : null; // посреди матча место занимает бот, чтобы команды остались равными
+  if (live) syncSlotGone(room);
   if (room.phase === 'waiting' || room.phase === 'finished' || room.phase === 'pick') broadcastRoom(room);
 }
-function removeFromQueue(c) { const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); c.inQueue = false; }
+function removeFromQueue(c) { const key = c.inQueue; if (!key) return; const q = queues.get(key)?.list || [], i = q.indexOf(c); if (i >= 0) q.splice(i, 1); c.inQueue = null; queueNotify(key); }
+const onlineNotify = () => { for (const x of clients.values()) send(x, { t: 'online', n: clients.size }); };
 
 wss.on('connection', ws => {
-  const c = { id: nextId++, name: 'Игрок', ws, room: null, inQueue: false, lastPong: Date.now(), lastPing: 0 };
+  const c = { id: nextId++, name: 'Игрок', ws, room: null, inQueue: null, lastPong: Date.now(), lastPing: 0 };
   clients.set(ws, c);
   ws.on('error', () => { }); // без обработчика обрыв одного клиента ронял бы весь сервер
   ws.on('pong', () => { c.lastPong = Date.now(); });
   send(c, { t: 'welcome', id: c.id, balance: serverBalance });
+  onlineNotify();
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     try {
       if ((m.t === 'queue' || m.t === 'create' || m.t === 'join') && m.v !== PROTO) { send(c, { t: 'error', msg: 'Игра обновилась — перезагрузи страницу (Ctrl+F5).' }); return; }
       if (m.t === 'queue') {
-        c.name = cleanName(m.name); leaveRoom(c);
-        if (!queue.includes(c)) queue.push(c);
-        c.inQueue = true; queueNotify(); armQueueTimer();
-        if (queue.length >= QUEUE_SIZE) startQuick();
+        c.name = cleanName(m.name); leaveRoom(c); removeFromQueue(c);
+        const mode = MODES[m.mode] ? m.mode : 'ffa', scoring = cleanScoring(mode, m.scoring), Q = queueOf(mode, scoring), key = mode + ':' + scoring;
+        Q.list.push(c); c.inQueue = key; queueNotify(key); armQueueTimer(key);
+        if (Q.list.length >= MODES[mode].size) startQuick(key);
       } else if (m.t === 'queueCancel') {
-        removeFromQueue(c); send(c, { t: 'queue', inQueue: false, text: '' }); queueNotify();
+        removeFromQueue(c); send(c, { t: 'queue', inQueue: false });
       } else if (m.t === 'create') {
         c.name = cleanName(m.name); leaveRoom(c); removeFromQueue(c);
-        const st = m.settings || {};
-        const room = makeRoom(c, { size: Math.min(6, Math.max(2, +st.size || 6)), fill: !!st.fill, goal: [10, 20, 30].includes(+st.goal) ? +st.goal : 20, quick: false });
-        broadcastRoom(room);
+        broadcastRoom(makeRoom(c, cleanSettings(m.settings || {})));
       } else if (m.t === 'join') {
         c.name = cleanName(m.name); leaveRoom(c); removeFromQueue(c);
         const room = rooms.get(String(m.code || '').toUpperCase());
         if (!room) { send(c, { t: 'error', msg: 'Лобби с таким кодом нет.' }); return; }
-        if (room.phase !== 'waiting') { send(c, { t: 'error', msg: 'Матч в этом лобби уже идёт.' }); return; }
-        if (room.members.length >= room.settings.size) { send(c, { t: 'error', msg: 'Лобби заполнено.' }); return; }
-        room.members.push(c); c.room = room; broadcastRoom(room);
+        if (room.phase !== 'waiting' && room.phase !== 'finished') { send(c, { t: 'error', msg: 'Матч в этом лобби уже идёт.' }); return; }
+        if (!addMember(room, c)) { send(c, { t: 'error', msg: 'Свободных слотов нет.' }); return; }
+        broadcastRoom(room);
+      } else if (m.t === 'seat') {
+        if (c.room) seatAction(c.room, c, m);
+      } else if (m.t === 'settings') {
+        if (c.room) changeSettings(c.room, c, m.settings || {});
       } else if (m.t === 'startMatch') {
         const room = c.room; if (!room || room.hostId !== c.id || (room.phase !== 'waiting' && room.phase !== 'finished')) return;
-        if (room.members.length < 2 && !room.settings.fill) { send(c, { t: 'error', msg: 'Нужно минимум 2 игрока — или включи ботов-заполнение.' }); return; }
+        const problem = startProblem(room.settings, room.seats);
+        if (problem) { send(c, { t: 'error', msg: problem }); return; }
         if (room.phase === 'finished') { room.slots = null; room.round = 0; }
         beginPick(room);
       } else if (m.t === 'startPick') {
@@ -208,7 +255,7 @@ wss.on('connection', ws => {
       }
     } catch (e) { console.error('handler error', e); }
   });
-  ws.on('close', () => { removeFromQueue(c); leaveRoom(c); clients.delete(ws); queueNotify(); });
+  ws.on('close', () => { removeFromQueue(c); leaveRoom(c); clients.delete(ws); onlineNotify(); });
 });
 
 setInterval(() => { const t = Date.now(); for (const c of clients.values()) { if (t - c.lastPong > 30000) { try { c.ws.terminate(); } catch { } continue; } try { c.ws.ping(); } catch { } } }, 10000);

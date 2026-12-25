@@ -18,9 +18,11 @@ export class Unit {
 
 export class World {
   constructor({ arena, fx, rnd = Math.random }) { Object.assign(this, { arena, fx: fx || noFx(), rnd, units: [], projs: [], zones: [], areas: [], walls: [], portals: [], props: [], timers: [], time: 0, live: false, onKill: () => { }, slow: 1, runeN: 0, runeNext: CFG.runes.first }); }
-  add(o) { const u = new Unit(o); this.units.push(u); return u; }
+  add(o) { const u = new Unit(o); u.team ??= o.own ? o.own.team : this.units.length; this.units.push(u); return u; }
+  // союзники (в т.ч. сам герой и его клоны) не получают урон, контроль и отброс друг от друга
+  ally(a, b) { return !!a && !!b && (a.own || a).team === (b.own || b).team; }
   alive() { return this.units.filter(u => !u.dead && !u.own); }
-  foes(u) { const s = u.own || u; return this.units.filter(t => !t.dead && !t.own && t !== s); }
+  foes(u) { const s = u.own || u; return this.units.filter(t => !t.dead && !t.own && t.team !== s.team); }
   delay(t, fn) { this.timers.push({ t, fn }); }
   every(n, dt, fn) { for (let i = 0; i < n; i++) this.delay(i * dt, () => fn(i)); }
 
@@ -36,7 +38,7 @@ export class World {
   haste(u, m, d) { const pm = (u.own || u)._pmul; if (pm) d *= pm.dur; u.hasteM = Math.max(u.hasteT > 0 ? u.hasteM : 1, m); u.hasteT = Math.max(u.hasteT, d); }
   interrupt(u) { u.casting = null; if (u.channel) { const c = u.channel; u.channel = null; u.invuln = 0; c.stop?.(); } }
   hit(src, t, o) {
-    const s = src.own || src; if (t.dead || t.own || t === s || t.invuln > 0 || t.y < -2) return false;
+    const s = src.own || src; if (t.dead || t.own || this.ally(s, t) || t.invuln > 0 || t.y < -2) return false;
     let d = (o.dmg || 0) * (o.dmgMul ?? s._dmgMul ?? 1); // множитель урона из админ-балаанса (на способность)
     if (d > 0 && t.mark?.by === s && t.mark.n > 0 && !o.dot) { d += 1.5; t.mark.n--; }
     if (d > 0 && t.rotT > 0 && t.rotBy === s && !o.dot) d += 1;
@@ -158,20 +160,21 @@ export class World {
   collide(u) { let h = false; for (const p of this.props) if (!p.dead) { const dx = u.x - p.x, dz = u.z - p.z, d = hyp(dx, dz) || .01, o = u.r * .8 + p.r - d; if (o > 0) { u.x += dx / d * o; u.z += dz / d * o; h = true; } } return h; }
   projStep(p, dt) {
     p.t += dt; let end = false, sp = p.sp; const own = p.own;
-    for (const z of this.zones) if (z.freezeProj && z.own !== own && hyp(p.x - z.x, p.z - z.z) < z.r) sp = 0;
+    for (const z of this.zones) if (z.freezeProj && !this.ally(z.own, own) && hyp(p.x - z.x, p.z - z.z) < z.r) sp = 0;
     if (p.homing && sp) { let b, bd = 9; for (const t of this.foes(own)) { const d = hyp(t.x - p.x, t.z - p.z), dot = ((t.x - p.x) * p.dx + (t.z - p.z) * p.dz) / (d || 1); if (d < bd && dot > .1 && !(t.invis > 0 && t.reveal <= 0)) { bd = d; b = t; } } if (b) { const a = D.atan2(p.dx, p.dz); let d = D.atan2(b.x - p.x, b.z - p.z) - a; d = D.atan2(D.sin(d), D.cos(d)); const n = a + cl(d, -p.homing * dt, p.homing * dt); p.dx = D.sin(n); p.dz = D.cos(n); } }
     if (p.back) { const dx = p.u.x - p.x, dz = p.u.z - p.z, d = hyp(dx, dz); p.dx = dx / d; p.dz = dz / d; if (d < .8 || own.dead) { p.catch?.(); return this.endProj(p, false); } }
     const st = sp * dt, ox = p.x, oz = p.z; p.x += p.dx * st; p.z += p.dz * st; p.go += st;
     for (const o of this.portals) if (!p.ported) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) if (hyp(p.x - a.x, p.z - a.z) < .8) { p.x = b.x; p.z = b.z; p.ported = 1; break; }
-    for (const w of this.walls) if (w.own !== own && w.block && p.y < 2 && segCross(ox, oz, p.x, p.z, w)) { this.endProj(p, true); return; } else if (w.own === own && w.boost && !p.boosted && segCross(ox, oz, p.x, p.z, w)) { p.boosted = 1; p.dmg += 1.5; p.rng += 7; p.sp *= 1.35; this.fx.burst(p.x, 1, p.z, '#ffe27a', 12, { sp: 4 }); }
+    for (const w of this.walls) if (!this.ally(w.own, own) && w.block && p.y < 2 && segCross(ox, oz, p.x, p.z, w)) { this.endProj(p, true); return; } else if (w.own === own && w.boost && !p.boosted && segCross(ox, oz, p.x, p.z, w)) { p.boosted = 1; p.dmg += 1.5; p.rng += 7; p.sp *= 1.35; this.fx.burst(p.x, 1, p.z, '#ffe27a', 12, { sp: 4 }); }
     p.step?.(p, dt);
     if (sp && !p.noHit) for (const t of this.foes(own)) if (!p.hits.has(t) && t.y < 1.5 && t.y > -1.4 && hyp(t.x - p.x, t.z - p.z) < p.r + t.r) {
       if (t.reflect > 0 && !p.noRefl) { p.own = t; p.u = t; p.dx *= -1; p.dz *= -1; p.go = 0; p.back = false; p.boom = false; p.hits.clear(); this.fx.burst(p.x, 1, p.z, '#8fe9ff', 14, { sp: 5 }); this.fx.snd('reflect', p.x, p.z); return; }
       p.hits.add(t); if (t.invuln > 0) continue; if (p.dmgMul != null) own._dmgMul = p.dmgMul; if (p._pmul) own._pmul = p._pmul; if (p.on) p.on(t, p); else this.hit(p.u, t, { dx: p.dx, dz: p.dz, ...p.h, dmg: p.dmg, dmgMul: p.dmgMul, kbMul: p.kbMul }); if (!p.pierce) { end = true; break; }
     }
-    if (p.eat) for (const q of this.projs) if (q.own !== own && !q.eat && hyp(q.x - p.x, q.z - p.z) < p.r + q.r + .2) this.endProj(q, true);
-    if (!end && !p.thru) for (const o of this.props) if (!o.dead && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * .7) { if (!p.pbrk?.has(o)) { this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0)); (p.pbrk ??= new Set()).add(o); } if (!p.pierce) { end = true; break; } }
-    if (!end && p.go >= p.rng) { if (p.boom && !p.back) { p.back = true; p.hits.clear(); } else if (!p.back) end = true; }
+    if (p.eat) for (const q of this.projs) if (!this.ally(q.own, own) && !q.eat && hyp(q.x - p.x, q.z - p.z) < p.r + q.r + .2) this.endProj(q, true);
+    // thru — снаряд проходит насквозь и не останавливается, но пропы (в т.ч. руны) на пути дамажит; иначе чакрам Нокса летал сквозь руны без урона
+    if (!end) for (const o of this.props) if (!o.dead && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * .7) { if (!p.pbrk?.has(o)) { this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0)); (p.pbrk ??= new Set()).add(o); } if (!p.pierce && !p.thru) { end = true; break; } }
+    if (!end && p.go >= p.rng) { if (p.boom && !p.back) { p.back = true; p.hits.clear(); p.pbrk?.clear(); } else if (!p.back) end = true; } // обратный путь бьёт снова — как юнитов (hits), так и пропы (pbrk)
     if (end) this.endProj(p, true); else p.v.update(dt, p);
   }
   endProj(p, fx) { const i = this.projs.indexOf(p); if (i < 0) return; this.projs.splice(i, 1); if (p._pmul) p.own._pmul = p._pmul; p.v.end(fx); p.end?.(p); }

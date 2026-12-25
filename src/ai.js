@@ -10,17 +10,18 @@ export const LEVELS = {
 export class Bot {
   constructor(u, w, lvl) { this.u = u; this.w = w; this.L = LEVELS[lvl] || LEVELS.normal; this.think = w.rnd() * .4; this.strafe = w.rnd() < .5 ? 1 : -1; this.strafeT = 1; this.seen = new Map(); this.fallT = 0; this.atkT = 0; this.w8 = w.rnd(); this.rnd = w.rnd; }
   pick() {
-    const { u, w } = this, taken = new Map(); for (const o of w.units) if (o.bot && o.bot !== this && o.bot.tgt && !o.dead) taken.set(o.bot.tgt, (taken.get(o.bot.tgt) || 0) + 1);
-    let b = null, bs = 1e9; for (const t of w.foes(u)) { if (t.falling || (t.invis > 0 && t.reveal <= 0 && hyp(t.x - u.x, t.z - u.z) > 2.2) || t.hidden) continue; const s = hyp(t.x - u.x, t.z - u.z) + t.hp * .16 + (taken.get(t) || 0) * 3.2 - (t === this.tgt ? 2 : 0) - (u.lastBy === t && w.time - u.lastT < 3 ? 2 : 0); if (s < bs) { bs = s; b = t; } } this.tgt = b;
+    const { u, w } = this, taken = new Map(); const squad = w.units.some(o => o !== u && !o.own && o.team === u.team); // в командном бою союзники фокусируют одну цель, в FFA — расходятся
+    for (const o of w.units) if (o.bot && o.bot !== this && o.bot.tgt && !o.dead && (!squad || o.team === u.team)) taken.set(o.bot.tgt, (taken.get(o.bot.tgt) || 0) + 1);
+    let b = null, bs = 1e9; for (const t of w.foes(u)) { if (t.falling || (t.invis > 0 && t.reveal <= 0 && hyp(t.x - u.x, t.z - u.z) > 2.2) || t.hidden) continue; const s = hyp(t.x - u.x, t.z - u.z) + t.hp * .16 + (taken.get(t) || 0) * (squad ? -1.4 : 3.2) - (t === this.tgt ? 2 : 0) - (u.lastBy === t && w.time - u.lastT < 3 ? 2 : 0); if (s < bs) { bs = s; b = t; } } this.tgt = b;
   }
   lead(t, sp, extra = 0) { const { u } = this, d = hyp(t.x - u.x, t.z - u.z), T = Math.min(1.2, d / sp + extra), k = this.L.err < .3 ? 1 : this.L.err < .7 ? .8 : .45; const e = this.L.err * (.35 + d * .075); return { x: t.x + (t.mvx + t.vx * .4) * T * k + (this.rnd() - .5) * 2 * e, z: t.z + (t.mvz + t.vz * .4) * T * k + (this.rnd() - .5) * 2 * e }; }
   // насколько опасна точка (угрозы, край, трещины)
   risk(x, z, soon) {
     const { u, w } = this, A = w.arena; let r = 0; const t = A.tileAt(x, z); if (!t || (t.state !== 'solid' && t.state !== 'warn')) return 60; if (t.state === 'warn') r += t.t < .8 ? 45 : 16; else if (!t.ice && t.order > A.front - 1.2) r += 9; if (t.hp < 2) r += A.sudden ? 4 : 1.2; if (t.ice) r += 5 + (t.ice < 1.5 ? 20 : 0); if (A.sudden) r += t.foot * 12;
     for (const n of A.nb[t.i]) if (n.state !== 'solid') r += n.state === 'warn' ? 1.2 : 2.6;
-    for (const a of w.areas) if (a.own !== u && this.notice(a) && hyp(a.x - x, a.z - z) < a.r + .75) r += 26;
-    for (const a of w.zones) if (a.danger && a.own !== u && hyp(a.x - x, a.z - z) < a.r + .6) r += a.kind === 'hole' ? 30 : 11;
-    if (soon) for (const p of w.projs) if (p.own !== u && this.notice(p)) { const dx = x - p.x, dz = z - p.z, k = dx * p.dx + dz * p.dz; if (k > -.3 && k < 6 && Math.abs(dx * p.dz - dz * p.dx) < p.r + .75) r += 13; }
+    for (const a of w.areas) if (!w.ally(a.own, u) && this.notice(a) && hyp(a.x - x, a.z - z) < a.r + .75) r += 26;
+    for (const a of w.zones) if (a.danger && !w.ally(a.own, u) && hyp(a.x - x, a.z - z) < a.r + .6) r += a.kind === 'hole' ? 30 : 11;
+    if (soon) for (const p of w.projs) if (!w.ally(p.own, u) && this.notice(p)) { const dx = x - p.x, dz = z - p.z, k = dx * p.dx + dz * p.dz; if (k > -.3 && k < 6 && Math.abs(dx * p.dz - dz * p.dx) < p.r + .75) r += 13; }
     return r;
   }
   notice(o) { let n = this.seen.get(o); if (n === undefined) { n = this.rnd() < this.L.dodge ? this.w.time + this.L.react : 1e9; this.seen.set(o, n); if (this.seen.size > 90) this.seen.delete(this.seen.keys().next().value); } return this.w.time >= n; }
@@ -59,7 +60,7 @@ export class Bot {
       if (a.k === 'aim' && d < r * .92) p = this.lead(t, a.sp, ab.w + (a.lead || 0) * .5);
       else if (a.k === 'area' && d < r + 1) p = this.lead(t, 60, a.delay * (t.stun > 0 ? 0 : .8));
       else if (a.k === 'self' && d < a.r && d > (a.min || 0)) p = t;
-      else if (a.k === 'self' && a.def && w.projs.some(q => q.own !== u && this.notice(q) && hyp(q.x - u.x, q.z - u.z) < 2.6)) p = t;
+      else if (a.k === 'self' && a.def && w.projs.some(q => !w.ally(q.own, u) && this.notice(q) && hyp(q.x - u.x, q.z - u.z) < 2.6)) p = t;
       else if (a.k === 'gap' && d < r + 1 && d > 1.8) { p = this.lead(t, a.line ? 16 : 14, .05); if (a.thru) { const l = d || 1; p = { x: p.x + (p.x - u.x) / l * 1.3, z: p.z + (p.z - u.z) / l * 1.3 }; } const l = hyp(p.x - u.x, p.z - u.z), m = Math.min(1, ab.rng / l); if (this.risk(u.x + (p.x - u.x) * m, u.z + (p.z - u.z) * m) > 15) p = null; }
       else if (a.k === 'move') { if (a.hurt) { let h = 0; for (const e of u.hist) if (w.time - e.t < 2.5) h += e.d; if (h >= 4) p = this.safePoint(ab.rng, t, -.6); } else if (a.near ? d < 2.4 : d < 2.3 && !u.kit.A.ai.k.includes('melee')) p = this.safePoint(ab.rng, t, -.8); else if (a.gap && d > 6 && d < 11 && u.hp > 7) p = this.safePoint(ab.rng, t, 1); if (p && p.s > 14) p = null; }
       if (p) { w.tryCast(u, k, p.x, p.z); return; }

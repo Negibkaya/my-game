@@ -187,7 +187,7 @@ export class UnitView {
     let act = u.act; if (u.channel && act && act.t > act.w * .8 && act.n !== 'bow') act = { ...act, t: Math.min(act.t, act.w + (act.d - act.w) * .45) };
     const nim = rig.nim ? { mood: u.mood, sleep: u.sleep > 0 } : null;
     rig.pose(dt, { ...nim, face: u.face, speed: u.falling ? 0 : mv, act, stun: u.stun > 0 && !u.lift, lift: u.lift > 0, fall: u.falling, air: !!u.leap, dash: !!u.dash && !u.dash.forced, frozen, dead: u.dead, win: this.win, hurt: u.flash > 0 });
-    let a = 1; if (u.hidden) a = 0; else if (u.invis > 0) a = u.reveal > 0 ? .7 : this.me ? .35 : 0; if (u.own) a = .75; if (u.dead) { this.dead += dt; if (!u.falling) { a = Math.max(0, 1 - Math.max(0, this.dead - .7) * 1.6); } else a = 0; }
+    let a = 1; if (u.hidden) a = 0; else if (u.invis > 0) a = u.reveal > 0 ? .7 : this.me || this.ally ? .35 : 0; if (u.own) a = .75; if (u.dead) { this.dead += dt; if (!u.falling) { a = Math.max(0, 1 - Math.max(0, this.dead - .7) * 1.6); } else a = 0; }
     this.a += (a - this.a) * Math.min(1, dt * 14); if (this.a > .98) this.a = 1; if (Math.abs(this.a - (this.la ?? 1)) > .01 || (a === 1 && this.la !== 1)) { rig.fade(this.a); this.la = this.a; }
     this.ring.visible = !u.dead && !u.falling && this.a > .3; if (this.arr) { this.arr.visible = this.ring.visible; this.arr.rotation.y = Math.atan2(u.ax - u.x, u.az - u.z); } this.ring.position.y = .09 - u.y; if (this.arr) this.arr.position.y = .1 - u.y;
     const alive = !u.dead && this.a > .3, eggOn = u.eggT > 0 && !u.dead;
