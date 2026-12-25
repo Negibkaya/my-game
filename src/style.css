@@ -11,7 +11,7 @@ h1,h2,h3,.dg{font-family:'Dela Gothic One',Impact,sans-serif;font-weight:400;lin
 .scores{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .heroes{grid-area:grid;display:grid;grid-template-columns:repeat(3,1fr);gap:7px;align-content:start;overflow:auto;min-height:0;padding:3px}
 .hc{position:relative;aspect-ratio:1/1.02;background:var(--ink2);clip-path:var(--chip);overflow:hidden;transition:transform .12s,background .12s}.hc img{position:absolute;inset:-4% 0 auto;width:100%}.hc b{position:absolute;left:0;right:0;bottom:0;padding:12px 4px 5px;background:linear-gradient(#1a172800,#1a1728ee 55%);font-weight:700;font-size:17px;line-height:1;text-align:center}
-.hc:hover{background:var(--ink3);transform:translateY(-2px)}.hc.on{background:var(--hc)}.hc.on b{background:var(--bone);color:var(--ink);padding-top:5px}
+.hc:hover{background:var(--ink3);transform:translateY(-2px)}.hc .new{position:absolute;top:5px;right:5px;z-index:2;font-style:normal;font-size:8px;font-weight:800;letter-spacing:.08em;color:#1a1728;background:var(--hc);padding:2px 5px 1px}.hc.on{background:var(--hc)}.hc.on b{background:var(--bone);color:var(--ink);padding-top:5px}
 .info{grid-area:info;background:#1a1728e6;clip-path:var(--chip);padding:16px 16px 12px;overflow:auto;min-height:0;align-self:start;max-height:100%}
 .info h2{font-size:30px;color:var(--hc)}.info .ttl{font-size:18px;font-weight:700;margin-top:4px}.info .role{color:var(--dim);margin:2px 0 10px}
 .ab{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:7px 0;width:100%;text-align:left;align-items:start}.ab .ic{width:44px;height:44px;padding:9px;background:var(--ink3);color:var(--hc);clip-path:var(--chip);position:relative}.ab:hover .ic{background:var(--hc);color:var(--ink)}.ab.ult .ic{background:var(--hc);color:var(--ink)}
@@ -117,15 +117,4 @@ input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 @media (max-height:680px) and (min-width:1061px){.hc{aspect-ratio:1/.82}.ab{padding:4px 0}.ab p{font-size:14.5px}.logo{font-size:32px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* Нимба: панель концептов и анимаций в тренировочном лобби */
-#nimlab{position:absolute;left:190px;right:414px;top:14px;max-width:760px;background:#1a1728ee;clip-path:var(--chip);padding:8px 12px 10px;font-size:13.5px;pointer-events:auto;border-top:3px solid var(--hc)}
-#nimlab .tg{font-size:13px;padding:3px 9px}
-#nimlab .tg.on{background:var(--hc);color:#1a1728}
-.nf-head,.nf-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.nf-head b{font-size:17px;color:var(--hc);margin-right:2px}.nf-head span{color:var(--dim);margin-right:4px}.nf-min{margin-left:auto}
-.nf-body p{margin:6px 0;line-height:1.25}.nf-body p i{color:var(--dim)}
-.nf-row{margin-top:5px}.nf-row label{color:var(--dim);width:72px}
-.mbtn.nimbtn{background:linear-gradient(90deg,#6b4aa8,#a760ff);color:#fff}
 .lab-info .ttl{color:var(--hc)}
-@media(max-width:1100px){#nimlab{right:292px;top:62px}}
-@media(max-width:900px){#nimlab{left:8px;right:8px;top:auto;bottom:104px;max-height:34vh;overflow:auto}}

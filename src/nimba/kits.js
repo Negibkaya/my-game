@@ -43,5 +43,5 @@ const kitMasks = {
 
 const base = { group: 'nimba', speed: 1, hover: .55, hard: 3 };
 export const NIM_HEROES = {
-  nimMasks: { ...base, n: 'Нимба II', full: NIM_NAME, t: 'Лики', c: '#ff9ad8', c2: '#efe0d8', role: 'Средняя дистанция · трюки', kit: kitMasks, concept: 'Четыре эмоции на «лице» меняют атаку. Сон, обмен местами с врагом и перевёрнутое управление.', seq: ['A', 'Q', 'A', 'E', 'A', 'Q', 'A', 'F', 'Q', 'A', 'R'] },
+  nimMasks: { ...base, n: 'Нимба', isNew: 1, t: 'Лики', c: '#ff9ad8', c2: '#efe0d8', role: 'Средняя дистанция · трюки', kit: kitMasks, seq: ['A', 'Q', 'A', 'E', 'A', 'Q', 'A', 'F', 'Q', 'A', 'R'] },
 };
