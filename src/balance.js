@@ -34,7 +34,7 @@ export const PMREL = {
   eon: { A: 'dmg,rad,spd', Q: 'dmg,rad,spd', E: 'dmg,rad,kb', F: 'spd', R: 'rad,dur' },
   mortis: { A: 'dmg,rad,kb', Q: 'dmg,rad,kb,spd', E: 'rad,dur', F: 'dmg,kb,spd', R: 'dmg,rad' },
   klats: { A: 'dmg,rad,spd', Q: 'dmg,rad', E: '', F: 'dmg,rad,kb', R: 'dmg,rad,dur' },
-  nimMasks: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb', E: 'dmg,rad', F: 'dmg,rad,spd', R: 'dmg,rad' },
+  nimMasks: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb', E: 'dmg,rad', F: 'dmg,rad,kb,spd,dur', R: 'dmg,rad,dur' },
   oro: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
 };
 export const pmRelevant = (hero, slot) => (PMREL[hero]?.[slot] || '').split(',').filter(Boolean);
@@ -54,7 +54,7 @@ export const PMBASE = {
   eon: { A: { dmg: 1, rad: .3, spd: 15 }, Q: { dmg: 3, rad: .65, spd: 9 }, E: { dmg: 1, rad: 3.8, kb: 1 }, F: { spd: 30 }, R: { rad: 3.5, dur: 2.2 } },
   mortis: { A: { dmg: 2, rad: 3, kb: .7 }, Q: { dmg: 1.5, rad: .4, kb: .8, spd: 8 }, E: { rad: 2.8, dur: 4 }, F: { dmg: 2, kb: 3, spd: 16 }, R: { dmg: 5, rad: 1.25 } },
   klats: { A: { dmg: 1, rad: .28, spd: 11 }, Q: { dmg: 3, rad: .5 }, E: {}, F: { dmg: 1, rad: 2.7, kb: 4 }, R: { dmg: 1, rad: .5, dur: 2.4 } },
-  nimMasks: { A: { dmg: 1.8, rad: .32, spd: 17 }, Q: { dmg: 2.5, rad: 2.3, kb: 3.5 }, E: { dmg: .5, rad: 4.2 }, F: { dmg: 1.5, rad: .45, spd: 18 }, R: { dmg: 2.5, rad: 4.8 } },
+  nimMasks: { A: { dmg: 1.8, rad: .32, spd: 17 }, Q: { dmg: 2.5, rad: 2.3, kb: 3.5 }, E: { dmg: .5, rad: 4.2 }, F: { dmg: 2, rad: .95, kb: 1.4, spd: 20, dur: 3 }, R: { dmg: 2.5, rad: 4.8, dur: 3 } },
   oro: { A: { dmg: 2, rad: .38, spd: 15 }, Q: { dmg: 5, rad: 2, kb: 1, dur: 1 }, E: { dmg: 1, rad: .5, spd: 13 }, F: { dmg: 1, rad: .45, spd: 17 }, R: { dmg: 3, rad: 5, dur: 2.2 } },
 };
 export const LEAPDUR = new Set(['bazalt.F', 'noks.F', 'babah.F', 'icarus.F']); // spd у них — секунды полёта прыжка
