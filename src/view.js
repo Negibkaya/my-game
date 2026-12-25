@@ -185,7 +185,6 @@ export class UnitView {
     let mv = Math.hypot(u.mvx, u.mvz); if (u.dash || u.leap || !this.live) mv = this.live ? mv : 0;
     g.position.set(u.x, u.y, u.z); const ch = u.chrono && u.chrono > fx.time, frozen = (u.ice && u.stun > 0) || ch;
     let act = u.act; if (u.channel && act && act.t > act.w * .8 && act.n !== 'bow') act = { ...act, t: Math.min(act.t, act.w + (act.d - act.w) * .45) };
-    if (u.preview) { const { st, y } = u.preview; rig.pose(dt, st); g.position.y = y; rig.fade(1); rig.tint('#000000', 0); this.la = 1; this.ring.visible = false; if (this.arr) this.arr.visible = false; for (const e of Object.values(this.fxo)) e.g.visible = false; return; }
     const nim = rig.nim ? { mood: u.mood, sleep: u.sleep > 0 } : null;
     rig.pose(dt, { ...nim, face: u.face, speed: u.falling ? 0 : mv, act, stun: u.stun > 0 && !u.lift, lift: u.lift > 0, fall: u.falling, air: !!u.leap, dash: !!u.dash && !u.dash.forced, frozen, dead: u.dead, win: this.win, hurt: u.flash > 0 });
     let a = 1; if (u.hidden) a = 0; else if (u.invis > 0) a = u.reveal > 0 ? .7 : this.me ? .35 : 0; if (u.own) a = .75; if (u.dead) { this.dead += dt; if (!u.falling) { a = Math.max(0, 1 - Math.max(0, this.dead - .7) * 1.6); } else a = 0; }

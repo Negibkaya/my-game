@@ -1,7 +1,7 @@
 import './heroes.js'; /* порядок важен: цикл heroes ↔ balance ↔ world */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'; import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import './nimba/fx.js'; import { nimLabPanel, previewState } from './nimba/lab.js'; import { UnitView, aura } from './view.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
+import { ArenaView, THEMES, skyPlane, HEX } from './arena.js'; import { HEROES, HERO_IDS } from './heroes.js'; import { Rig, propMesh } from './models.js'; import { FX } from './fx.js'; import './nimba/fx.js'; import { UnitView, aura } from './view.js'; import { Input, SCHEMES } from './input.js'; import { UI, PCOL } from './ui.js'; import { makeRound, randomHeroes, scoreKill, BOT_NAMES, rngFromSeed } from './match.js'; import { audio, snd, wake } from './audio.js'; import { ULT_AT } from './world.js'; import { Net } from './net.js'; import { NetClock } from './netclock.js'; import { remember, blend, restore } from './smooth.js'; import { NetStats } from './netstats.js'; import { PROTO, cleanInput, unpack, hashWorld } from './proto.js';
 import { CFG, applyBalance, sanitizeBalance, defaultBalance } from './balance.js';
 
 const store = { get() { try { return JSON.parse(localStorage.getItem('obval') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('obval', JSON.stringify(v)); } catch { } } };
@@ -82,7 +82,7 @@ input.onKey = c => { if (state === 'lab' && c === 'Escape') { exitLab(); return 
 input.onFocus = on => ui.focus(on || state === 'lobby' || state === 'result' || paused);
 function pause() { if (NET.mode === 'online') { ui.ban('В онлайне паузы нет', '', 1200); return; } paused = true; input.active = false; ui.pause(); }
 ui.on = {
-  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (state === 'lab') { stopPreview(); LB.manual = 0; labCast(k); snd('ui'); return; } if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
+  set(k) { snd('ui'); store.set(S); if (k === 'scheme') input.scheme = S.scheme; if (k === 'gfx') gfx(); if (k === 'sound') audio.on = S.sound === 'on'; }, hero(h) { snd('ui'); store.set(S); setHero(h); }, demo, arm(k) { if (state === 'lab') { LB.manual = 0; labCast(k); snd('ui'); return; } if (me?.dead) return; input.armed = input.armed === k ? null : k; snd('ui'); },
   start() { if (NET.mode === 'online') { if (NET.isHost && NET.roomSt?.phase === 'pick') net.send({ t: 'startPick' }); return; } wake(); snd('go'); store.set(S); ui.focus(true); if (M) startRound(); else newMatch(); }, resume() { paused = false; input.active = true; ui.close(); canvas.focus({ preventScroll: true }); }, quit() { if (NET.mode === 'online') leaveOnline(); else { M = null; toLobby(); } }, next(final) { if (NET.mode === 'online') { netNext(final); return; } if (final) M = null; toLobby(); },
 };
 function toLobby() { if (!M) { toMenu(); return; } state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); ui.lobby(M); }
@@ -125,17 +125,10 @@ function startLab(hero = S.hero, from = 'menu') {
   pls.forEach((p, i) => { const u = p.u; Object.assign(u, homes[i]); u.home = homes[i]; u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z); u.ax = homes[2].x; u.az = homes[2].z; views.set(u, new UnitView(u, scene, PCOL[i], i === 0)); });
   for (const v of views.values()) { v.live = true; v.g.visible = true; }
   const keep = LB || { auto: true, slow: false, close: false, shoot: false };
-  const nimP = LB?.nim || { anim: '', emote: '', turn: false, t: 0, spin: 0, min: innerHeight < 620 };
-  LB = { ...keep, nim: nimP, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0, clock: 0, healT: 10 };
+  LB = { ...keep, t: 1.2, i: 0, manual: 0, shot: 1, lock: 0, clock: 0, healT: 10 };
   w.live = true; state = 'lab'; paused = false; input.active = true; input.armed = null; pressQ.length = 0; hbufs.clear(); zoom = 1; ui.show = true; cen.set(0, 0, 0); camP.x = 0; document.body.classList.add('play');
   ui.battle(M, me); ui.hud.classList.add('labhud'); // боевой HUD: плашки юнитов + док с HPNow игрока; лишнее (счёт/часы) прячет CSS
-  ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { stopPreview(); LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
-  nimLabPanel(ui, hero, LB, { hero: h => startLab(h, labFrom) });
-}
-// выход из просмотра анимаций обратно к живым спеллам
-function stopPreview() {
-  if (!LB?.nim.anim) return; LB.nim.anim = ''; if (me) me.preview = null;
-  document.querySelectorAll('#nimlab [data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === ''));
+  ui.lab(hero, LB, { hero: h => startLab(h, labFrom), cast: k => { LB.manual = 0; labCast(k); }, exit: () => exitLab(), toggle: k => { LB[k] = !LB[k]; } });
 }
 function exitLab() {
   if (labFrom === 'lobby') { state = 'lobby'; paused = false; input.active = false; document.body.classList.remove('play'); clearRound(); showcase(); M = labPrevM; ui.lobby(M); }
@@ -177,24 +170,12 @@ function stepLab(dt) {
     if (u.dead || u.falling || u.y < -1.5 || Math.hypot(u.x, u.z) > 14) { Object.assign(u, u.home); u.y = 0; u.vy = 0; u.falling = false; if (u.dead) { u.dead = false; u.hp = u.max; u.dash = u.leap = u.casting = u.channel = null; } }
     if (u !== me) { const dx = u.home.x - u.x, dz = u.home.z - u.z, l = Math.hypot(dx, dz); if (l > .25) { u.mx = dx / l * .6; u.mz = dz / l * .6; } else { u.mx = u.mz = 0; if (!u.casting && !u.act) u.face = Math.atan2(me.x - u.x, me.z - u.z); } u.cd.A = 0; }
   }
-  if (pressQ.length) stopPreview();
-  const P = HEROES[me.hero].group && LB.nim.anim ? LB.nim : null;
-  if (P) { // просмотр анимации: герой стоит на месте, позу задаёт просмотрщик
-    me.mx = me.mz = 0; pressQ.length = 0; me.preview = previewState(P, me.hero, dt); LB.manual = 0; LB.t = .6; w.step(dt); return;
-  }
-  me.preview = null;
   if (LB.manual > 0) { if (pressQ.length) me.cd[pressQ[0]] = 0; applyFrame(me, produceFrame()); }
   else { me.mx = me.mz = 0; if (LB.auto && LB.t <= 0 && !me.casting && !me.channel && !me.act && !me.dash && !me.leap) { const seq = HEROES[me.hero].seq || SEQ, k = seq[LB.i++ % seq.length]; if (!labCast(k)) LB.t = .2; } }
   if (LB.shoot && (LB.shot -= dt) <= 0) { LB.shot = .7; const foes = w.units.filter(u => u !== me && !u.own && u.stun <= 0 && !u.casting && ['volta', 'ineya', 'silfa'].includes(u.hero)); const f = foes[Math.random() * foes.length | 0]; if (f) w.start(f, 'A', f.kit.A, me.x, me.z); }
   w.step(dt);
 }
 function labCamera(dt) {
-  if (HEROES[me.hero].group && LB.nim.anim) { // студийный крупный план
-    const k = 1 - Math.exp(-dt * 6), D = 17 * zoom * Math.max(1, 1.1 / (W / H)), pitch = .3;
-    cen.x += (me.x - cen.x) * k; cen.z += (me.z - cen.z) * k; camP.x = (camP.x || D) + (D - (camP.x || D)) * k;
-    const d = camP.x; cam.position.set(cen.x + Math.cos(pitch) * d * Math.SQRT1_2, 1.2 + Math.sin(pitch) * d, cen.z + Math.cos(pitch) * d * Math.SQRT1_2); cam.lookAt(cen.x, 1.2, cen.z); cam.setViewOffset(W, H, W > 900 ? W * .025 : 0, LB.nim.min ? 0 : -H * .09, W, H); audio.x = cen.x; audio.z = cen.z;
-    return;
-  }
   // крупный план — как был, не зависит от предпоказа
   if (LB.close) {
     const k = 1 - Math.exp(-dt * 4), D = 18 * zoom * Math.max(1, 1.25 / (W / H));
@@ -293,7 +274,6 @@ ui.on.menu = a => {
   else if (a === 'settings') ui.settings();
   else if (a === 'admin') ui.admin();
   else if (a === 'lab') startLab(S.hero, 'menu');
-  else if (a === 'nim') startLab('nimMasks', 'menu');
   else if (a === 'labLobby') startLab(S.hero, 'lobby');
   else if (a === 'back') toMenu();
 };
