@@ -1,5 +1,6 @@
 /** Герой «babah»: характеристики и способности (детерминированная боевая логика). */
 import { rot } from '../ability-helpers.js';
+import * as D from '../../../shared/dmath.js';
 
 export default {
   hp: 57,
@@ -13,23 +14,36 @@ export default {
     A: {
       n: 'Картечь',
       i: 'pellets',
-      cd: 0.75,
+      cd: 0.55,
       w: 0.12,
       act: ['aimhold', 0.4],
       s: 'gun',
       rng: 7,
-      d: 'Три дробины по {dmg} урону с короткой дистанцией.',
+      d: 'Три дробины веером, {dmg} урон по цели за выстрел. Короткая дистанция.',
       ai: { k: 'aim', sp: 18, rng: 6 },
       fn: (w, u, a) => {
+        const seen = new Set();
         for (const s of [-0.17, 0, 0.17])
-          w.proj({ u, ...rot(a.dx, a.dz, s), look: 'pellet', sp: 18, r: 0.2, rng: 7, dmg: 1, h: { kb: 0.35 } });
+          w.proj({
+            u,
+            ...rot(a.dx, a.dz, s),
+            look: 'pellet',
+            sp: 18,
+            r: 0.22,
+            rng: 7,
+            on: (t, p) => {
+              if (seen.has(t)) return;
+              seen.add(t);
+              w.hit(p.u, t, { dmg: 1, kb: 0.8, dx: p.dx, dz: p.dz });
+            },
+          });
         w.fx.burst(u.x + a.dx, 0.9, u.z + a.dz, '#ffcf6a', 10, { sp: 4, l: 0.25 });
       },
     },
     Q: {
       n: 'Три петарды',
       i: 'bomb',
-      cd: 5.5,
+      cd: 9,
       w: 0.18,
       act: ['throw', 0.5],
       s: 'throw',
@@ -44,14 +58,14 @@ export default {
             z = u.z + a.dz * d,
             T = 0.45 + i * 0.14;
           w.fx.lob(u.x, u.z, x, z, T, 'bomb', '#ffb13c');
-          w.area({ u, x, z, r: 1.5, delay: T, dmg: 2, kb: 2.6, tile: i === 1 ? 1 : 0, tr: 0.8, kind: 'fire' });
+          w.area({ u, x, z, r: 1.6, delay: T, dmg: 3, kb: 2.6, tile: i === 1 ? 1 : 0, tr: 0.8, kind: 'fire' });
         }
       },
     },
     E: {
       n: 'Ракета-дура',
       i: 'rocket',
-      cd: 8,
+      cd: 12,
       w: 0.22,
       act: ['aimhold', 0.55],
       s: 'rocket',
@@ -69,13 +83,13 @@ export default {
           r: 0.3,
           rng: 13,
           on: () => {},
-          end: p => w.area({ u: p.u, x: p.x, z: p.z, r: 1.7, dmg: 4, stun: 0.7, tile: 1, tr: 1.1, kind: 'fire' }),
+          end: p => w.area({ u: p.u, x: p.x, z: p.z, r: 1.8, dmg: 4.5, stun: 0.8, tile: 1, tr: 1.1, kind: 'fire' }),
         }),
     },
     F: {
       n: 'Ракетный прыжок',
       i: 'jump',
-      cd: 7.5,
+      cd: 12,
       w: 0.06,
       act: ['leap', 0.5],
       rng: 6.5,
@@ -90,27 +104,43 @@ export default {
       },
     },
     R: {
-      n: 'Ковровая бомбардировка',
-      i: 'barrage',
-      cd: 19,
-      w: 0.25,
-      act: ['raise', 0.6],
-      s: 'rocket',
-      rng: 12,
-      d: 'Восемь ракет вдоль линии. По {dmg} урона, и остров под ними рушится сразу.',
-      ai: { k: 'aim', sp: 18, rng: 9 },
+      n: 'Царь-бомба',
+      i: 'megabomb',
+      cd: 38,
+      w: 0.35,
+      act: ['throw', 0.8],
+      s: 'throw',
+      rng: 9,
+      pt: 1,
+      d: 'Огромная бомба тикает 1,8 с и сносит кусок острова: {dmg} урона, дикий отброс. Потом разлетаются 5 малых бомб.',
+      ai: { k: 'area', delay: 1.8 },
       fn: (w, u, a) => {
-        const x = u.x,
-          z = u.z;
-        for (let i = 0; i < 8; i++) {
-          const d = 2.6 + i * 1.35,
-            s = (i % 2 ? 1 : -1) * 0.55,
-            px = x + a.dx * d + a.dz * s,
-            pz = z + a.dz * d - a.dx * s,
-            T = 0.6 + i * 0.13;
-          w.delay(Math.max(0, T - 0.5), () => w.fx.drop(px, pz, 0.5, 'rocket', '#ff6a3c'));
-          w.area({ u, x: px, z: pz, r: 1.55, delay: T, dmg: 2, kb: 1.6, tile: 2, tr: 0.85, kind: 'fire' });
-        }
+        const { x, z } = a;
+        w.fx.lob(u.x, u.z, x, z, 0.6, 'bomb', '#ffb13c');
+        w.delay(0.6, () => w.fx.megaBomb(x, z, 1.2));
+        w.area({
+          u,
+          x,
+          z,
+          r: 3.8,
+          delay: 1.8,
+          dmg: 9,
+          kb: 5.5,
+          tile: 2,
+          tr: 2.1,
+          kind: 'fire',
+          done: () => {
+            w.fx.shake(1, x, z);
+            const off = w.rnd() * 6.28;
+            for (let i = 0; i < 5; i++) {
+              const g = off + i * 1.2566,
+                px = x + D.sin(g) * 4.2,
+                pz = z + D.cos(g) * 4.2;
+              w.fx.lob(x, z, px, pz, 0.6, 'bomb', '#ffb13c');
+              w.area({ u, x: px, z: pz, r: 1.4, delay: 0.6, dmg: 2, kb: 2, tile: 1, tr: 0.8, kind: 'fire' });
+            }
+          },
+        });
       },
     },
   },

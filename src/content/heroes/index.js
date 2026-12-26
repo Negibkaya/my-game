@@ -32,13 +32,13 @@ export const HEROES = {
   oro,
 };
 Object.assign(HEROES, NIM_HEROES); // до общего темпа: новые герои получают те же HP и множители перезарядки
-// общий темп: атаки и способности реже, а HP больше — раунд живёт ~2 минуты и решает пропасть, а не DPS
-for (const h of Object.values(HEROES)) {
-  h.hp = 40;
-  for (const k in h.kit) {
-    const a = h.kit[k];
-    a.cd = k === 'A' ? +(a.cd * 2.3).toFixed(2) : Math.round(a.cd * 2.4 * 2) / 2;
-  }
+// Темп боя: обычная атака у всех наносит 1 урон, способности заданы реальными секундами (8–15 с, ульты 34–42 с).
+// HP зависит от роли: ближнему бою нужно дойти до цели.
+const HP = { bazalt: 46, kvaks: 47, mortis: 47, kitsu: 40, klats: 39, eon: 33, icarus: 35, silfa: 34, noks: 38, volta: 36, babah: 40, ineya: 39, nimMasks: 38, oro: 42 };
+for (const [id, h] of Object.entries(HEROES)) {
+  h.hp = HP[id] || 36;
+  // в файлах героев кд атаки — «замах к замаху»; 1,9 — общий темп обычных атак
+  h.kit.A.cd = +(h.kit.A.cd * 1.9).toFixed(2);
 }
 export const HERO_IDS = Object.keys(HEROES);
 export { BLINK } from './blink.js';

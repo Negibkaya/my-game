@@ -15,7 +15,7 @@ import { audio } from '../../engine/audio/audio.js';
 
 // ---------- демо-бой на фоне главного меню (все боты)
 export let demoYaw = 0;
-export function startDemo() {
+export function startDemo(themeIdx) {
   applyPendingBalance();
   endShow();
   clearRound();
@@ -23,7 +23,7 @@ export function startDemo() {
     pls = Array.from({ length: 6 }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0, color: i }));
   randomHeroes(pls);
   session.M = { goal: 20, round: 1, players: pls, th: 0 };
-  setTheme(THEMES[Math.floor(Math.random() * THEMES.length)]);
+  setTheme(THEMES[themeIdx ?? Math.floor(Math.random() * THEMES.length)]);
   session.w = makeRound(pls, { fx, level: 'normal', theme });
   session.mp = pls[0];
   session.me = session.mp.u;

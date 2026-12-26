@@ -4,6 +4,7 @@ export const LOOT = {
   trees: [8, 12],
   decor: [3, 4], // камни, кусты и прочее
   treeHeal: 1, // HP тому, кто добил дерево
+  potionLife: 20, // сколько зелье ждёт, пока его подберут
   heal: 5,
   haste: { mul: 1.3, t: 5 },
   invisT: 3,
@@ -13,12 +14,12 @@ export const LOOT = {
 
 // шансы содержимого ящика (сумма = 1)
 const TABLE = [
-  ['nothing', 0.25],
+  ['nothing', 0.12],
   ['mine', 0.2],
-  ['heal', 0.1375],
-  ['haste', 0.1375],
-  ['invis', 0.1375],
-  ['cd', 0.1375],
+  ['heal', 0.2],
+  ['haste', 0.16],
+  ['invis', 0.16],
+  ['cd', 0.16],
 ];
 
 export function rollLoot(r) {

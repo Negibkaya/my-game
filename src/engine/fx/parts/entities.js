@@ -209,7 +209,9 @@ export const entitiesMethods = {
       g.add(m);
       return m;
     };
-    if (o.kind === 'rot') {
+    if (o.kind === 'ball') f = this.ballOrb(o, g);
+    else if (o.kind === 'foxfire') f = this.foxOrbs(o, g);
+    else if (o.kind === 'rot') {
       const pool = flat(swirlMat('#2f5a1a', '#8fd83a', { add: false, sp: 0.9, tw: 3, base: 0.42 })),
         top = flat(swirlMat('#3a6a10', '#c6ff6a', { sp: -1.3, tw: -4, base: 0.0 }), 0.03),
         rim = new THREE.Mesh(G.ring, glow('#c6ff6a', 1.3, 0.8));

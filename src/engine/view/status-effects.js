@@ -353,4 +353,63 @@ export function phoenixEgg() {
     },
   };
 }
-export const MAKE = { magnet: magnetShield, solar: solarShield, power: powerBuff, ice: iceBlock, stars: stunStars, egg: phoenixEgg };
+// Девятихвостая: веер из девяти огненных хвостов за спиной
+export function nineTails() {
+  const g = new THREE.Group(),
+    fan = new THREE.Group();
+  g.add(fan);
+  const outer = new THREE.MeshBasicMaterial({ color: '#ff7a1a' }),
+    tipM = new THREE.MeshBasicMaterial({ color: '#fff0b0' });
+  const geo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0.25, -0.4),
+      new THREE.Vector3(0, 0.72, -0.62),
+      new THREE.Vector3(0, 1.15, -0.5),
+    ]),
+    16,
+    0.11,
+    7,
+  );
+  // веретено: тонко у основания, пышно посередине, остро на конце
+  const p = geo.attributes.position,
+    rad = 7 + 1;
+  for (let i = 0; i < p.count; i++) {
+    const s = Math.floor(i / rad),
+      k = s / 16,
+      c = geo.parameters.path.getPointAt(k),
+      w = 0.35 + Math.sin(Math.min(1, k * 1.05) * PI) * 1.05;
+    p.setXYZ(i, c.x + (p.getX(i) - c.x) * w, c.y + (p.getY(i) - c.y) * w, c.z + (p.getZ(i) - c.z) * w);
+  }
+  geo.computeVertexNormals();
+  const tails = Array.from({ length: 9 }, (_, i) => {
+    const t = new THREE.Group(),
+      m = new THREE.Mesh(geo, outer),
+      tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), tipM);
+    tip.position.set(0, 1.15, -0.5);
+    t.add(m, tip);
+    t.rotation.z = (i - 4) * 0.33;
+    t.scale.setScalar(1 - Math.abs(i - 4) * 0.045);
+    fan.add(t);
+    return t;
+  });
+  fan.position.set(0, 0.62, -0.15);
+  let acc = 0;
+  return {
+    g,
+    mats: [outer, tipM],
+    step(dt, t, fx, pos, cam, u) {
+      g.rotation.y = u.face;
+      tails.forEach((o, i) => {
+        o.rotation.z = (i - 4) * 0.33 + Math.sin(t * 3.4 + i * 0.8) * 0.12;
+        o.rotation.x = Math.sin(t * 2.6 + i * 1.3) * 0.18 - (i % 2) * 0.22;
+      });
+      acc += dt;
+      if (acc > 0.05) {
+        acc = 0;
+        fx.p(pos.x + (R() - 0.5), pos.y + 0.3 + R() * 1.4, pos.z + (R() - 0.5), { c: '#ff8a2f', tex: T.flame, sz: 0.35, l: 0.45, vy: 1.8, rot: 0 });
+      }
+    },
+  };
+}
+export const MAKE = { ninetails: nineTails, magnet: magnetShield, solar: solarShield, power: powerBuff, ice: iceBlock, stars: stunStars, egg: phoenixEgg };

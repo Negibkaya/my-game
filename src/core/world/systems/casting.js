@@ -28,7 +28,7 @@ export const castingMethods = {
       return true;
     }
     if (k === 'B') {
-      const a = this.aim(u, x, z, { pt: 1, rng: u.falling ? 9 : 4.6 });
+      const a = this.aim(u, x, z, { pt: 1, rng: u.falling ? 5.6 : 2.8 });
       u.cd.B = BLINK.cd;
       this.teleport(u, a.x, a.z);
       u.invis = 0;

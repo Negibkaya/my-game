@@ -100,7 +100,7 @@ export interface GameState {
   ready: boolean;
   chat: ChatController<any> | null;
   screen: 'none' | 'menu' | 'hero' | 'pause' | 'result';
-  modal: null | 'search' | 'lobby' | 'join' | 'settings';
+  modal: null | 'search' | 'lobby' | 'join' | 'settings' | 'patch';
   online: number | null;
   img: Record<string, string>;
   S: Prefs;
@@ -117,6 +117,7 @@ export interface Api {
   cancelSearch(): void;
   closeModal(): void;
   openBots(): void;
+  openPatch(): void;
   openLobby(): void;
   createRoom(mode: ModeId): void;
   joinRoom(code: string): void;

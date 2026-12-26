@@ -21,12 +21,12 @@ export default {
       rng: 8.5,
       d: '{dmg} урона, большой шар.',
       ai: { k: 'aim', sp: 15 },
-      fn: shot({ look: 'orb', sp: 15, r: 0.38, rng: 8.5, dmg: 2 }),
+      fn: shot({ look: 'orb', sp: 15, r: 0.38, rng: 8.5, dmg: 1 }),
     },
     Q: {
       n: 'Падающая звезда',
       i: 'meteor',
-      cd: 5,
+      cd: 9,
       w: 0.15,
       act: ['raise', 0.5],
       s: 'void',
@@ -36,18 +36,18 @@ export default {
       ai: { k: 'area', delay: 1.1 },
       fn: (w, u, a) => {
         w.fx.drop(a.x, a.z, 1, 'meteor', '#ff8a5c');
-        w.area({ u, x: a.x, z: a.z, r: 2, delay: 1, dmg: 5, kb: 1, tile: 1, kind: 'fire', c: '#ff8a5c' });
+        w.area({ u, x: a.x, z: a.z, r: 2, delay: 0.9, dmg: 7, kb: 1, tile: 1, kind: 'fire', c: '#ff8a5c' });
       },
     },
     E: {
       n: 'Невесомость',
       i: 'lift',
-      cd: 8,
+      cd: 12,
       w: 0.15,
       act: ['cast', 0.45],
       s: 'void',
       rng: 9,
-      d: 'Первый задетый враг взмывает в воздух на 1,1 с, а упав, получает {dmg*2} урона.',
+      d: 'Первый задетый враг взмывает в воздух на 1,1 с, а упав, получает {dmg*1.5} урона.',
       ai: { k: 'aim', sp: 13 },
       fn: (w, u, a) =>
         w.proj({
@@ -59,10 +59,10 @@ export default {
           r: 0.5,
           rng: 9,
           on: (t, p) => {
-            if (!w.hit(p.u, t, { dmg: 1, ab: true, stun: 1.1 }) || t.dead) return;
+            if (!w.hit(p.u, t, { dmg: 2, ab: true, stun: 1.1 }) || t.dead) return;
             t.lift = t.liftMax = 1.1;
             t.liftEnd = () => {
-              w.hit(p.u, t, { dmg: 2 });
+              w.hit(p.u, t, { dmg: 3, ab: true });
               w.fx.dust(t.x, t.z, 12);
             };
           },
@@ -71,7 +71,7 @@ export default {
     F: {
       n: 'Рокировка',
       i: 'swap',
-      cd: 8.5,
+      cd: 11,
       w: 0.1,
       act: ['thrust', 0.4],
       move: 1,
@@ -95,7 +95,7 @@ export default {
           on: t => {
             if (u.dead) return;
             hit = 1;
-            w.hit(u, t, { dmg: 1, ab: true });
+            w.hit(u, t, { dmg: 2, ab: true });
             if (t.dead || t.falling) return;
             const x = t.x,
               z = t.z,
@@ -117,7 +117,7 @@ export default {
     R: {
       n: 'Сингулярность',
       i: 'blackhole',
-      cd: 20,
+      cd: 40,
       w: 0.35,
       act: ['raise', 0.8],
       s: 'void',

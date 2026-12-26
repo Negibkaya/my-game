@@ -36,6 +36,7 @@ window.__g = {
   renderer,
   cam,
   startLab,
+  startDemo,
   labCast,
   get LB() {
     return LB;

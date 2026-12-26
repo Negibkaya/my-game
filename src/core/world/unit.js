@@ -49,6 +49,7 @@ export class Unit {
         atkReset: 0,
         sleep: 0,
         confuse: 0,
+        ninet: 0,
         mood: 0,
         cd: { A: 0, Q: 0, E: 0, F: 0, R: 0, B: 0 },
         recast: {},

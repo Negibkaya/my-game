@@ -209,8 +209,15 @@ export class Bot {
       gz = t.z;
     }
     const d = t ? hyp(gx - u.x, gz - u.z) : 9;
+    // зелье рядом — стоит сделать крюк
+    const pot = w.props.find(p => p.potion && !p.dead && hyp(p.x - u.x, p.z - u.z) < 5);
+    if (pot && (!t || d > 3)) {
+      gx = pot.x;
+      gz = pot.z;
+      want = 0;
+    }
     let nav = null;
-    if (t && d > want) {
+    if ((t || pot) && hyp(gx - u.x, gz - u.z) > want) {
       nav = A.nextStep(u.x, u.z, gx, gz);
       if (!nav) nav = this.cross(gx, gz) || c;
     } else if (A.islands && !c.n) nav = this.cross(c.x, c.z) || c; // свой остров кончается

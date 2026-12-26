@@ -17,19 +17,19 @@ export default {
       act: ['shoot', 0.42],
       s: 'ice',
       rng: 8.5,
-      d: '{dmg} урона. Попадания способностями копят заряды; на 3 зарядах льдинка морозит.',
+      d: '{dmg} урона. Попадания способностями копят заряды; на 2 зарядах льдинка морозит.',
       ai: { k: 'aim', sp: 15 },
       fn: (w, u, a) => {
         const o = u.own || u,
-          f = o.charge >= 3;
+          f = o.charge >= 2;
         if (f) o.charge = 0;
-        w.proj({ u, dx: a.dx, dz: a.dz, look: 'shard', sp: 15, rng: 8.5, dmg: 1.5, h: f ? { frost: 3 } : {} });
+        w.proj({ u, dx: a.dx, dz: a.dz, look: 'shard', sp: 15, rng: 8.5, dmg: 1, h: f ? { frost: 3 } : {} });
       },
     },
     Q: {
       n: 'Морозный круг',
       i: 'snow',
-      cd: 4.5,
+      cd: 8,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'ice',
@@ -37,12 +37,12 @@ export default {
       pt: 1,
       d: 'Через {dur} с: {dmg} урона и «Заморозка». Замороженных повторно — оглушает.',
       ai: { k: 'area', delay: 0.65 },
-      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 2, delay: 0.5, dmg: 3, frost: 3, kind: 'ice', each: () => (u.own || u).charge++ }),
+      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 4, frost: 3, kind: 'ice', each: () => (u.own || u).charge++ }),
     },
     E: {
       n: 'Ледяная тропа',
       i: 'bridge',
-      cd: 10,
+      cd: 13,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'ice',
@@ -63,7 +63,7 @@ export default {
     F: {
       n: 'Волна стужи',
       i: 'icewave',
-      cd: 8,
+      cd: 11,
       w: 0.12,
       act: ['throw', 0.45],
       s: 'ice',
@@ -82,9 +82,9 @@ export default {
           rng: 9.5,
           pierce: 1,
           thru: 1,
-          dmg: 2,
+          dmg: 3,
           on: (t, p) => {
-            w.hit(p.u, t, { dmg: 2, ab: true, frost: 3, dx: p.dx, dz: p.dz });
+            w.hit(p.u, t, { dmg: 3, ab: true, frost: 3, dx: p.dx, dz: p.dz });
             (u.own || u).charge++;
           },
           end: () => {
@@ -102,7 +102,7 @@ export default {
     R: {
       n: 'Зимний приговор',
       i: 'crystal',
-      cd: 17,
+      cd: 36,
       w: 0.35,
       act: ['raise', 0.8],
       s: 'ice',
@@ -111,7 +111,7 @@ export default {
       d: 'Ледяной шторм радиусом {rad}: {dmg} урона, «Заморозка» и ледяная корка вместо дыр.',
       ai: { k: 'area', delay: 1.1 },
       fn: (w, u, a) =>
-        w.area({ u, x: a.x, z: a.z, r: 4.2, delay: 0.8, dmg: 4, frost: 4, kind: 'ice', done: () => w.arena.freeze(a.x, a.z, 3.8, 7) }),
+        w.area({ u, x: a.x, z: a.z, r: 4.2, delay: 0.8, dmg: 6, frost: 4, kind: 'ice', done: () => w.arena.freeze(a.x, a.z, 3.8, 7) }),
     },
   },
 };

@@ -1,4 +1,4 @@
-import { FaChevronDown, FaChevronRight, FaCog, FaGraduationCap, FaRobot, FaSearch, FaShieldAlt, FaUsers } from 'react-icons/fa';
+import { FaChevronDown, FaChevronRight, FaCog, FaScroll, FaGraduationCap, FaRobot, FaSearch, FaShieldAlt, FaUsers } from 'react-icons/fa';
 import { api, Dropdown, Item, Logo, useGame } from '../components/kit';
 
 export default function MainMenu() {
@@ -26,6 +26,10 @@ export default function MainMenu() {
             </button>
             <button className={ghost} data-a="lab" onClick={() => api.lab()}>
               <FaGraduationCap className="text-[18px] text-mist" /> Тренировочное лобби
+            </button>
+            <button className={ghost} data-a="patch" onClick={() => api.openPatch()}>
+              <FaScroll className="text-[18px] text-gold" /> Патчноут 2.0
+              <span className="ml-auto rounded bg-ember px-1.5 py-0.5 text-[10px] font-bold text-white">NEW</span>
             </button>
             {admin && (
               <button className={ghost} data-a="admin" onClick={() => api.admin()}>

@@ -37,26 +37,58 @@ export default {
         }),
     },
     Q: {
-      n: 'Пробивающий выстрел',
+      n: 'Натянутая тетива',
       i: 'bigarrow',
-      cd: 6,
-      w: 0.55,
-      act: ['bow', 0.85],
+      cd: 11,
+      w: 0.05,
+      act: ['bow', 0.3],
       s: 'bow',
-      mv: 0.15,
       rng: 16,
-      d: 'После натяжения пробивает всех на 16 метров: {dmg} урона, отброс.',
+      d: 'Стоя на месте, крутись мышью и выбирай цель, пока тянется тетива (до 1,4 с). Выстрел — повторным нажатием или сам. От 3 до {dmg} урона, пробивает всех.',
       ai: { k: 'aim', sp: 26, rng: 13, lead: 0.5 },
-      fn: (w, u, a) => {
-        w.proj({ u, dx: a.dx, dz: a.dz, look: 'bigarrow', sp: 27, r: 0.5, rng: 16, pierce: 1, dmg: 4, h: { kb: 2.2, ab: true } });
-        w.push(u, -a.dx, -a.dz, 0.5);
-        w.fx.shake(0.2, u.x, u.z);
+      fn: (w, u) => {
+        if (u.own) return;
+        let held = 0;
+        // одна и та же поза на всё натяжение: новый объект act каждый тик перезапускал бы эффект выстрела
+        const pose = { n: 'bow', t: 0, w: 0.2, d: 3 };
+        const fire = () => {
+          delete u.recast.Q;
+          if (u.dead) return;
+          const a = w.aim(u, u.ax, u.az),
+            k = Math.min(1, held / 1.1);
+          u.face = D.atan2(a.dx, a.dz);
+          u.act = { n: 'bow', t: 0.2, w: 0.2, d: 0.7 };
+          w.fx.snd('bow', u.x, u.z);
+          w.proj({ u, dx: a.dx, dz: a.dz, look: 'bigarrow', sp: 24 + 6 * k, r: 0.35 + 0.2 * k, rng: 16, pierce: 1, dmg: 3 + 2 * k, h: { kb: 1.4 + 1.4 * k, ab: true } });
+          w.push(u, -a.dx, -a.dz, 0.4);
+          w.fx.shake(0.1 + 0.2 * k, u.x, u.z);
+        };
+        w.channel(u, 1.4, {
+          act: 'bow',
+          mv: 0,
+          tick: dt => {
+            held += dt;
+            const a = w.aim(u, u.ax, u.az);
+            u.face = D.atan2(a.dx, a.dz);
+            pose.t = 0.19 * Math.min(1, held * 2);
+            u.act = pose;
+          },
+          stop: () => {
+            delete u.recast.Q;
+          },
+          end: fire,
+        });
+        w.fx.aimLine(u, 1.4);
+        u.recast.Q = () => {
+          u.channel = null;
+          fire();
+        };
       },
     },
     E: {
       n: 'Порыв',
       i: 'wind',
-      cd: 7,
+      cd: 12,
       w: 0.12,
       act: ['cast', 0.42],
       s: 'wind',
@@ -81,7 +113,7 @@ export default {
     F: {
       n: 'Вихрь',
       i: 'tornado',
-      cd: 8,
+      cd: 12,
       w: 0.06,
       act: ['spin', 0.5],
       s: 'wind',
@@ -96,7 +128,7 @@ export default {
     R: {
       n: 'Четыре ветра',
       i: 'fourarrows',
-      cd: 17,
+      cd: 34,
       w: 0.2,
       act: ['bow', 0.5],
       s: 'bow',

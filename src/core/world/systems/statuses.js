@@ -54,13 +54,9 @@ export const statusesMethods = {
     const s = src.own || src;
     if (t.dead || t.own || this.ally(s, t) || t.invuln > 0 || t.y < -2) return false;
     let d = (o.dmg || 0) * (o.dmgMul ?? s._dmgMul ?? 1); // множитель урона из админ-балаанса (на способность)
-    if (d > 0 && t.mark?.by === s && t.mark.n > 0 && !o.dot) {
-      d += 1.5;
-      t.mark.n--;
-    }
-    if (d > 0 && t.rotT > 0 && t.rotBy === s && !o.dot) d += 1;
+    if (d > 0 && t.rotT > 0 && t.rotBy === s && !o.dot && o.ab) d += 1;
     if (d > 0 && t.sleep > 0 && !o.dot && !o.sleep) {
-      d *= 2;
+      if (o.ab) d *= 2; // обычная атака будит, но всегда бьёт на 1
       t.sleep = 0;
       t.stun = 0;
       this.fx.nimWake(t);

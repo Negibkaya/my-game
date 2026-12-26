@@ -13,6 +13,8 @@ export const simulationMethods = {
       if (this.time >= this.runeNext) this.spawnRune();
       this.mapStep(dt);
       this.mineStep(dt);
+      this.teslaStep(dt);
+      this.potionStep(dt);
     }
     for (let i = this.timers.length; i--;) {
       const T = this.timers[i];
@@ -145,6 +147,7 @@ export const simulationMethods = {
       'eggT',
       'sleep',
       'confuse',
+      'ninet',
     ])
       if (u[k] > 0) u[k] -= dt;
     if (u.stun <= 0) u.ice = 0;
@@ -291,7 +294,7 @@ export const simulationMethods = {
   collide(u) {
     let h = false;
     for (const p of this.props)
-      if (!p.dead) {
+      if (!p.dead && !p.potion && !p.mine) {
         const dx = u.x - p.x,
           dz = u.z - p.z,
           d = hyp(dx, dz) || 0.01,
@@ -404,7 +407,7 @@ export const simulationMethods = {
     // thru — снаряд проходит насквозь и не останавливается, но пропы (в т.ч. руны) на пути дамажит; иначе чакрам Нокса летал сквозь руны без урона
     if (!end)
       for (const o of this.props)
-        if (!o.dead && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * 0.7) {
+        if (!o.dead && !o.potion && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * 0.7) {
           if (!p.pbrk?.has(o)) {
             this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0), p.atk);
             (p.pbrk ??= new Set()).add(o);

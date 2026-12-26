@@ -36,7 +36,7 @@ export default {
     Q: {
       n: 'Сфера парадокса',
       i: 'sphere',
-      cd: 6,
+      cd: 10,
       w: 0.2,
       act: ['cast', 0.5],
       s: 'time',
@@ -48,7 +48,7 @@ export default {
     E: {
       n: 'Секунда тишины',
       i: 'silence',
-      cd: 8,
+      cd: 12,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'time',
@@ -60,7 +60,7 @@ export default {
     F: {
       n: 'Отмотка',
       i: 'rewind',
-      cd: 9,
+      cd: 13,
       w: 0.05,
       act: ['leap', 0.4],
       rng: 6.5,
@@ -80,7 +80,7 @@ export default {
     R: {
       n: 'Стоп-время',
       i: 'hourglass',
-      cd: 20,
+      cd: 38,
       w: 0.3,
       act: ['raise', 0.7],
       rng: 7.5,

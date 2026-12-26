@@ -33,6 +33,7 @@ export const mapMethods = {
   /** Множитель скорости перезарядки: вода тормозит, на островах и в невесомости мобильность быстрее. */
   cdRate(u, k) {
     let r = u.hz === 'water' ? 0.5 : 1;
+    if (u.ninet > 0 && (k === 'Q' || k === 'E' || k === 'F')) r *= 2; // Девятихвостая Кицу
     if (this.mapId === 'sky') {
       const ab = k === 'B' ? null : u.kit[k],
         mobile = k === 'B' || !!ab?.move || ab?.ai?.k === 'move' || ab?.ai?.k === 'gap';

@@ -20,14 +20,17 @@ export default {
       act: ['slash', 0.48],
       s: 'swing',
       rng: 2.6,
-      d: '{dmg} урона широким взмахом и короткое замедление.',
+      d: '{dmg} урон широким взмахом и замедление. Каждый 3-й взмах лечит на 1.',
       ai: { k: 'melee' },
-      fn: (w, u, a) => w.cone(u, { ...a, rng: 2.6, arc: 1.9, dmg: 2.5, slow: [0.65, 1] }),
+      fn: (w, u, a) => {
+        u.swings = (u.swings || 0) + 1;
+        w.cone(u, { ...a, rng: 2.9, arc: 2, dmg: 1, slow: [0.6, 1.1], kb: 0.7, each: () => u.swings % 3 === 0 && w.heal(u, 1) });
+      },
     },
     Q: {
       n: 'Якорь-крюк',
       i: 'hook',
-      cd: 7,
+      cd: 10,
       w: 0.3,
       act: ['throw', 0.65],
       s: 'chain',
@@ -46,7 +49,7 @@ export default {
           chain: 1,
           on: (t, p) => {
             const o = p.u;
-            if (!w.hit(o, t, { dmg: 3, ab: true, stun: 0.25 }) || t.dead) return;
+            if (!w.hit(o, t, { dmg: 4, ab: true, stun: 0.4 }) || t.dead) return;
             const dx = o.x - t.x,
               dz = o.z - t.z,
               d = D.hypot(dx, dz) || 1;
@@ -58,7 +61,7 @@ export default {
     E: {
       n: 'Глотка',
       i: 'tongue',
-      cd: 6,
+      cd: 11,
       w: 0.16,
       act: ['cast', 0.45],
       s: 'slurp',
@@ -87,7 +90,7 @@ export default {
           stop: 1,
           trail: '#9fe05a',
           on: t => {
-            w.hit(u, t, { dmg: 2, kb: 5, ab: true, dx: a.dx, dz: a.dz });
+            w.hit(u, t, { dmg: 3, kb: 5, ab: true, dx: a.dx, dz: a.dz });
             w.fx.boom(t.x, t.z, 1.2, '#9fe05a');
           },
         }),
@@ -95,11 +98,11 @@ export default {
     R: {
       n: 'Болотная хмарь',
       i: 'cloud',
-      cd: 18,
+      cd: 34,
       w: 0.2,
       act: ['raise', 0.6],
       rng: 3.8,
-      d: '{dur} с облака яда вокруг: −45% скорости, {dmg} урона каждые 0,5 с, твои удары бьют на 1 сильнее.',
+      d: '{dur} с облака яда вокруг: −45% скорости, {dmg} урона каждые 0,5 с, способности бьют на 1 сильнее.',
       ai: { k: 'self', r: 3.6 },
       fn: (w, u) =>
         w.zone({
@@ -119,7 +122,7 @@ export default {
             t.rotA = (t.rotA || 0) + dt;
             if (t.rotA > 0.5) {
               t.rotA = 0;
-              w.hit(u, t, { dmg: 0.5, dot: 1, quiet: 1 });
+              w.hit(u, t, { dmg: 0.6, dot: 1, quiet: 1 });
             }
           },
         }),

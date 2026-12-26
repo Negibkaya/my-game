@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { bake, inst, makeMats } from '../kit/model-kit.js';
 import { SPEC } from '../heroes/index.js';
 import { Hold } from './hold.js';
+import { Life } from './life.js';
 
 const PI = Math.PI;
 const outCubic = k => 1 - (1 - k) ** 3;
@@ -166,6 +167,7 @@ export class Rig {
     this.lastFace = null;
     this.turn = 0;
     this.lift = 0;
+    this.life = new Life(id);
   }
   // st: {face, speed, act:{n,t,w,d,alt}, stun, fall, air, dash, frozen, dead, win, lift, hurt}
   pose(dt, st = {}) {
@@ -333,6 +335,7 @@ export class Rig {
     P.hx -= this.hurt * 0.25;
     P.arz -= this.hurt * 0.35;
     P.alz += this.hurt * 0.35;
+    this.life.update(this, P, st, dt);
     const f = 1 - Math.exp(-dt * fast);
     for (const k in P)
       if (k === 'spin' && (P.spin === 0 || Math.abs(P.spin - J.spin) > 4)) J.spin = P.spin;
@@ -381,7 +384,7 @@ export class Rig {
     // моргание
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + Math.random() * 3.5;
-    this.eyes.scale.y = st.dead ? 0.12 : this.blink < 0 ? 0.12 : st.stun ? 0.45 : 1;
+    this.life.eyes(this.eyes, st, this.blink);
     // пружинные цепочки
     const want = st.fall ? 1.8 : st.dash ? 1.35 : st.air ? 1 : this.run;
     const d = Math.min(dt, 0.033);

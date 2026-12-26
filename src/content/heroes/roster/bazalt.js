@@ -8,7 +8,7 @@ export default {
   c2: '#8a8f9c',
   role: 'Ближний бой · ломает остров',
   hard: 1,
-  speed: 0.94,
+  speed: 0.98,
   kit: {
     A: {
       n: 'Каменный кулак',
@@ -18,10 +18,10 @@ export default {
       act: ['punch', 0.5],
       s: 'swing',
       rng: 2.5,
-      d: '{dmg} урона и лёгкий отброс. Удар после любой способности — двойной.',
+      d: '{dmg} урон. Первый удар после способности — мощный отброс и замедление.',
       ai: { k: 'melee' },
       fn: (w, u, a) => {
-        w.cone(u, { ...a, rng: 2.5, arc: 1.5, dmg: u.charged ? 4 : 2, kb: 1.3 });
+        w.cone(u, { ...a, rng: 2.5, arc: 1.5, dmg: 1, kb: u.charged ? 3.4 : 1.1, slow: u.charged ? [0.55, 1.2] : null });
         if (u.charged) w.fx.shake(0.25, u.x, u.z);
         u.charged = false;
       },
@@ -29,7 +29,7 @@ export default {
     Q: {
       n: 'Разлом',
       i: 'wave',
-      cd: 5.5,
+      cd: 12,
       w: 0.28,
       act: ['slam', 0.6],
       s: 'rock',
@@ -49,7 +49,7 @@ export default {
           sp: 13,
           rng: 8.5,
           pierce: 1,
-          dmg: 3,
+          dmg: 4,
           h: { kb: 4.6, ab: true },
           step: p => {
             if (p.go - (p.l || 0) > 0.8) {
@@ -63,13 +63,13 @@ export default {
     E: {
       n: 'Притяжение',
       i: 'pull',
-      cd: 8,
+      cd: 11,
       w: 0.25,
       act: ['raise', 0.55],
       rng: 4.6,
       d: 'Тянет к себе всех в радиусе {rad} и наносит {dmg} урона.',
       ai: { k: 'self', r: 4.4, min: 1.8 },
-      fn: (w, u) => w.area({ u, x: u.x, z: u.z, r: 4.6, dmg: 2, pull: 4, kind: 'pull' }),
+      fn: (w, u) => w.area({ u, x: u.x, z: u.z, r: 4.6, dmg: 3, pull: 4, kind: 'pull' }),
     },
     F: {
       n: 'Горный прыжок',
@@ -91,14 +91,14 @@ export default {
           d: 0.55,
           land: () => {
             u.act = { n: 'slam', t: 0.1, w: 0.1, d: 0.5 };
-            w.area({ u, x: u.x, z: u.z, r: 2.3, dmg: 2, stun: 0.9, tile: 1, tr: 1.1, kind: 'rock' });
+            w.area({ u, x: u.x, z: u.z, r: 2.3, dmg: 3, stun: 0.9, tile: 1, tr: 1.1, kind: 'rock' });
           },
         }),
     },
     R: {
       n: 'Эхо бездны',
       i: 'quake',
-      cd: 18,
+      cd: 34,
       w: 0.55,
       act: ['slam', 1],
       s: 'rock',

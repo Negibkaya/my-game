@@ -1,5 +1,6 @@
 /** Герой «mortis»: характеристики и способности (детерминированная боевая логика). */
 import { toPt } from '../ability-helpers.js';
+import * as D from '../../../shared/dmath.js';
 
 export default {
   hp: 62,
@@ -19,19 +20,19 @@ export default {
       act: ['slash', 0.56],
       s: 'swing',
       rng: 3,
-      d: 'Широкий взмах: {dmg} урона, +1 HP за каждого задетого.',
+      d: 'Широкий взмах: {dmg} урон, +0,5 HP за каждого задетого.',
       ai: { k: 'melee' },
-      fn: (w, u, a) => w.cone(u, { ...a, rng: 3, arc: 2.2, dmg: 2, kb: 0.7, each: () => w.heal(u, 1) }),
+      fn: (w, u, a) => w.cone(u, { ...a, rng: 3, arc: 2.2, dmg: 1, kb: 0.9, each: () => w.heal(u, 0.5) }),
     },
     Q: {
       n: 'Костяной отряд',
       i: 'skull',
-      cd: 6,
+      cd: 9,
       w: 0.22,
       act: ['raise', 0.55],
       s: 'bone',
       rng: 10,
-      d: 'Три скелета бегут вперёд: по {dmg} урона и замедление.',
+      d: 'Три скелета бегут и наводятся: по {dmg} урона и замедление.',
       ai: { k: 'aim', sp: 8, rng: 8 },
       fn: (w, u, a) => {
         for (const s of [-1, 0, 1])
@@ -44,45 +45,50 @@ export default {
             look: 'skel',
             y: 0.25,
             sp: 8,
-            homing: 0.9,
+            homing: 1.6,
             r: 0.4,
             rng: 10,
-            dmg: 1.5,
+            dmg: 2,
             h: { ab: true, slow: [0.6, 1.2], kb: 0.8 },
           });
       },
     },
     E: {
-      n: 'Стена мертвецов',
-      i: 'hands',
-      cd: 9,
+      n: 'Костяная клетка',
+      i: 'cage',
+      cd: 13,
       w: 0.2,
       act: ['slam', 0.6],
       s: 'bone',
-      rng: 6,
+      rng: 7,
       pt: 1,
-      d: 'Руки из земли на {dur} с: не пропускают врагов и снаряды, хватают за ноги.',
-      ai: { k: 'aim', sp: 20, rng: 5.5 },
+      d: 'Кольцо мертвых рук на {dur} с: запирает всех внутри, не пускает снаряды. Через 0,5 с — {dmg} урона в центре.',
+      ai: { k: 'area', delay: 0.5, rng: 6 },
       fn: (w, u, a) => {
-        const x = a.x,
-          z = a.z;
-        w.wall({
-          u,
-          x1: x - a.dz * 2.8,
-          z1: z + a.dx * 2.8,
-          x2: x + a.dz * 2.8,
-          z2: z - a.dx * 2.8,
-          t: 4,
-          block: 1,
-          hit: new Set(),
-          kind: 'hands',
-        });
+        const seen = new Set(),
+          R = 2.4;
+        for (let i = 0; i < 6; i++) {
+          const p = i * 1.0472,
+            q = p + 1.0472;
+          w.wall({
+            u,
+            x1: a.x + D.sin(p) * R,
+            z1: a.z + D.cos(p) * R,
+            x2: a.x + D.sin(q) * R,
+            z2: a.z + D.cos(q) * R,
+            t: 2.4,
+            block: 1,
+            hit: seen,
+            kind: 'hands',
+          });
+        }
+        w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 3, kind: 'rock', c: '#6dffb4' });
       },
     },
     F: {
       n: 'Таран',
       i: 'dash',
-      cd: 8,
+      cd: 11,
       w: 0.15,
       act: ['thrust', 0.4],
       rng: 6,
@@ -91,22 +97,30 @@ export default {
       d: 'Рывок с мечом наперевес: {dmg} урона и отброс всем на пути.',
       ai: { k: 'gap', line: 1 },
       fn: (w, u, a) =>
-        w.dash(u, { ...toPt(u, a, 16), trail: '#6dffb4', on: t => w.hit(u, t, { dmg: 2, kb: 3, ab: true, dx: a.dx, dz: a.dz }) }),
+        w.dash(u, { ...toPt(u, a, 16), trail: '#6dffb4', on: t => w.hit(u, t, { dmg: 3, kb: 3, ab: true, dx: a.dx, dz: a.dz }) }),
     },
     R: {
       n: 'Казнь',
       i: 'execute',
-      cd: 18,
+      cd: 38,
       w: 0.75,
       act: ['slam', 1.25],
       mv: 0,
       s: 'rock',
       rng: 10,
-      d: 'Удар рассекает остров: {dmg} урона, оглушение 1,2 с, полоса плиток падает в бездну.',
+      d: 'Рассекает остров: {dmg} урона + 1 за каждые 6 HP, которых врагу не хватает, оглушение 1,2 с. Каждая жертва лечит на 6.',
       ai: { k: 'aim', sp: 60, rng: 9, lead: 0.8 },
       tele: [10, 1.1],
       fn: (w, u, a) => {
-        w.line(u, u.x, u.z, a.dx, a.dz, 10, 1.25, { dmg: 5, stun: 1.2 });
+        w.line(u, u.x, u.z, a.dx, a.dz, 10, 1.25, {
+          dmg: 5,
+          stun: 1.2,
+          each: t => {
+            const m = Math.min(5, Math.floor((t.max - t.hp) / 6));
+            if (m > 0 && !t.dead) w.hit(u, t, { dmg: m, quiet: 1 });
+            w.heal(u, 6);
+          },
+        });
         w.arena.damageLine(u.x + a.dx * 1.6, u.z + a.dz * 1.6, a.dx, a.dz, 9, 0.62, 2);
         w.arena.damageLine(u.x + a.dx * 1.2, u.z + a.dz * 1.2, a.dx, a.dz, 9, 1.4, 1);
         w.fx.cleave(u.x, u.z, a.dx, a.dz, 10, '#6dffb4');

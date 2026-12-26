@@ -57,6 +57,10 @@ Object.assign(api, {
     }
     set({ modal: null, lobby: null });
   },
+  openPatch() {
+    click();
+    set({ modal: 'patch' });
+  },
   openBots() {
     click();
     openLocal();

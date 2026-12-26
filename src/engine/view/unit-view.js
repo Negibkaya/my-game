@@ -116,6 +116,7 @@ export class UnitView {
       eggOn = u.eggT > 0 && !u.dead;
     rig.root.visible = !eggOn && this.a > 0.01;
     this.toggle('egg', eggOn, dt, fx);
+    this.toggle('ninetails', alive && u.ninet > 0, dt, fx);
     this.toggle('solar', alive && u.reflect > 0 && u.hero !== 'klats', dt, fx);
     this.toggle('magnet', alive && u.reflect > 0 && u.hero === 'klats', dt, fx);
     this.toggle('power', alive && u.doubleT > 0, dt, fx);

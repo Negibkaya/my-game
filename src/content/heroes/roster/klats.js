@@ -27,7 +27,7 @@ export default {
     Q: {
       n: 'Лазер',
       i: 'laser',
-      cd: 5.5,
+      cd: 12,
       w: 0.22,
       act: ['cast', 0.45],
       s: 'laser',
@@ -37,13 +37,13 @@ export default {
       tele: [10, 0.35],
       fn: (w, u, a) => {
         w.fx.beam(u.x + a.dx * 0.5, u.z + a.dz * 0.5, u.x + a.dx * 10, u.z + a.dz * 10, '#ff5f4d', 0.22, 0.28);
-        w.line(u, u.x, u.z, a.dx, a.dz, 10, 0.5, { dmg: 3, disarm: 2 });
+        w.line(u, u.x, u.z, a.dx, a.dz, 10, 0.5, { dmg: 4, disarm: 2 });
       },
     },
     E: {
       n: 'Пара порталов',
       i: 'portal',
-      cd: 11,
+      cd: 14,
       w: 0.1,
       act: ['cast', 0.45],
       rng: 8,
@@ -73,13 +73,13 @@ export default {
       ai: { k: 'self', r: 2.4, def: 1 },
       fn: (w, u) => {
         u.reflect = 1.5;
-        w.area({ u, x: u.x, z: u.z, r: 2.7, dmg: 1, kb: 4, kind: 'wind', c: '#58e0ff' });
+        w.area({ u, x: u.x, z: u.z, r: 2.7, dmg: 2, kb: 4, kind: 'wind', c: '#58e0ff' });
       },
     },
     R: {
       n: 'Луч распада',
       i: 'deathray',
-      cd: 18,
+      cd: 36,
       w: 0.3,
       act: ['cast', 0.6],
       s: 'laser',
@@ -106,7 +106,7 @@ export default {
             acc += dt;
             if (acc > 0.25) {
               acc = 0;
-              w.line(u, u.x, u.z, dx, dz, 9, 0.5, { dmg: 1, slow: [0.7, 0.4], quiet: 1 });
+              w.line(u, u.x, u.z, dx, dz, 9, 0.55, { dmg: 1.2, slow: [0.7, 0.4], quiet: 1 });
               w.arena.damageLine(u.x + dx * 6.8, u.z + dz * 6.8, dx, dz, 2, 0.5, 1);
             }
           },

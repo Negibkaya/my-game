@@ -7,9 +7,23 @@ import { hyp } from '../math.js';
 export const entitiesMethods = {
   // atk — номер взмаха обычной атаки (0/undefined — способность)
   hurtProp(p, n, src, rn, atk) {
-    if (p.dead) return;
+    if (p.dead || p.potion) return;
     if (p.mine) {
       this.explodeMine(p); // попадание по мине её подрывает
+      return;
+    }
+    if (p.tesla) {
+      // свои свою катушку не ломают; обычная атака по металлу бьёт за 2
+      if (src && this.ally(p.own, src)) return;
+      if (atk) {
+        if (p.lastAtk === atk) return;
+        p.lastAtk = atk;
+        rn = n = 2;
+      }
+      p.hp -= rn ?? n;
+      this.fx.burst(p.x, 1.2, p.z, '#9fe8ff', 8, { sp: 4 });
+      this.fx.propHit(p);
+      if (p.hp <= 0) this.endTesla(p);
       return;
     }
     if (p.crate) {
@@ -34,6 +48,36 @@ export const entitiesMethods = {
   // содержимое ящика достаётся тому, кто его разбил
   openCrate(p, s) {
     const loot = rollLoot(this.rnd());
+    if (loot === 'mine') this.spawnMine(p);
+    else if (loot !== 'nothing') this.spawnPotion(p, loot);
+    this.fx.crateOpen(p, s, loot);
+  },
+  // зелье лежит на месте ящика, достаётся тому, кто первым на него наступит
+  spawnPotion(p, loot) {
+    const q = { x: p.x, z: p.z, r: 0.35, hp: 1, max: 1, kind: 'potion', potion: 1, loot, arm: 0.45, life: LOOT.potionLife };
+    this.props.push(q);
+    this.fx.propSpawn(q);
+  },
+  potionStep(dt) {
+    for (const p of this.props) {
+      if (!p.potion || p.dead) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.dead = true;
+        this.fx.propDie(p);
+        continue;
+      }
+      if ((p.arm -= dt) > 0) continue;
+      for (const u of this.units)
+        if (!u.dead && !u.own && !u.falling && !u.leap && u.y < 1 && hyp(u.x - p.x, u.z - p.z) < p.r + u.r) {
+          p.dead = true;
+          this.drink(u, p.loot);
+          this.fx.potionTake(p, u);
+          break;
+        }
+    }
+  },
+  drink(s, loot) {
     if (loot === 'heal') this.heal(s, LOOT.heal);
     else if (loot === 'haste') this.haste(s, LOOT.haste.mul, LOOT.haste.t);
     else if (loot === 'invis') {
@@ -41,8 +85,7 @@ export const entitiesMethods = {
       s.reveal = 0;
     } else if (loot === 'cd') {
       for (const k of ['Q', 'E', 'F', 'R', 'B']) if (s.cd[k] > 0) s.cd[k] = Math.max(0, s.cd[k] - LOOT.cdCut);
-    } else if (loot === 'mine') this.spawnMine(p);
-    this.fx.crateOpen(p, s, loot);
+    }
   },
   // мина — настоящая сущность на земле там, где был ящик: срабатывает, когда на неё наступят (или по ней попадут)
   spawnMine(p) {
@@ -86,6 +129,42 @@ export const entitiesMethods = {
       }
       this.interrupt(u);
       this.push(u, l < 0.01 ? 1 : dx / (l || 1), l < 0.01 ? 0 : dz / l, kbDistance(LOOT.mine.kb, u.hp, u.max));
+    }
+  },
+  // Башня Tesla (Вольта): без урона, микростан и отталкивание; одна на героя
+  spawnTesla(u, x, z) {
+    for (const p of this.props) if (p.tesla && p.own === u && !p.dead) this.endTesla(p);
+    const p = { x, z, r: 0.45, hp: 10, max: 10, kind: 'tesla', tesla: 1, own: u, life: 10, zt: 0.6 };
+    this.props.push(p);
+    this.fx.propSpawn(p);
+  },
+  endTesla(p) {
+    p.dead = true;
+    this.fx.burst(p.x, 1.2, p.z, '#9fe8ff', 20, { sp: 6 });
+    this.fx.propDie(p);
+  },
+  teslaStep(dt) {
+    for (const p of this.props) {
+      if (!p.tesla || p.dead) continue;
+      p.life -= dt;
+      if (p.life <= 0 || p.own.dead) {
+        this.endTesla(p);
+        continue;
+      }
+      p.zt -= dt;
+      if (p.zt > 0) continue;
+      let zapped = 0;
+      for (const t of this.foes(p.own))
+        if (!t.falling && !t.leap && t.y < 1.6 && hyp(t.x - p.x, t.z - p.z) < 3.2 + t.r * 0.5) {
+          if (this.hit(p.own, t, { stun: 0.25, kb: 2.6, fx: p.x, fz: p.z })) {
+            zapped++;
+            this.fx.bolt(p.x, 1.95, p.z, t.x, 1, t.z, '#9fe8ff', 0.1, 0.25);
+          }
+        }
+      if (zapped) {
+        p.zt = 1.4;
+        this.fx.teslaPulse(p.x, p.z, 3.2);
+      }
     }
   },
   spawnRune() {

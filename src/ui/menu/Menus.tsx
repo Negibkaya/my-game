@@ -1,6 +1,7 @@
 import MainMenu from './screens/MainMenu';
 import Matchmaking from './screens/Matchmaking';
 import Join from './screens/Join';
+import PatchNotes from './screens/PatchNotes';
 import Lobby from './screens/Lobby';
 import SettingsPanel from './settings/SettingsPanel';
 import HeroSelect from './screens/HeroSelect';
@@ -20,6 +21,7 @@ export default function Menus() {
       {screen === 'result' && <Result />}
       {modal === 'search' && <Matchmaking />}
       {modal === 'join' && <Join />}
+      {modal === 'patch' && <PatchNotes />}
       {modal === 'lobby' && lobby && <Lobby />}
       {modal === 'settings' && <SettingsPanel />}
       {toast && (

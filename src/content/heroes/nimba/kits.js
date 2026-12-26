@@ -27,7 +27,7 @@ const kitMasks = {
       const m = u.mood | 0,
         c = MOODS[m].c,
         look = 'nimmask' + m;
-      if (m === 0) w.proj({ u, dx: a.dx, dz: a.dz, look, c, sp: 17, r: 0.32, rng: 9.5, pierce: 1, dmg: 1.8 });
+      if (m === 0) w.proj({ u, dx: a.dx, dz: a.dz, look, c, sp: 17, r: 0.32, rng: 9.5, pierce: 1, dmg: 1 });
       else if (m === 1)
         w.proj({
           u,
@@ -39,19 +39,34 @@ const kitMasks = {
           r: 0.34,
           rng: 8.5,
           on: (t, p) => {
-            if (w.hit(p.u, t, { dmg: 1.5, dmgMul: p.dmgMul })) w.heal(u, 1.5);
+            if (w.hit(p.u, t, { dmg: 1, dmgMul: p.dmgMul })) w.heal(u, 1);
           },
         });
-      else if (m === 2)
-        for (const s of [-0.11, 0.11]) w.proj({ u, ...rot(a.dx, a.dz, s), look, c, sp: 20, r: 0.26, rng: 6, dmg: 1.3, h: { kb: 0.5 } });
-      else w.proj({ u, dx: a.dx, dz: a.dz, look, c, sp: 9, r: 0.6, rng: 7.5, dmg: 1.6, h: { slow: [0.65, 1.5] } });
+      else if (m === 2) {
+        const seen = new Set();
+        for (const s of [-0.11, 0.11])
+          w.proj({
+            u,
+            ...rot(a.dx, a.dz, s),
+            look,
+            c,
+            sp: 20,
+            r: 0.26,
+            rng: 6.5,
+            on: (t, p) => {
+              if (seen.has(t)) return;
+              seen.add(t);
+              w.hit(p.u, t, { dmg: 1, kb: 1.1, dx: p.dx, dz: p.dz, dmgMul: p.dmgMul });
+            },
+          });
+      } else w.proj({ u, dx: a.dx, dz: a.dz, look, c, sp: 9, r: 0.6, rng: 7.5, dmg: 1, h: { slow: [0.65, 1.5] } });
     },
   },
   Q: {
     lg: 2,
     n: 'Смена лица',
     i: 'ncycle',
-    cd: 2,
+    cd: 8,
     w: 0.06,
     act: ['nMask', 0.5],
     s: 'cast',
@@ -65,7 +80,7 @@ const kitMasks = {
       else if (m === 1) {
         w.haste(u, 1.35, 2);
         w.heal(u, 2);
-      } else if (m === 2) w.area({ ...base, r: 2.3, dmg: 2.5, kb: 1 });
+      } else if (m === 2) w.area({ ...base, r: 2.4, dmg: 3, kb: 1 });
       else w.area({ ...base, r: 2.7, dmg: 0.5, slow: [0.5, 1.6] });
       w.fx.nimMood(u, m);
     },
@@ -74,7 +89,7 @@ const kitMasks = {
     lg: 3,
     n: 'Колыбельная',
     i: 'nlull',
-    cd: 9,
+    cd: 13,
     w: 0.22,
     act: ['nLull', 0.7],
     s: 'slurp',
@@ -94,7 +109,7 @@ const kitMasks = {
         if (t.y > 1.5 || d > rng + t.r) continue;
         let an = Math.abs(D.atan2(dx, dz) - f);
         if (an > Math.PI) an = Math.PI * 2 - an;
-        if (an < arc / 2 + 0.2 || d < 0.9) w.hit(u, t, { dmg: 0.5, ab: true, sleep: big ? 2.8 : 2.1 });
+        if (an < arc / 2 + 0.2 || d < 0.9) w.hit(u, t, { dmg: 2, ab: true, sleep: big ? 2.8 : 2.1 });
       }
       w.fx.nimLullaby(u, f, rng, arc);
     },
@@ -102,7 +117,7 @@ const kitMasks = {
   F: {
     n: 'Теневой шаг',
     i: 'nfeint',
-    cd: 9,
+    cd: 12,
     w: 0.15,
     act: ['nFeint', 0.5],
     s: 'blink',
@@ -129,12 +144,12 @@ const kitMasks = {
           done = true;
           z.t = 0;
           const base = { u, x: sx, z: sz, r: z.r, boomFx: false, kind: 'nimpulse' };
-          if (m === 0) w.area({ ...base, dmg: 2, kb: 1.4 });
+          if (m === 0) w.area({ ...base, dmg: 3, kb: 1.4 });
           else if (m === 1) {
             const n = w.foes(u).filter(t => !t.dead && t.y < 1.6 && hyp(t.x - sx, t.z - sz) < z.r + 0.7).length;
             w.area({ ...base, dmg: 0.5 });
             if (n) w.heal(u, 2.5);
-          } else if (m === 2) w.area({ ...base, dmg: 3.5, kb: 2.2 });
+          } else if (m === 2) w.area({ ...base, dmg: 5, kb: 2.2 });
           else w.area({ ...base, dmg: 1, slow: [0.55, 1.6] });
           w.fx.nimBurst(sx, 0.9, sz, MOODS[m].c, 18, 3.4, 0.13, 0.5);
         },
@@ -146,7 +161,7 @@ const kitMasks = {
     lg: 3,
     n: 'Маскарад',
     i: 'nmask',
-    cd: 19,
+    cd: 36,
     w: 0.3,
     act: ['nMasq', 0.8],
     s: 'shadow',
@@ -154,7 +169,7 @@ const kitMasks = {
     d: 'Все вокруг надевают чужие лица: {dur} с управление движением перевёрнуто, {dmg} урона. На тающем острове это приговор.',
     ai: { k: 'self', r: 4.2 },
     fn: (w, u) => {
-      w.area({ u, x: u.x, z: u.z, r: 4.8, dmg: 2.5, confuse: 3 * (u._pmul?.dur ?? 1), kind: 'nimmasq', boomFx: false });
+      w.area({ u, x: u.x, z: u.z, r: 4.8, dmg: 4, confuse: 3 * (u._pmul?.dur ?? 1), kind: 'nimmasq', boomFx: false });
       w.fx.nimMasquerade(u.x, u.z, 4.8 * (u._pmul?.rad ?? 1));
     },
   },

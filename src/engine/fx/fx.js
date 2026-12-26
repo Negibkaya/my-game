@@ -8,6 +8,7 @@ import { shapesMethods } from './parts/shapes.js';
 import { combatMethods } from './parts/combat.js';
 import { entitiesMethods } from './parts/entities.js';
 import { worldPropsMethods } from './parts/world-props.js';
+import { itemsMethods } from './parts/items.js';
 
 G.crystal.computeVertexNormals();
 
@@ -42,7 +43,6 @@ export class FX {
     this.me = null;
     this.cam = null;
     this.props = new Map();
-    this.runeTops = new Map();
     this.propHits = new Map();
     this.rt = 0;
   }
@@ -57,7 +57,6 @@ export class FX {
     this.trails.clear();
     for (const m of this.props.values()) m.removeFromParent();
     this.props.clear();
-    this.runeTops.clear();
     this.propHits.clear();
     this.sh = 0;
     this.me = null;
@@ -93,13 +92,18 @@ export class FX {
   }
   update(dt) {
     this.rt += dt;
-    for (const [p, o] of this.runeTops) {
-      o.top.rotation.y += dt * 2.1 * o.dir;
-      o.top.position.y = 1.05 + Math.sin(this.rt * 2.2 + p.x * 3 + p.z) * 0.12;
-      if (o.float) o.g.position.y = 0.65 + Math.sin(this.rt * 1.6 + p.x * 2.1 + p.z * 1.3) * 0.13;
-      if (o.grow < 1) {
-        o.grow = Math.min(1, o.grow + dt * 2);
-        o.g.scale.setScalar(Math.max(0.01, (1 - (1 - o.grow) ** 3) * 1.15));
+    for (const [p, m] of this.props) {
+      m.userData.tick?.(dt, this.rt);
+      if (m.userData.pop < 1) {
+        const k = (m.userData.pop = Math.min(1, m.userData.pop + dt * 3));
+        m.scale.setScalar(Math.max(0.01, (m.userData.bs || 1) * (1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2)));
+      }
+      if (p.rune) {
+        if (p.float) m.position.y = 0.65 + Math.sin(this.rt * 1.6 + p.x * 2.1 + p.z * 1.3) * 0.13;
+        if ((m.userData.grow ?? 1) < 1) {
+          m.userData.grow = Math.min(1, m.userData.grow + dt * 2);
+          m.scale.setScalar(Math.max(0.01, (1 - (1 - m.userData.grow) ** 3) * 1.05));
+        }
       }
     }
     for (const [p, v] of this.propHits) {
@@ -214,4 +218,4 @@ export class FX {
   // ---------- реквизит ----------
 }
 
-Object.assign(FX.prototype, particlesMethods, shapesMethods, combatMethods, entitiesMethods, worldPropsMethods);
+Object.assign(FX.prototype, particlesMethods, shapesMethods, combatMethods, entitiesMethods, worldPropsMethods, itemsMethods);
