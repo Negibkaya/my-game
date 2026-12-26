@@ -16,7 +16,7 @@ import { MODES, BOT_LEVELS, cleanScoring, cleanSettings, reseat, startProblem, t
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
-const PICK_MS = 20000, QUEUE_WAIT_MS = 12000, IDLE_MS = 600, RESULT_MS = 15000, ROUND_MAX_TICKS = 60 * 600, MAX_LATE = 15;
+const PICK_MS = 20000, TURN_MS = 10000, QUEUE_WAIT_MS = 12000, IDLE_MS = 600, RESULT_MS = 15000, ROUND_MAX_TICKS = 60 * 600, MAX_LATE = 15;
 const BOT_NAMES = ['Гроза района', 'Мармелад', 'Тётя Зина', 'Кирпич', 'Шпрот', 'Барсук', 'Капитан Штиль', 'Пельмень', 'Лунатик', 'Сквозняк'];
 
 const indexPath = path.join(ROOT, 'index.html');
@@ -57,9 +57,9 @@ function seatView(room, seat, i, forClient) {
 }
 function roomStateFor(room, forClient) {
   const players = room.phase === 'pick'
-    ? room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot ? 1 : 0, hero: room.picks[s.id] || null, score: s.score, color: s.color, team: s.team, me: s.id === forClient.id }))
+    ? room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot ? 1 : 0, gone: !!s.gone, ready: room.readyColors.has(s.color), turn: !!room.draft && room.draftOrder[room.turnIdx] === s.color, hero: room.picks[s.color] || null, score: s.score, color: s.color, team: s.team, me: s.id === forClient.id }))
     : [];
-  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, seats: room.seats.map((x, i) => seatView(room, x, i, forClient)), timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil((room.pickEndsAt - Date.now()) / 1000)) : null, players };
+  return { t: 'room', code: room.code, phase: room.phase, hostId: room.hostId, isHost: room.hostId === forClient.id, settings: room.settings, seats: room.seats.map((x, i) => seatView(room, x, i, forClient)), timeLeft: room.phase === 'pick' ? Math.max(0, Math.ceil(((room.draft ? room.turnEndsAt : room.pickEndsAt) - Date.now()) / 1000)) : null, players };
 }
 function broadcastRoom(room) { for (const m of room.members) send(m, roomStateFor(room, m)); }
 
@@ -69,7 +69,7 @@ function genCode() {
   return code;
 }
 function makeRoom(host, settings, quick = false) {
-  const room = { code: genCode(), hostId: host.id, settings, quick, members: [host], seats: Array(settings.size).fill(null), phase: 'waiting', slots: null, picks: {}, pickEndsAt: 0, round: 0, nextTick: 0, t0: 0, last: [], out: [], lastPickBcast: 0, reports: new Map(), ready: new Set(), endAt: 0, hashes: new Map(), desync: false };
+  const room = { code: genCode(), hostId: host.id, settings, quick, members: [host], seats: Array(settings.size).fill(null), phase: 'waiting', slots: null, picks: {}, readyColors: new Set(), draft: false, draftOrder: [], turnIdx: -1, turnEndsAt: 0, pickEndsAt: 0, round: 0, nextTick: 0, t0: 0, last: [], out: [], lastPickBcast: 0, reports: new Map(), ready: new Set(), endAt: 0, hashes: new Map(), desync: false };
   room.seats[0] = { kind: 'human', id: host.id };
   rooms.set(room.code, room); host.room = room;
   return room;
@@ -101,20 +101,41 @@ function changeSettings(room, c, raw) {
   if (next.size < room.members.length) { send(c, { t: 'error', msg: 'В лобби больше людей, чем мест в этом режиме.' }); return; }
   room.seats = reseat(room.seats, next.size); room.settings = next; resetMatch(room); broadcastRoom(room);
 }
+// Пик: picks[color] — черновой выбор, readyColors — кто уже залочил героя кнопкой «Готов» (перевыбрать нельзя).
+// В командных режимах — драфт по очереди (команда 1, команда 2, …), таймер TURN_MS на ход; боты и ушедшие пикают мгновенно в свой ход.
+const heroLocked = (room, hero, exceptColor) => room.slots.some(s => s.color !== exceptColor && room.readyColors.has(s.color) && room.picks[s.color] === hero);
+const allReady = room => room.slots.every(s => room.readyColors.has(s.color));
+const turnColor = room => room.draftOrder[room.turnIdx];
+function randomFreeHero(room) { const used = new Set(room.slots.filter(s => room.readyColors.has(s.color)).map(s => room.picks[s.color]).filter(Boolean)); const taken = new Set([...used].map(h => HEROES[h].group).filter(Boolean)); const free = HERO_IDS.filter(h => !used.has(h) && !taken.has(HEROES[h].group)); return free[rndInt(free.length)]; }
+function autoReadySlot(room, s) { if (!room.picks[s.color] || heroLocked(room, room.picks[s.color], s.color)) room.picks[s.color] = randomFreeHero(room); room.readyColors.add(s.color); }
+function advanceDraft(room) {
+  for (;;) {
+    room.turnIdx++;
+    if (room.turnIdx >= room.draftOrder.length) { endPick(room); return; }
+    const color = room.draftOrder[room.turnIdx], s = room.slots.find(x => x.color === color);
+    if (!s || room.readyColors.has(color)) continue;
+    if (s.bot || s.gone) { autoReadySlot(room, s); continue; }
+    room.turnEndsAt = Date.now() + TURN_MS;
+    return;
+  }
+}
 function beginPick(room) {
   const prev = new Map((room.slots || []).map(s => [s.color, s.score]));
   if (room.settings.fill) room.seats.forEach((s, i) => { if (!s) room.seats[i] = newBot(room, 'normal'); });
   const tm = !!MODES[room.settings.mode].teams;
   room.slots = room.seats.map((s, i) => s && ({ id: s.kind === 'human' ? s.id : null, name: s.kind === 'human' ? memberById(room, s.id)?.name || 'Игрок' : s.name, bot: s.kind === 'bot' ? 1 : 0, level: s.level || 'normal', hero: null, score: prev.get(i) || 0, gone: false, color: i, team: teamOf(room.settings, i), tm })).filter(Boolean);
-  room.picks = {}; room.phase = 'pick'; room.pickEndsAt = Date.now() + PICK_MS;
+  room.picks = {}; room.readyColors = new Set(); room.draft = tm; room.draftOrder = []; room.turnIdx = -1; room.phase = 'pick'; room.pickEndsAt = Date.now() + PICK_MS;
   syncSlotGone(room);
-  broadcastRoom(room);
+  if (tm) { const byTeam = [[], []]; for (const s of room.slots) byTeam[s.team].push(s.color); for (let k = 0; k < Math.max(byTeam[0].length, byTeam[1].length); k++) { if (byTeam[0][k] != null) room.draftOrder.push(byTeam[0][k]); if (byTeam[1][k] != null) room.draftOrder.push(byTeam[1][k]); } advanceDraft(room); }
+  else for (const s of room.slots) if (s.bot || s.gone) room.readyColors.add(s.color); // FFA: боты и ушедшие готовы сразу, герой им достанется при старте
+  if (room.phase === 'pick') broadcastRoom(room);
 }
 function syncSlotGone(room) { if (room.slots) for (const s of room.slots) if (s.id != null && !room.members.some(m => m.id === s.id)) s.gone = true; }
 function endPick(room) {
   const used = new Set();
   const take = preferred => { if (preferred && HERO_IDS.includes(preferred) && !used.has(preferred)) { used.add(preferred); return preferred; } const taken = new Set([...used].map(h => HEROES[h].group).filter(Boolean)); const free = HERO_IDS.filter(h => !used.has(h) && !taken.has(HEROES[h].group)); const h = free[rndInt(free.length)]; used.add(h); return h; };
-  for (const s of room.slots) s.hero = take(s.bot ? null : room.picks[s.id]);
+  for (const s of room.slots) if (s.gone && !s.bot) { const seat = room.seats[s.color]; s.bot = 1; s.level = seat?.kind === 'bot' ? seat.level : 'normal'; } // ушёл ещё на выборе героя — с этого раунда за него играет бот (все клиенты получат bot=1 в roundStart и честно его посчитают)
+  for (const s of room.slots) s.hero = take(room.picks[s.color]);
   room.phase = 'playing'; room.round++; room.nextTick = 0; room.t0 = performance.now() + INTRO_MS; room.last = []; room.out = []; room.reports.clear(); room.ready.clear(); room.hashes.clear(); room.desync = false;
   for (const s of room.slots) s.in = { f: null, a: 0, q: [], at: 0 };
   const msg = { t: 'roundStart', mode: room.settings.mode, scoring: room.settings.scoring, seed: crypto.randomInt(0, 4294967296), theme: room.settings.theme >= 0 ? room.settings.theme : rndInt(3), round: room.round, goal: room.settings.goal, balance: serverBalance, scores: room.slots.map(s => s.score), players: room.slots.map(s => ({ id: s.id, name: s.name, bot: s.bot, hero: s.hero, level: s.level, color: s.color, team: s.team, tm: s.tm })) };
@@ -183,6 +204,10 @@ function leaveRoom(c) {
   const i = room.seats.findIndex(s => s?.kind === 'human' && s.id === c.id), live = room.phase === 'playing' || room.phase === 'ending' || room.phase === 'pick';
   if (i >= 0) room.seats[i] = live ? newBot(room, 'normal') : null; // посреди матча место занимает бот, чтобы команды остались равными
   if (live) syncSlotGone(room);
+  if (live) for (const m of room.members) send(m, { t: 'gone', id: c.id }); // остальные перечеркнут портрет; бот подхватит со следующего раунда (место в seats уже занято ботом)
+  if (room.phase === 'pick' && i >= 0) { // ушёл прямо на пике: в драфте его ход автопикается и идёт дальше, в FFA он считается готовым
+    if (room.draft) { if (turnColor(room) === i) advanceDraft(room); } else { room.readyColors.add(i); if (allReady(room)) endPick(room); }
+  }
   if (room.phase === 'waiting' || room.phase === 'finished' || room.phase === 'pick') broadcastRoom(room);
 }
 function removeFromQueue(c) { const key = c.inQueue; if (!key) return; const q = queues.get(key)?.list || [], i = q.indexOf(c); if (i >= 0) q.splice(i, 1); c.inQueue = null; queueNotify(key); }
@@ -228,10 +253,22 @@ wss.on('connection', ws => {
         beginPick(room);
       } else if (m.t === 'startPick') {
         const room = c.room; if (room && room.phase === 'pick' && room.hostId === c.id) endPick(room);
-      } else if (m.t === 'pick') {
+      } else if (m.t === 'pick') { // черновой выбор: до «Готов» можно перевыбрать; залоченного другим героя выбрать нельзя
         const room = c.room; if (!room || room.phase !== 'pick' || !HERO_IDS.includes(m.hero)) return;
-        room.picks[c.id] = m.hero; broadcastRoom(room);
-        if (room.slots.every(s => s.bot || s.gone || room.picks[s.id])) endPick(room);
+        const slot = room.slots.find(s => s.id === c.id);
+        if (!slot || slot.gone || room.readyColors.has(slot.color)) return;
+        if (room.draft && turnColor(room) !== slot.color) return;
+        if (heroLocked(room, m.hero, slot.color)) return;
+        room.picks[slot.color] = m.hero; broadcastRoom(room);
+      } else if (m.t === 'ready') { // «Готов»: пик закреплён. FFA стартует когда готовы все; драфт — ход переходит дальше
+        const room = c.room; if (!room || room.phase !== 'pick') return;
+        const slot = room.slots.find(s => s.id === c.id);
+        if (!slot || slot.gone || room.readyColors.has(slot.color)) return;
+        if (room.draft && turnColor(room) !== slot.color) return;
+        const hero = room.picks[slot.color]; if (!hero || heroLocked(room, hero, slot.color)) return;
+        room.readyColors.add(slot.color);
+        if (room.draft) advanceDraft(room); else if (allReady(room)) endPick(room);
+        if (room.phase === 'pick') broadcastRoom(room);
       } else if (m.t === 'i') {
         const room = c.room; if (!room || room.phase !== 'playing') return;
         const slot = room.slots.find(s => s.id === c.id); if (slot) onInput(slot, m.f);
@@ -268,9 +305,9 @@ setInterval(() => { // часы боёв и таймеры фаз
   for (const room of rooms.values()) {
     if (room.phase === 'playing') runClock(room, pn);
     else if (room.phase === 'pick') {
-      const allPicked = room.slots.every(s => s.bot || s.gone || room.picks[s.id]);
-      if (allPicked || now >= room.pickEndsAt) endPick(room);
-      else if (now - room.lastPickBcast > 250) { room.lastPickBcast = now; broadcastRoom(room); }
+      if (room.draft) { if (now >= room.turnEndsAt) { const s = room.slots.find(x => x.color === turnColor(room)); if (s) autoReadySlot(room, s); advanceDraft(room); } } // ход истёк: текущий выбор (или случайный) лочится, ход дальше
+      else if (now >= room.pickEndsAt) endPick(room); // FFA: общий таймер — неготовые играют тем, что выбрали, или случайным
+      if (room.phase === 'pick' && now - room.lastPickBcast > 250) { room.lastPickBcast = now; broadcastRoom(room); }
     } else if (room.phase === 'ending' && (now >= room.endAt || room.members.every(x => room.ready.has(x.id)))) finishRound(room);
   }
 }, 8);

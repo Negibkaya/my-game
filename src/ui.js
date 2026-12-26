@@ -85,7 +85,7 @@ export class UI {
     sl.onpointerover = e => { const b = e.target.closest('.sl'); if (!b) return; const k = b.dataset.k, a = k === 'B' ? BLINK : h.kit[k]; this.e.tip.hidden = false; this.e.tip.innerHTML = `<b>${a.n}</b><br>${k === 'B' ? a.d : spellDesc(me.hero, k)}`; }; sl.onpointerleave = () => { this.e.tip.hidden = true; }; sl.onclick = e => { const b = e.target.closest('.sl'); if (b && b.dataset.k !== 'A') this.on.arm(b.dataset.k); };
     this.np = new Map(); this.dm = []; this.last = {};
   }
-  chip(p) { return `<div class="pc ${this.mine(p) ? 'me' : ''} ${p.u?.dead ? 'dead' : ''}" style="--pc:${COLORS[p.color]}" title="${esc(p.name)}"><img alt="" src="${this.img[p.hero]}">${p.tm ? '' : `<b>${p.score}</b>`}</div>`; }
+  chip(p) { return `<div class="pc ${this.mine(p) ? 'me' : ''} ${p.u?.dead ? 'dead' : ''} ${p.gone ? 'gone' : ''}" style="--pc:${COLORS[p.color]}" title="${esc(p.name)}${p.gone ? ' — вышел из матча' : ''}"><img alt="" src="${this.img[p.hero]}">${p.gone ? '<i class="gone-x">✕</i>' : ''}${p.tm ? '' : `<b>${p.score}</b>`}</div>`; }
   chips() {
     const P = this.M.players, tm = P[0].tm;
     if (!tm) { this.e.chips.innerHTML = P.map(p => this.chip(p)).join(''); return; }

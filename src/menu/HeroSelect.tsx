@@ -13,10 +13,12 @@ const HARD = ['', 'легко освоить', 'средняя сложност�
 
 function Player({ p, img, scores }: { p: PickPlayer; img: Record<string, string>; scores: boolean }) {
   return (
-    <div className={`w-[92px] overflow-hidden rounded-lg border bg-[#241f33]/90 text-center max-lg:w-[64px] ${p.me ? 'border-white/40' : 'border-white/10'}`}>
+    <div className={`w-[92px] overflow-hidden rounded-lg border bg-[#241f33]/90 text-center max-lg:w-[64px] ${p.me ? 'border-white/40' : 'border-white/10'} ${p.turn ? 'ring-2 ring-gold animate-pulse' : ''}`}>
       <div className="h-[3px]" style={{ background: COLORS[p.color] }} />
       <div className="relative mx-auto h-[52px]">
-        {p.hero && img[p.hero] ? <img src={img[p.hero]} alt="" className="mx-auto size-[52px] object-cover" /> : <span className="grid h-full place-items-center font-display text-[22px] text-white/25">?</span>}
+        {p.hero && img[p.hero] ? <img src={img[p.hero]} alt="" className={`mx-auto size-[52px] object-cover ${p.gone ? 'opacity-40 grayscale' : ''}`} /> : <span className="grid h-full place-items-center font-display text-[22px] text-white/25">?</span>}
+        {p.gone && <span className="absolute inset-0 grid place-items-center font-display text-[30px] text-[#ff5a4a] drop-shadow-[0_2px_3px_rgba(0,0,0,.8)]" title="Вышел из матча">✕</span>}
+        {p.ready && !p.gone && <span className="absolute right-0.5 top-0.5 grid size-[18px] place-items-center rounded-full bg-[#4fd57c] text-[11px] font-bold text-[#1c1828]" title="Готов">✓</span>}
         {scores && p.score != null && <span className="absolute bottom-0 right-1.5 font-display text-[13px] text-gold drop-shadow-[0_1px_2px_#000]">{p.score}</span>}
       </div>
       <div className="truncate px-1 text-[11.5px] font-semibold" style={{ color: COLORS[p.color] }}>{p.me ? 'Ты' : p.name}</div>
@@ -33,6 +35,11 @@ export default function HeroSelect() {
   const picking = !v.online || v.phase === 'pick';
   const scored = v.online ? v.players.some(p => (p.score ?? 0) > 0) : !!v.round;
   const taken = new Set(v.online ? [] : v.players.filter(p => !p.me && !p.bot).map(p => p.hero));
+  const myReady = !!me?.ready;
+  const canPick = v.online ? (v.phase === 'pick' && !myReady && (!v.team || !!me?.turn)) : picking; // онлайн: в командном пикаем только в свой ход; залоченный герой больше недоступен
+  const lockedHeroes = new Set(v.online ? v.players.filter(p => p.ready && p.hero).map(p => p.hero as string) : []);
+  const turnP = v.players.find(p => p.turn);
+  const status = v.phase === 'waitingNext' ? 'Раунд окончен — ждём остальных…' : v.online && v.phase === 'pick' ? (myReady ? 'Готово — ждём остальных…' : v.team ? (me?.turn ? 'Твой ход: выбери героя и нажми «Готов»' : `Очередь: ${turnP ? (turnP.me ? 'ты' : turnP.name) : '…'} выбирает героя`) : 'Выбери героя и нажми «Готов»') : labels.help;
 
   return (
     <div className="fade-in pointer-events-none fixed inset-0 grid grid-cols-[minmax(230px,300px)_minmax(0,1fr)_minmax(270px,340px)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-3 max-md:grid-cols-2 lg:p-4" id="hero">
@@ -60,7 +67,7 @@ export default function HeroSelect() {
           {(HERO_IDS as string[]).map(id => {
             const x = HEROES[id], on = id === S.hero;
             return (
-              <button key={id} data-h={id} disabled={!picking || taken.has(id)} onClick={() => api.pickHero(id)} className={`hc group relative aspect-square cursor-pointer overflow-hidden rounded-lg border transition disabled:cursor-default ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'}`} style={{ background: `linear-gradient(180deg, ${x.c}${on ? '88' : '2e'}, #221d30)` }}>
+              <button key={id} data-h={id} disabled={!canPick || taken.has(id) || lockedHeroes.has(id)} onClick={() => api.pickHero(id)} className={`hc group relative aspect-square cursor-pointer overflow-hidden rounded-lg border transition disabled:cursor-default ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'}`} style={{ background: `linear-gradient(180deg, ${x.c}${on ? '88' : '2e'}, #221d30)` }}>
                 <img src={img[id]} alt="" className="absolute inset-x-0 -top-1 w-full transition group-enabled:group-hover:scale-110" />
                 {!!x.isNew && <i className="absolute right-1 top-1 rounded bg-gold px-1 text-[8px] font-bold not-italic text-ink">NEW</i>}
                 <b className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171320] to-transparent pb-1 pt-3 text-[11.5px] font-semibold">{x.n}</b>
@@ -98,9 +105,12 @@ export default function HeroSelect() {
       <footer className="glass pointer-events-auto col-span-full flex flex-wrap items-center gap-3 px-3 py-2.5">
         <button className="btn btn-ghost mback h-10 px-4 text-[13px]" onClick={() => api.leaveMatch()}><FaChevronLeft /> {v.online ? 'Выйти' : 'В меню'}</button>
         {!v.online && <button className="btn btn-ghost labbtn h-10 px-4 text-[13px]" onClick={() => api.lab(true)}><FaGraduationCap /> Опробовать героя</button>}
-        <span className="flex-1 text-center text-[11.5px] text-mist max-lg:hidden">{v.phase === 'waitingNext' ? 'Раунд окончен — ждём остальных…' : labels.help}</span>
+        <span className="flex-1 text-center text-[11.5px] text-mist max-lg:hidden">{status}</span>
         <span className="flex-1 lg:hidden" />
-        {(!v.online || (v.isHost && v.phase === 'pick')) && <button className="btn btn-cta go h-11 min-w-48 px-8 text-[15px]" onClick={() => api.fight()}>{v.online ? 'Старт сейчас' : v.round ? 'Следующий раунд' : 'В бой'}</button>}
+        {!v.online && <button className="btn btn-cta go h-11 min-w-48 px-8 text-[15px]" onClick={() => api.fight()}>{v.round ? 'Следующий раунд' : 'В бой'}</button>}
+        {v.online && v.phase === 'pick' && (myReady
+          ? <button className="btn btn-ghost go h-11 min-w-48 px-8 text-[15px]" disabled>Готов ✓</button>
+          : <button className="btn btn-cta go h-11 min-w-48 px-8 text-[15px]" disabled={!me?.hero || (v.team && !me?.turn)} onClick={() => api.ready()}>Готов</button>)}
       </footer>
     </div>
   );

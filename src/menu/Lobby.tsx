@@ -39,8 +39,9 @@ function SlotCard({ seat, i, host, scores }: { seat: Seat | null; i: number; hos
   }
 
   const bot = seat.kind === 'bot';
+  // без overflow-hidden на карточке: иначе дропдаун сложности бота клиппится её краем и не виден
   return (
-    <div className={`${shell} overflow-hidden border-white/10 bg-white/[.045]`} style={seat.me ? { borderColor: `${color}99`, background: `linear-gradient(90deg, ${color}22, transparent 70%)` } : undefined} data-slot={i}>
+    <div className={`${shell} border-white/10 bg-white/[.045]`} style={seat.me ? { borderColor: `${color}99`, background: `linear-gradient(90deg, ${color}22, transparent 70%)` } : undefined} data-slot={i}>
       <div className="flex flex-1 items-center gap-3 px-3.5">
         {dot}
         <div className="min-w-0 flex-1">
@@ -52,7 +53,7 @@ function SlotCard({ seat, i, host, scores }: { seat: Seat | null; i: number; hos
         {bot && host && <button onClick={() => api.seat(i, 'open')} aria-label="Убрать бота" className="grid size-7 cursor-pointer place-items-center rounded-md text-mist hover:bg-white/10 hover:text-white"><FaTimes /></button>}
       </div>
       {bot && (
-        <div className="border-t border-white/[.07] bg-black/15">
+        <div className="rounded-b-[7px] border-t border-white/[.07] bg-black/15">
           {host ? (
             <Dropdown width="w-44" trigger={(open, toggle) => (
               <button onClick={toggle} className="level flex h-8 w-full cursor-pointer items-center gap-2.5 px-3.5 text-[12px] hover:bg-white/5">
