@@ -11,6 +11,7 @@ export const simulationMethods = {
     if (this.live) {
       this.time += dt;
       if (this.time >= this.runeNext) this.spawnRune();
+      this.mapStep(dt);
     }
     for (let i = this.timers.length; i--;) {
       const T = this.timers[i];
@@ -121,7 +122,7 @@ export const simulationMethods = {
     if (this.live) this.arena.step(dt, L);
   },
   unitStep(u, dt) {
-    for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt;
+    for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * this.cdRate(u, k);
     for (const k of [
       'stun',
       'root',
@@ -169,6 +170,8 @@ export const simulationMethods = {
       }
       return;
     }
+    this.terrainStep(u, dt);
+    if (u.dead) return;
     if (u.casting) {
       const c = u.casting;
       if (!u.own) {
@@ -249,15 +252,19 @@ export const simulationMethods = {
         ctl = 1 - Math.min(0.85, kn / 9);
       let sp =
         u.speed * (u.slowT > 0 ? u.slowM : 1) * (u.hasteT > 0 ? u.hasteM : 1) * (u.casting ? u.casting.mv : u.channel ? u.channel.mv : 1);
+      // особые гексы и буран
+      const icy = u.hz === 'ice';
+      sp *= u.hz === 'water' ? 0.6 : u.hz === 'lava' ? 0.72 : icy ? 1.12 : 1;
+      if (this.ev?.state === 'on' && this.ev.id === 'blizzard') sp *= 0.82;
       if (u.stun > 0 || u.root > 0 || !this.live) sp = 0;
       const m = hyp(u.mx, u.mz),
-        k = 1 - D.exp(-dt * 16),
+        k = 1 - D.exp(-dt * (icy && u.root <= 0 ? 1.9 : 16)),
         n = (m > 1 ? 1 / m : 1) * (u.confuse > 0 ? -1 : 1);
       u.mvx += (u.mx * n * sp - u.mvx) * k;
       u.mvz += (u.mz * n * sp - u.mvz) * k;
       u.x += (u.mvx * ctl + u.vx) * dt;
       u.z += (u.mvz * ctl + u.vz) * dt;
-      const f = D.exp(-KD * dt);
+      const f = D.exp(-KD * (icy ? 0.55 : 1) * dt);
       u.vx *= f;
       u.vz *= f;
       if (kn > 6) this.fx.burst(u.x, 0.15, u.z, '#d9cdb8', 1, { sp: 0.8, add: 0, l: 0.5, sz: 0.5 });

@@ -1,4 +1,5 @@
 import { ArenaView } from '../../engine/arena/arena-view.js';
+import { MapEventsView } from '../../engine/arena/map-events-view.js';
 import { THEMES } from '../../content/themes.js';
 import { UnitView } from '../../engine/view/unit-view.js';
 import { COLORS } from '../../shared/modes.js';
@@ -22,7 +23,7 @@ export function startDemo() {
     pls = Array.from({ length: 6 }, (_, i) => ({ name: names[i], bot: 1, score: 0, prev: 0, color: i }));
   randomHeroes(pls);
   session.M = { goal: 20, round: 1, players: pls, th: 0 };
-  setTheme(THEMES[Math.floor(Math.random() * 3)]);
+  setTheme(THEMES[Math.floor(Math.random() * THEMES.length)]);
   session.w = makeRound(pls, { fx, level: 'normal', theme });
   session.mp = pls[0];
   session.me = session.mp.u;
@@ -31,6 +32,7 @@ export function startDemo() {
   session.av.introT = 1.7;
   session.av.refresh();
   scene.add(session.av.group);
+  session.mv = new MapEventsView(session.w, scene, fx);
   fx.addProps(session.w, theme);
   pls.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, COLORS[i], false)));
   for (const v of views.values()) {

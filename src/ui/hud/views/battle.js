@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { spellDesc } from '../../../core/balance/balance.js';
 import { $, SL, pts, esc, num } from '../dom.js';
 import { COLORS } from '../../../shared/modes.js';
+import { EVENTS } from '../../../content/maps.js';
 import { ULT_AT } from '../../../core/world/world.js';
 
 /** Боевой HUD: плашки, лента убийств, баннеры. Подмешивается в UI.prototype. */
@@ -16,13 +17,15 @@ export const battleMethods = {
     const h = HEROES[me.hero],
       L = SCHEMES[this.S.scheme].lab;
     this.hud =
-      $(`<div id="hud" style="--hc:${h.c}"><div class="veil"></div><div class="plates"></div><div class="chips"></div><div class="clock"></div><div class="goal"></div><div class="feed"></div><div class="ban dg" hidden></div><div class="tip" hidden></div>
+      $(`<div id="hud" style="--hc:${h.c}"><div class="veil"></div><div class="plates"></div><div class="chips"></div><div class="clock"></div><div class="goal"></div><div class="mapinfo" hidden></div><div class="mapev" hidden><i>➤</i><span></span><u></u></div><div class="feed"></div><div class="ban dg" hidden></div><div class="tip" hidden></div>
       <div class="dock"><div class="me-p"><img alt="" src="${this.img[me.hero]}"></div><div class="mid"><div class="hp"><u></u><i></i><b></b></div><div class="slots">${SL.map(k => `<button class="sl ${k}" data-k="${k}">${icon(k === 'B' ? BLINK.i : h.kit[k].i)}<kbd>${L[k]}</kbd><em></em>${k === 'A' ? '<span class="pips"><i></i><i></i><i></i><i></i></span>' : ''}</button>`).join('')}</div></div></div></div>`);
     this.r.append(this.hud);
     const q = s => this.hud.querySelector(s);
     this.e = {
       chips: q('.chips'),
       clock: q('.clock'),
+      mapinfo: q('.mapinfo'),
+      mapev: q('.mapev'),
       goal: q('.goal'),
       feed: q('.feed'),
       ban: q('.ban'),
@@ -57,6 +60,57 @@ export const battleMethods = {
     this.np = new Map();
     this.dm = [];
     this.last = {};
+  },
+  mapInfo(name, map) {
+    const el = this.e.mapinfo;
+    if (!map) return;
+    el.hidden = false;
+    el.classList.remove('closed');
+    el.innerHTML = `<div class="mi-inner"><button type="button" class="mi-head" title="Свернуть подсказки карты"><b>${name}</b></button><div class="mi-body">${map.features.map(f => `<p style="--c:${f.c}"><i></i><span><em>${f.n}</em> — ${f.d}</span></p>`).join('')}</div></div><button type="button" class="mi-badge" title="Показать подсказки карты">!</button>`;
+    // открытая высота нужна для диагонального сворачивания в квадрат (width/height анимируются CSS);
+    // --mh от прошлого боя сначала сбрасываем, иначе замер возьмёт старую высоту
+    el.style.removeProperty('--mh');
+    el.style.setProperty('--mh', el.offsetHeight + 'px');
+    // свёрнутое состояние помним между раундами и боями
+    let closed = false;
+    try {
+      closed = localStorage.getItem('obval-mapinfo') === 'closed';
+    } catch {}
+    el.classList.toggle('closed', closed);
+    const toggle = () => {
+      const now = el.classList.toggle('closed');
+      try {
+        localStorage.setItem('obval-mapinfo', now ? 'closed' : 'open');
+      } catch {}
+    };
+    el.querySelector('.mi-head').onclick = toggle;
+    el.querySelector('.mi-badge').onclick = toggle;
+  },
+  mapEvent(w) {
+    const el = this.e.mapev,
+      ev = w.ev,
+      on = this.show && ev && (ev.state === 'warn' || ev.state === 'on');
+    if (el.hidden === !!on) el.hidden = !on;
+    if (!on) return;
+    const info = EVENTS[ev.id],
+      left = ev.state === 'warn' ? Math.ceil(ev.at - w.time) : Math.ceil(ev.dur - ev.t),
+      text = ev.state === 'warn' ? `${info.n} через ${left}` : `${info.n} · ${left} с`;
+    if (this.last.ev !== text) {
+      this.last.ev = text;
+      el.querySelector('span').textContent = text;
+      el.style.setProperty('--c', info.c);
+      el.classList.toggle('warn', ev.state === 'warn');
+    }
+    el.querySelector('u').style.transform = `scaleX(${ev.state === 'on' ? Math.max(0, 1 - ev.t / ev.dur) : 1})`;
+    // стрелка ветра в экранных координатах (камера повёрнута на 45°)
+    const dir = ev.dir,
+      arrow = el.querySelector('i');
+    arrow.hidden = !dir;
+    if (dir) {
+      const sx = (dir.x - dir.z) * Math.SQRT1_2,
+        up = (-dir.x - dir.z) * Math.SQRT1_2;
+      arrow.style.transform = `rotate(${Math.atan2(-up, sx)}rad)`;
+    }
   },
   chip(p) {
     return `<div class="pc ${this.mine(p) ? 'me' : ''} ${p.u?.dead ? 'dead' : ''} ${p.gone ? 'gone' : ''}" style="--pc:${COLORS[p.color]}" title="${esc(p.name)}${p.gone ? ' — вышел из матча' : ''}"><img alt="" src="${this.img[p.hero]}">${p.gone ? '<i class="gone-x">✕</i>' : ''}${p.tm ? '' : `<b>${p.score}</b>`}</div>`;
@@ -131,7 +185,11 @@ export const battleMethods = {
                     ? 'Путаница'
                     : u.slowT > 0 && u.slowM < 0.75
                       ? 'Замедление'
-                      : '';
+                      : u.hz === 'lava'
+                        ? 'В лаве'
+                        : u.hz === 'water'
+                          ? 'В воде'
+                          : '';
       if (o.st !== s) {
         o.st = s;
         o.s.textContent = s;
@@ -169,6 +227,7 @@ export const battleMethods = {
     set('veil', me.dead ? 0 : me.falling ? 0.9 : hp / me.max < 0.3 ? 0.4 : 0, v => {
       this.e.veil.style.opacity = v;
     });
+    this.mapEvent(w);
     const A = w.arena,
       T = Math.max(0, Math.ceil(A.shrinkStart - A.time));
     set(
@@ -215,7 +274,7 @@ export const battleMethods = {
   kill(u, by, cause) {
     const N = x => `<b style="--k:${COLORS[x.p?.color] || '#fff'}">${x === this.me ? 'Ты' : esc(x.name)}</b>`;
     const d = $(
-      `<div>${by ? `${N(by)} ${cause === 'fall' ? 'сбросил' + (by === this.me ? ' вниз' : '') : 'убил'} ${u === this.me ? '<b style="--k:' + COLORS[this.me.p.color] + '">тебя</b>' : N(u)}` : `${N(u)} ${u === this.me ? 'упал сам' : 'падает в бездну'}`}</div>`,
+      `<div>${!by && (cause === 'lava' || cause === 'env') ? `${N(u)} ${cause === 'lava' ? (u === this.me ? 'сгорел в лаве' : 'сгорает в лаве') : u === this.me ? 'не пережил стихию' : 'не переживает стихию'}` : by ? `${N(by)} ${cause === 'fall' ? 'сбросил' + (by === this.me ? ' вниз' : '') : 'убил'} ${u === this.me ? '<b style="--k:' + COLORS[this.me.p.color] + '">тебя</b>' : N(u)}` : `${N(u)} ${u === this.me ? 'упал сам' : 'падает в бездну'}`}</div>`,
     );
     this.e.feed.append(d);
     while (this.e.feed.children.length > 5) this.e.feed.firstChild.remove();

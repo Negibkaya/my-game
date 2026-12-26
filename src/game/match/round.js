@@ -4,6 +4,8 @@ import { fx, input, ui, pressQ, hbufs, NET, clock } from '../context.js';
 import { session } from '../session.js';
 import { views } from './match-state.js';
 import { ArenaView } from '../../engine/arena/arena-view.js';
+import { MapEventsView } from '../../engine/arena/map-events-view.js';
+import { MAPS, EVENTS } from '../../content/maps.js';
 import { THEMES } from '../../content/themes.js';
 import { UnitView } from '../../engine/view/unit-view.js';
 import { COLORS } from '../../shared/modes.js';
@@ -21,6 +23,8 @@ export function clearRound() {
   views.clear();
   session.av?.dispose();
   session.av = null;
+  session.mv?.dispose();
+  session.mv = null;
   fx.reset();
   chat.reset();
   session.w = null;
@@ -32,7 +36,7 @@ export function startRound(netp = null) {
   pressQ.length = 0;
   hbufs.clear();
   let seed = (Math.random() * 4294967296) >>> 0,
-    thIdx = session.M.fixed ? session.M.th : (session.M.th + session.M.round) % 3;
+    thIdx = session.M.fixed ? session.M.th : (session.M.th + session.M.round) % THEMES.length;
   if (netp) {
     session.M.goal = netp.goal;
     session.M.scoring = ['points', 'wins'].includes(netp.scoring) ? netp.scoring : netp.players[0]?.tm ? 'wins' : 'points';
@@ -79,6 +83,7 @@ export function startRound(netp = null) {
   fx.me = session.me;
   session.av = new ArenaView(session.w.arena, theme);
   scene.add(session.av.group);
+  session.mv = new MapEventsView(session.w, scene, fx);
   fx.addProps(session.w, theme);
   for (const m of fx.props.values()) m.visible = false;
   session.M.players.forEach((p, i) => views.set(p.u, new UnitView(p.u, scene, COLORS[p.color], p === session.mp)));
@@ -87,6 +92,7 @@ export function startRound(netp = null) {
   session.w.onKill = onKill;
   ui.show = false;
   ui.battle(session.M, session.me);
+  ui.mapInfo(theme.name, MAPS[theme.id]);
   session.state = 'intro';
   session.st = 0;
   session.ff = false;
@@ -139,6 +145,17 @@ fx.on.runeBonus = (p, s) => {
   if (s === session.me && p.kind === 'runeDouble') ui.ban('Двойной урон ×2!', '', 1300);
   else if (s === session.me) ui.ban(`Лечение +${CFG.runes.heal} HP`, '', 1300);
 };
+fx.on.mapEvent = (phase, ev) => {
+  if (!session.w || session.state !== 'fight') return;
+  const info = EVENTS[ev.id];
+  if (phase === 'warn') {
+    ui.ban(`Надвигается: ${info.n}`, info.d, 2600);
+    snd('count');
+  } else if (phase === 'start') {
+    ui.ban(info.n + '!', info.d, 1600);
+    snd(ev.id === 'storm' ? 'thunder' : ev.id === 'zerog' ? 'ult' : 'wind');
+  } else if (phase === 'gust') snd('wind');
+};
 export function onKill(u, by, cause) {
   scoreKill(session.M.players, u, by, session.M.scoring);
   botReact(u, by);
@@ -161,6 +178,7 @@ export function onKill(u, by, cause) {
     snd('lose');
   }
   if (!over || session.state !== 'fight') return;
+  session.w.stopMap();
   session.state = 'over';
   session.st = 0;
   session.slowmo = 1;

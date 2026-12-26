@@ -30,7 +30,7 @@ export const MODE_IDS = ['ffa', '2v2', '3v3'];
 export const COLORS = ['#3d8bff', '#3fca74', '#a45cf0', '#f2bc3d', '#ff7b30', '#ff6fae'];
 export const COLOR_NAMES = ['Синий', 'Зелёный', 'Фиолетовый', 'Жёлтый', 'Оранжевый', 'Розовый'];
 export const TEAM_NAMES = ['Команда 1', 'Команда 2'];
-export const MAP_NAMES = ['Заоблачный луг', 'Стылый шпиль', 'Пепельный кратер']; // порядок как в THEMES
+export const MAP_NAMES = ['Лесной остров', 'Стылый шпиль', 'Пепельный кратер', 'Парящие острова']; // порядок как в THEMES
 export const BOT_LEVELS = { easy: 'Новичок', normal: 'Боец', hard: 'Мастер' };
 // Подсчёт матча — отдельная настройка поверх режима: 'points' (как было в FFA) или 'wins' (по победам в раундах, как в командных).
 // Без явного scoring действует прежний дефолт режима: команды — по победам, FFA — по очкам.
@@ -53,7 +53,7 @@ export function cleanSettings(o = {}) {
   const scoring = cleanScoring(mode, o.scoring),
     goals = goalsFor(mode, scoring),
     goal = goals.includes(+o.goal) ? +o.goal : goals[1];
-  const theme = [0, 1, 2].includes(+o.theme) && o.theme !== null && o.theme !== '' ? +o.theme : -1;
+  const theme = o.theme !== null && o.theme !== '' && MAP_NAMES[+o.theme] ? +o.theme : -1;
   return { mode, size, scoring, goal, theme, fill: !!o.fill };
 }
 

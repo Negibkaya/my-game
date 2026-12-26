@@ -1,7 +1,7 @@
 import { HEROES, HERO_IDS } from '../../src/content/heroes/index.js';
 import { rndInt } from '../utils.mjs';
 import { TURN_MS, PICK_MS } from '../config.mjs';
-import { MODES, teamOf } from '../../src/shared/modes.js';
+import { MODES, teamOf, MAP_NAMES } from '../../src/shared/modes.js';
 import { memberById, broadcastRoom, newBot } from './room.mjs';
 import crypto from 'node:crypto';
 import { INTRO_MS } from '../../src/shared/protocol.js';
@@ -129,7 +129,7 @@ export function endPick(room) {
     mode: room.settings.mode,
     scoring: room.settings.scoring,
     seed: crypto.randomInt(0, 4294967296),
-    theme: room.settings.theme >= 0 ? room.settings.theme : rndInt(3),
+    theme: room.settings.theme >= 0 ? room.settings.theme : rndInt(MAP_NAMES.length),
     round: room.round,
     goal: room.settings.goal,
     balance: state.serverBalance,

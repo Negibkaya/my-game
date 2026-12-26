@@ -14,6 +14,8 @@ export class Arena {
     this.map = new Map();
     this.rnd = rnd;
     this.dirty = new Set();
+    this.temp = new Set(); // плитки с временным эффектом (лужи, разлитая лава)
+    this.islands = 0;
     this.active = new Set();
     this.version = 0;
     this.time = 0;
@@ -51,6 +53,10 @@ export class Arena {
           wz: 0,
           foot: 0,
           ice: 0,
+          hz: null, // особый гекс карты: water | grass | ice | lava | hot | pad
+          hz0: null,
+          hzT: 0,
+          isl: 0,
           seed: rnd(),
         };
         if (t.state === 'void') t.hp = 0;
@@ -150,6 +156,8 @@ export class Arena {
           t.state = 'solid';
           t.hp = 1;
           t.ice = dur;
+          t.hz = t.hz0 = null;
+          this.temp.delete(t);
           t.y = -0.6;
           t.vy = 0;
           t.rx = t.rz = t.wx = t.wz = 0;
@@ -160,8 +168,58 @@ export class Arena {
         this.dirty.add(t);
       }
   }
+  setHazard(t, type, dur) {
+    if (t.hz0 === 'pad') return;
+    t.hz = type;
+    t.hzT = dur;
+    this.temp.add(t);
+    this.dirty.add(t);
+  }
+  /** Точка приземления трамплина: сама плитка, а если её уже нет — ближайшая целая на том же острове (или любая). */
+  landing(to) {
+    if (!to) return null;
+    const ok = t => t.state === 'solid' && t.order < this.front - 0.6;
+    if (ok(to)) return to;
+    let best = null,
+      bd = 1e9;
+    for (const t of this.tiles)
+      if (ok(t)) {
+        const d = sq(t.x - to.x) + sq(t.z - to.z) + (t.isl === to.isl ? 0 : 1000);
+        if (d < bd) {
+          bd = d;
+          best = t;
+        }
+      }
+    return best;
+  }
+  /** Куда тянуться боту: центр безопасной части своего острова (на сплошной карте — общий центр). */
+  home(x, z) {
+    if (!this.islands) return this.centroid();
+    const s = this.tileAt(x, z);
+    let sx = 0,
+      sz = 0,
+      n = 0;
+    if (s)
+      for (const t of this.tiles)
+        if (t.isl === s.isl && t.state === 'solid' && t.order < this.front - 0.8) {
+          sx += t.x;
+          sz += t.z;
+          n++;
+        }
+    if (n) return { x: sx / n, z: sz / n, n };
+    const far = this.landing({ x, z, isl: -1, state: 'void' });
+    return far ? { x: far.x, z: far.z, n: 0 } : { x: 0, z: 0, n: 0 };
+  }
   step(dt, feet = []) {
     this.time += dt;
+    for (const t of this.temp) {
+      t.hzT -= dt;
+      if (t.hzT <= 0) {
+        t.hz = t.hz0;
+        this.temp.delete(t);
+        this.dirty.add(t);
+      }
+    }
     const T = this.time - this.shrinkStart;
     if (T > 0) {
       const fast = ((this.rings - 2.6) / 110) * CFG.arena.shrinkSpeed;
@@ -227,25 +285,32 @@ export class Arena {
       this.dirty.add(t);
     }
   }
-  // шаг к цели по твёрдым плиткам (BFS), если напрямую — пропасть
+  // шаг к цели по твёрдым плиткам (BFS), если напрямую — пропасть; лаву по возможности обходим
   nextStep(x, z, gx, gz) {
+    return this.path(x, z, gx, gz, true) || this.path(x, z, gx, gz, false);
+  }
+  path(x, z, gx, gz, avoid) {
     const s = this.tileAt(x, z),
       g = this.tileAt(gx, gz);
     if (!s || !g || s === g) return { x: gx, z: gz };
+    const bad = t => avoid && (t.hz === 'lava' || t.hz === 'hot');
     const d = D.hypot(gx - x, gz - z),
       n = Math.ceil(d / 0.5);
     let clear = true;
-    for (let i = 1; i <= n; i++)
-      if (!this.solid(x + ((gx - x) * i) / n, z + ((gz - z) * i) / n)) {
+    for (let i = 1; i <= n; i++) {
+      const px = x + ((gx - x) * i) / n,
+        pz = z + ((gz - z) * i) / n;
+      if (!this.solid(px, pz) || bad(this.tileAt(px, pz))) {
         clear = false;
         break;
       }
+    }
     if (clear) return { x: gx, z: gz };
     const prev = new Map([[g, g]]),
       Q = [g];
     for (let i = 0; i < Q.length; i++)
       for (const n of this.nb[Q[i].i])
-        if (!prev.has(n) && n.state === 'solid') {
+        if (!prev.has(n) && (n === s || (n.state === 'solid' && !bad(n)))) {
           prev.set(n, Q[i]);
           if (n === s) {
             let a = prev.get(s);

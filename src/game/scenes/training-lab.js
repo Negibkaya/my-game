@@ -41,7 +41,7 @@ export function startLab(hero = S.hero, from = 'menu') {
   ];
   session.M = { goal: 99, round: 1, players: pls, th: 0 };
   setTheme(THEMES[0]);
-  session.w = makeRound(pls, { fx, rnd: rngFromSeed(11), level: 'normal', theme });
+  session.w = makeRound(pls, { fx, rnd: rngFromSeed(11), level: 'normal', theme, map: null });
   session.mp = pls[0];
   session.me = session.mp.u;
   fx.me = session.me;

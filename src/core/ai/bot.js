@@ -66,6 +66,13 @@ export class Bot {
     if (t.state === 'warn') r += t.t < 0.8 ? 45 : 16;
     else if (!t.ice && t.order > A.front - 1.2) r += 9;
     if (t.hp < 2) r += A.sudden ? 4 : 1.2;
+    // особые гексы и ивенты карты
+    if (t.hz === 'lava') r += 18;
+    else if (t.hz === 'hot') r += 12;
+    else if (t.hz === 'water') r += 2.5;
+    for (const s of w.strikes) if (this.notice(s) && hyp(s.x - x, s.z - z) < s.r + 0.6) r += 24;
+    for (const s of w.twisters) if (hyp(s.x - x, s.z - z) < s.r) r += 16 * (1.2 - hyp(s.x - x, s.z - z) / s.r);
+    if (w.wind && !A.solid(x + w.wind.x * 0.9, z + w.wind.z * 0.9)) r += 14;
     if (t.ice) r += 5 + (t.ice < 1.5 ? 20 : 0);
     if (A.sudden) r += t.foot * 12;
     for (const n of A.nb[t.i]) if (n.state !== 'solid') r += n.state === 'warn' ? 1.2 : 2.6;
@@ -95,7 +102,7 @@ export class Bot {
     const { u, w } = this;
     let b = null,
       bs = 1e9;
-    const c = w.arena.centroid();
+    const c = w.arena.home(u.x, u.z);
     for (let i = 0; i < 26; i++) {
       const a = i * 2.4,
         d = rng * (0.35 + 0.65 * ((i * 0.618) % 1)),
@@ -175,7 +182,7 @@ export class Bot {
     const { u, w, tgt: t, L } = this,
       A = w.arena,
       melee = u.kit.A.ai.k === 'melee',
-      c = A.centroid();
+      c = A.home(u.x, u.z);
     let gx = c.x,
       gz = c.z,
       want = 0;
@@ -189,8 +196,8 @@ export class Bot {
     let nav = null;
     if (t && d > want) {
       nav = A.nextStep(u.x, u.z, gx, gz);
-      if (!nav) nav = c;
-    }
+      if (!nav) nav = this.cross(gx, gz) || c;
+    } else if (A.islands && !c.n) nav = this.cross(c.x, c.z) || c; // свой остров кончается
     let bx = 0,
       bz = 0,
       bs = 1e9;
@@ -240,6 +247,41 @@ export class Bot {
         }
       }
     }
+  }
+  // цель за разломом: «Скачок» на другой берег, а пока он перезаряжается — идём к трамплину
+  cross(gx, gz) {
+    const { u, w } = this,
+      A = w.arena,
+      mine = A.tileAt(u.x, u.z);
+    if (!A.islands || !mine) return null;
+    if (w.live && w.ready(u, 'B') && this.rnd() < 0.4 + this.L.use * 0.5) {
+      const now = hyp(gx - u.x, gz - u.z);
+      let best = null,
+        bs = now - 1.2;
+      for (const t of A.tiles) {
+        if (t.state !== 'solid' || t.isl === mine.isl || hyp(t.x - u.x, t.z - u.z) > 4.5) continue;
+        const s = hyp(t.x - gx, t.z - gz);
+        if (s < bs && this.risk(t.x, t.z) < 14) {
+          bs = s;
+          best = t;
+        }
+      }
+      if (best) {
+        w.tryCast(u, 'B', best.x, best.z);
+        return null;
+      }
+    }
+    let pad = null,
+      bd = 1e9;
+    for (const t of A.tiles)
+      if (t.isl === mine.isl && t.state === 'solid' && t.hz === 'pad') {
+        const d = hyp(t.x - u.x, t.z - u.z);
+        if (d < bd) {
+          bd = d;
+          pad = t;
+        }
+      }
+    return pad ? A.nextStep(u.x, u.z, pad.x, pad.z) : null;
   }
   abilities() {
     const { u, w, tgt: t, L } = this;

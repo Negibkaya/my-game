@@ -106,8 +106,8 @@ export const statusesMethods = {
   push(t, dx, dz, dist) {
     if (t.leap) return;
     if (t.dash) t.dash = null;
-    t.vx += dx * dist * KD;
-    t.vz += dz * dist * KD;
+    t.vx += dx * dist * this.kbScale * KD;
+    t.vz += dz * dist * this.kbScale * KD;
   },
   frost(s, t, dur) {
     if (t.frost > 0 && t.frostLock <= this.time) {

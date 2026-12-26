@@ -521,3 +521,148 @@
   font-size: 34px;
   margin-bottom: 8px;
 }
+
+/* ---------- карта: особые гексы и случайный ивент ---------- */
+.mapinfo {
+  position: absolute;
+  left: 16px;
+  top: 66px;
+  width: 238px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #1a1728b8;
+  font-size: 12.5px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.mapinfo b {
+  font-size: 14px;
+}
+/* заголовок кликабелен: сворачивает панель по диагонали в квадратик с «!» (сама панель клики пропускает) */
+.mapinfo {
+  overflow: hidden;
+  height: var(--mh, auto);
+  transition:
+    width 0.32s ease,
+    height 0.32s ease,
+    padding 0.32s ease,
+    opacity 0.25s ease;
+}
+.mi-inner {
+  width: 214px; /* ширина контента фиксирована: при сворачивании он обрезается, а не перестраивается */
+}
+.mi-head {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.mi-badge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: #1a1728; /* непрозрачный: иначе сквозь него виден обрезанный текст подсказок */
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease 0.12s;
+}
+.mapinfo.closed {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  opacity: 0.45; /* свёрнутый квадратик не мешается во время боя */
+}
+.mapinfo.closed:hover {
+  opacity: 1;
+}
+/* внутренняя подсказка гаснет только когда анимация сворачивания закончится, при раскрытии — сразу */
+.mapinfo.closed .mi-inner {
+  visibility: hidden;
+  transition: visibility 0s linear 0.3s;
+}
+.mapinfo.closed .mi-badge {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.mapinfo p {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 0;
+  opacity: 0.92;
+}
+.mapinfo p i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 3px;
+  background: var(--c);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.mapinfo em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--c);
+}
+.mapev {
+  position: absolute;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: #1a1728e0;
+  color: var(--c);
+  font-weight: 700;
+  pointer-events: none;
+}
+.mapev[hidden],
+.mapev i[hidden],
+.mapinfo[hidden],
+.labhud .mapinfo,
+.labhud .mapev {
+  display: none;
+}
+.mapev i {
+  font-style: normal;
+  font-size: 18px;
+}
+.mapev u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--c);
+  transform-origin: left;
+}
+.mapev.warn {
+  animation: mapev-blink 0.6s infinite alternate;
+}
+@keyframes mapev-blink {
+  to {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 1100px), (max-height: 620px) {
+  .mapinfo {
+    display: none;
+  }
+}

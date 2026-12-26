@@ -4,6 +4,7 @@ export const session = {
   pr: 1,
   M: null,
   w: null,
+  mv: null,
   av: null,
   me: null,
   mp: null,

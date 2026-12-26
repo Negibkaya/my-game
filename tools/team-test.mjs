@@ -14,7 +14,7 @@ function scene(hero, victimTeam) {
     { hero, name: 'кастер', score: 0, team: 0, tm: true },
     { hero: other, name: 'цель', score: 0, team: victimTeam, tm: true },
   ];
-  const w = makeRound(P, { rnd: rngFromSeed(5), theme: THEMES[0] });
+  const w = makeRound(P, { rnd: rngFromSeed(5), theme: THEMES[0], map: null });
   w.live = true;
   w.time = 30;
   w.props.length = 0;

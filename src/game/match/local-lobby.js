@@ -1,5 +1,5 @@
 import { BOT_NAMES } from '../../core/match/match.js';
-import { MODES, cleanSettings, reseat, startProblem, teamOf } from '../../shared/modes.js';
+import { MAP_NAMES, MODES, cleanSettings, reseat, startProblem, teamOf } from '../../shared/modes.js';
 import { S, store } from '../config/settings.js';
 import { ui, input, NET } from '../context.js';
 import { toast } from '../../services/store/ui-store.js';
@@ -101,7 +101,7 @@ export function localStart() {
     scoring: settings.scoring,
     round: 0,
     players,
-    th: settings.theme >= 0 ? settings.theme : Math.floor(Math.random() * 3),
+    th: settings.theme >= 0 ? settings.theme : Math.floor(Math.random() * MAP_NAMES.length),
     fixed: settings.theme >= 0,
   };
   session.state = 'lobby';

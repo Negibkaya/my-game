@@ -1,10 +1,11 @@
 // Прогон раундов без графики: ловит падения логики и собирает баланс. node tools/sim.mjs 200
 import { makeRound, randomHeroes, scoreKill } from '../src/core/match/match.js';
+import { THEMES } from '../src/content/themes.js';
 import { HERO_IDS } from '../src/content/heroes/index.js';
 const N = +process.argv[2] || 100,
   st = {},
   dur = [],
-  cause = { hit: 0, fall: 0 },
+  cause = { hit: 0, fall: 0, lava: 0, env: 0 },
   lv = process.argv[3] || 'normal';
 let draws = 0;
 for (const h of HERO_IDS) st[h] = { g: 0, w: 0, d: 0, k: 0 };
@@ -15,7 +16,7 @@ for (let i = 0; i < N; i++) {
   const n = +process.argv[4] || 2 + (i % 5),
     P = Array.from({ length: n }, (_, k) => ({ name: 'b' + k, bot: 1, score: 0 }));
   randomHeroes(P);
-  const w = makeRound(P, { level: lv });
+  const w = makeRound(P, { level: lv, theme: THEMES[i % THEMES.length] });
   let last = null;
   w.onKill = (u, by, c) => {
     cause[c]++;

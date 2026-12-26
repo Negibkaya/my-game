@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HEX } from '../../core/arena/arena.js';
+import { HazardView, HZ_BASE } from './hazard-view.js';
 import { hexGeo, grassGeo, pebbleGeo, bloomGeo, getCrackTex } from './geometry.js';
 
 export const M = new THREE.Matrix4();
@@ -82,6 +83,7 @@ export class ArenaView {
     this.cap.receiveShadow = true;
     this.cap.castShadow = false;
     this.group.add(this.rock, this.cap, this.crack);
+    this.hazards = new HazardView(arena, this.group);
     // мелкий декор земли (без коллизий): пучки травы с покачиванием, камешки, цветочки по теме
     this.timeU = { value: 0 };
     const grassMat = new THREE.MeshToonMaterial({ vertexColors: true }),
@@ -186,14 +188,15 @@ export class ArenaView {
     this.crack.setMatrixAt(t.i, M);
     if (t.ice) Cl.copy(ICE);
     else {
-      Cl.copy(t.base);
+      Cl.copy(t.hz && HZ_BASE[t.hz] ? HZ_BASE[t.hz] : t.base);
       if (t.state === 'warn') Cl.lerp(Cr.set('#e2402e'), 0.35 + 0.3 * Math.sin(this.a.time * 14 + t.i));
       else if (t.hp < this.a.tileHp) Cl.lerp(Cr.set('#a8382c'), 0.45);
     }
     this.cap.setColorAt(t.i, Cl);
+    this.hazards.put(t, x, y, z, s);
     for (const o of this.decorBy.get(t) || []) {
       let k = t.hp > 0 && s > 0 ? o.s * s : 0;
-      if (t.ice && o.kind !== 'pebble') k = 0;
+      if ((t.ice && o.kind !== 'pebble') || t.hz) k = 0;
       Q.setFromEuler(E.set(o.kind === 'grass' ? 0.1 : 0.02, o.a, 0.05));
       M.compose(P.set(x + o.x, y, z + o.z), Q, Sc.set(k, k, k));
       this.decorMeshes[o.kind].setMatrixAt(o.i, M);
@@ -205,6 +208,7 @@ export class ArenaView {
   }
   update(dt) {
     this.timeU.value += dt;
+    this.hazards.update(dt);
     if (this.introT < 1.7) {
       this.introT += dt;
       this.refresh();
@@ -218,6 +222,7 @@ export class ArenaView {
   }
   dispose() {
     this.group.removeFromParent();
+    this.hazards.dispose();
     for (const m of [this.cap, this.rock, this.crack, ...Object.values(this.decorMeshes)]) {
       m.geometry.dispose();
       m.material.dispose();

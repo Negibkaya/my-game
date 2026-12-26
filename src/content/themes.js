@@ -1,6 +1,7 @@
 export const THEMES = [
   {
-    name: 'Заоблачный луг',
+    id: 'forest',
+    name: 'Лесной остров',
     cap: ['#79b851', '#86c45a', '#6cab4d', '#93cc62'],
     path: ['#d9c39a', '#cdb58a'],
     plaza: '#e9dcc0',
@@ -16,6 +17,7 @@ export const THEMES = [
     crack: '#ff4a2e',
   },
   {
+    id: 'ice',
     name: 'Стылый шпиль',
     cap: ['#b4cbdd', '#a7c0d6', '#bfd5e4', '#9cb8d0'],
     path: ['#7288ab', '#687ea2'],
@@ -32,6 +34,7 @@ export const THEMES = [
     crack: '#ff3d5a',
   },
   {
+    id: 'lava',
     name: 'Пепельный кратер',
     cap: ['#5b4f5e', '#655767', '#524755', '#6d5d6b'],
     path: ['#8a6a5c', '#7e6054'],
@@ -47,5 +50,22 @@ export const THEMES = [
     sun: '#ffe0c0',
     hemi: ['#ffd9c4', '#8a4a44'],
     crack: '#ffb02e',
+  },
+  {
+    id: 'sky',
+    name: 'Парящие острова',
+    cap: ['#8fc7a8', '#9bd1b4', '#83bb9d', '#a8dcc0'],
+    path: ['#d8cdea', '#cabfde'],
+    plaza: '#ece3fa',
+    rock: ['#7a688f', '#6a597f'],
+    tuft: '#63a98b',
+    ground: '#d9f5c8',
+    bloom: ['#d7b6ff', '#ffffff', '#9ff0e0'],
+    props: ['crystal', 'rock', 'bush', 'crystal', 'oak', 'rock'],
+    pal: ['#4f9a84', '#66b098', '#85799c', '#a296b8', '#c9a6ff'],
+    sky: ['#232a6b', '#7b6fc4', '#f3c6e8'],
+    sun: '#fff0f8',
+    hemi: ['#e4dcff', '#7d6f9a'],
+    crack: '#ff4a7a',
   },
 ];

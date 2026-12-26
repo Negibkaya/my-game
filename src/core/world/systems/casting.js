@@ -20,6 +20,7 @@ export const castingMethods = {
   },
   tryCast(u, k, x, z) {
     if (!this.ready(u, k)) return false;
+    if (u.hz === 'grass') u.reveal = 0.9; // из травы выдаёт любое действие
     if (u.recast[k]) {
       const f = u.recast[k];
       delete u.recast[k];

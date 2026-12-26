@@ -7,6 +7,7 @@ import { abilitiesMethods } from './systems/abilities.js';
 import { entitiesMethods } from './systems/entities.js';
 import { castingMethods } from './systems/casting.js';
 import { simulationMethods } from './systems/simulation.js';
+import { mapMethods } from '../maps/world-map.js';
 
 export const noFx = () => {
   const p = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : p), apply: () => p, set: () => true });
@@ -27,6 +28,12 @@ export class World {
       portals: [],
       props: [],
       timers: [],
+      mapId: null,
+      ev: null,
+      strikes: [],
+      twisters: [],
+      wind: null,
+      kbScale: 1,
       time: 0,
       live: false,
       onKill: () => {},
@@ -60,7 +67,7 @@ export class World {
   }
 }
 
-Object.assign(World.prototype, statusesMethods, abilitiesMethods, entitiesMethods, castingMethods, simulationMethods);
+Object.assign(World.prototype, statusesMethods, abilitiesMethods, entitiesMethods, castingMethods, simulationMethods, mapMethods);
 export { ULT_AT, SPEED, KD, FALL_DEATH, RUNE_FIRST, RUNE_EVERY, RUNE_HP, RUNE_HEAL, RUNE_DOUBLE_T } from './constants.js';
 export { segCross } from './geometry.js';
 export { Unit } from './unit.js';

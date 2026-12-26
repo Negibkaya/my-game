@@ -13,7 +13,10 @@ import {
 } from '../../../shared/modes.js';
 import { api, CloseButton, Dropdown, Header, Item, ModeTabs, Overlay, Segmented, useGame } from '../components/kit';
 import MapThumb from '../components/MapThumb';
+import { MAPS } from '../../../content/maps.js';
 import type { BotLevel, LobbyView, ModeId, Scoring, Seat } from '../types';
+
+const MAP_IDS = ['forest', 'ice', 'lava', 'sky'] as const; // порядок как в THEMES
 
 const levels = Object.entries(BOT_LEVELS) as [BotLevel, string][];
 
@@ -227,7 +230,7 @@ export default function Lobby() {
           <div className="flex items-center gap-3 sm:border-l sm:border-white/10 sm:pl-7">
             <span className="text-[13px] font-semibold text-mist">Карта</span>
             <Dropdown
-              width="w-60"
+              width="w-64"
               trigger={(open, toggle) => (
                 <button
                   onClick={toggle}
@@ -241,7 +244,7 @@ export default function Lobby() {
               )}
             >
               {done =>
-                [-1, 0, 1, 2].map(t => (
+                [-1, ...MAP_NAMES.map((_, i) => i)].map(t => (
                   <Item
                     key={t}
                     active={st.theme === t}
@@ -251,7 +254,10 @@ export default function Lobby() {
                     }}
                   >
                     <MapThumb theme={t} className="h-7 w-11" />
-                    {t < 0 ? 'Случайная карта' : MAP_NAMES[t]}
+                    <span className="grid text-left leading-tight">
+                      {t < 0 ? 'Случайная карта' : MAP_NAMES[t]}
+                      {t >= 0 && <small className="text-[11px] font-normal text-mist">{MAPS[MAP_IDS[t]].tag}</small>}
+                    </span>
                   </Item>
                 ))
               }

@@ -138,6 +138,34 @@ export class FX {
         l.intensity = l.userData.i * Math.max(0, l.userData.t / l.userData.d);
       }
   }
+  // ---------- карты и ивенты ----------
+  mapEvent(phase, ev) {
+    this.on.mapEvent?.(phase, ev);
+  }
+  envImpact(kind, x, z, r) {
+    if (this.quiet) return;
+    if (kind === 'bolt') {
+      this.arc(new THREE.Vector3(x + (Math.random() - 0.5) * 3, 16, z + (Math.random() - 0.5) * 3), new THREE.Vector3(x, 0, z), '#8fd8ff', 0.22, 0.34, { depth: 6 });
+      this.flash(x, 0.6, z, '#bfe8ff', 3, 0.2);
+      this.wave(x, z, r, '#8fd8ff', 0.4);
+      this.snd('thunder', x, z);
+    } else if (kind === 'meteor') {
+      this.flash(x, 0.6, z, '#ffb35c', 3.2, 0.25);
+      this.wave(x, z, r * 1.2, '#ff7a1f', 0.5);
+      this.burst(x, 0.4, z, '#ff8a2a', 26, { sp: 7, up: 4 });
+      this.puffs(x, 0.3, z, '#4a3a38', 8, { sp: 3 });
+      this.shake(0.45, x, z);
+      this.snd('boom', x, z);
+    } else if (kind === 'icicle') {
+      this.wave(x, z, r, '#bfefff', 0.35);
+      this.burst(x, 0.4, z, '#dff8ff', 18, { sp: 5, up: 3 });
+      this.snd('ice', x, z);
+    } else {
+      this.wave(x, z, r, '#9be05a', 0.4);
+      this.dust(x, z, 10);
+      this.snd('rock', x, z);
+    }
+  }
   // ---------- базовые ----------
   snd(n, x, z) {
     snd(n, x, z);

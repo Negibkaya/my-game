@@ -20,7 +20,7 @@ for (let seed = 1; seed <= 26; seed++) {
     team: i % 2,
     tm: seed % 2 === 0,
   }));
-  const w = makeRound(players, { rnd: rngFromSeed(seed), theme: THEMES[seed % 3] });
+  const w = makeRound(players, { rnd: rngFromSeed(seed), theme: THEMES[seed % THEMES.length] });
   w.live = true;
   let hashes = '';
   let n = 0;

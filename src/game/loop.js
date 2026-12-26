@@ -98,6 +98,7 @@ export function tick(now) {
     if (session.w) {
       if (NET.mode === 'online' && session.state === 'fight') blend(session.w, NET.acc);
       if (session.state !== 'intro') session.av.update(dt);
+      session.mv?.update(dt);
       const vdt = session.state === 'lab' && LB?.slow ? dt * 0.3 : dt;
       for (const [u, v] of views) {
         if (v.g.visible) v.update(vdt, fx);
@@ -146,6 +147,7 @@ export function advance(sec) {
     stepGame(STEP);
     if (!session.w) break;
     if (session.state !== 'intro') session.av.update(STEP);
+    session.mv?.update(STEP);
     for (const [u, v] of views) {
       if (v.g.visible) v.update(STEP, fx);
       if (u.dead && v.dead > 2.2) v.g.visible = false;
