@@ -1,0 +1,189 @@
+// Визуальные эффекты: у каждого героя свои частицы, удары, взрывы, телеграфы, зоны, стены и снаряды.
+import * as THREE from 'three';
+import { snd } from '../audio/audio.js';
+import { col as C, Particles, Debris } from './primitives.js';
+import { range, G } from './fx-assets.js';
+import { particlesMethods } from './parts/particles.js';
+import { shapesMethods } from './parts/shapes.js';
+import { combatMethods } from './parts/combat.js';
+import { entitiesMethods } from './parts/entities.js';
+import { worldPropsMethods } from './parts/world-props.js';
+
+G.crystal.computeVertexNormals();
+
+// фирменная «материя» героя: цвета и спрайты его частиц
+
+export class FX {
+  constructor(scene) {
+    this.scene = scene;
+    this.g = new THREE.Group();
+    this.sys = new THREE.Group();
+    scene.add(this.g, this.sys);
+    this.items = [];
+    this.trails = new Set();
+    this.add = new Particles(2600, true);
+    this.mix = new Particles(1400, false);
+    this.rocks = new Debris(220, G.rock, new THREE.MeshToonMaterial({ color: '#ffffff' }));
+    this.ice = new Debris(
+      160,
+      new THREE.OctahedronGeometry(1, 0),
+      new THREE.MeshToonMaterial({ color: '#ffffff', emissive: '#2a6f9a', transparent: true, opacity: 0.9 }),
+    );
+    this.sys.add(this.add.o, this.mix.o, this.rocks.o, this.ice.o);
+    this.sh = 0;
+    this.lights = range(3).map(() => {
+      const l = new THREE.PointLight('#fff', 0, 11, 1.6);
+      l.userData.t = 0;
+      this.sys.add(l);
+      return l;
+    });
+    this.li = 0;
+    this.on = {};
+    this.me = null;
+    this.cam = null;
+    this.props = new Map();
+    this.runeTops = new Map();
+    this.propHits = new Map();
+    this.rt = 0;
+  }
+  reset() {
+    for (const i of this.items) this.kill(i);
+    this.items = [];
+    this.add.clear();
+    this.mix.clear();
+    this.rocks.clear();
+    this.ice.clear();
+    for (const t of this.trails) this.kill({ o: t.mesh });
+    this.trails.clear();
+    for (const m of this.props.values()) m.removeFromParent();
+    this.props.clear();
+    this.runeTops.clear();
+    this.propHits.clear();
+    this.sh = 0;
+    this.me = null;
+    for (const c of [...this.g.children]) this.kill({ o: c });
+  }
+  kill(i) {
+    i.o.removeFromParent();
+    i.o.traverse(m => {
+      if (m.material?.userData.own) m.material.dispose();
+      if (m.userData.geo) m.geometry.dispose();
+    });
+  }
+  tw(o, d, f) {
+    const i = { o, t: 0, d, f };
+    o.traverse(m => {
+      if (m.material && !m.material.vertexColors && !m.material.userData.shared) m.material.userData.own = 1;
+    });
+    this.g.add(o);
+    f?.(0, o, 0);
+    this.items.push(i);
+    return {
+      end: () => {
+        i.d = Math.min(i.d, i.t);
+      },
+      i,
+    };
+  }
+  after(d, f) {
+    this.tw(new THREE.Object3D(), d, k => {
+      if (k >= 0) return;
+    });
+    this.items[this.items.length - 1].done = f;
+  }
+  update(dt) {
+    this.rt += dt;
+    for (const [p, o] of this.runeTops) {
+      o.top.rotation.y += dt * 2.1 * o.dir;
+      o.top.position.y = 1.05 + Math.sin(this.rt * 2.2 + p.x * 3 + p.z) * 0.12;
+      if (o.float) o.g.position.y = 0.65 + Math.sin(this.rt * 1.6 + p.x * 2.1 + p.z * 1.3) * 0.13;
+      if (o.grow < 1) {
+        o.grow = Math.min(1, o.grow + dt * 2);
+        o.g.scale.setScalar(Math.max(0.01, (1 - (1 - o.grow) ** 3) * 1.15));
+      }
+    }
+    for (const [p, v] of this.propHits) {
+      const m = this.props.get(p),
+        nv = v - dt * 3.5;
+      if (!m || nv <= 0) {
+        this.propHits.delete(p);
+        if (m) m.scale.setScalar(m.userData.bs || 1);
+        continue;
+      }
+      this.propHits.set(p, nv);
+      m.scale.setScalar((m.userData.bs || 1) * (1 + 0.16 * nv));
+    }
+    for (let k = this.items.length; k--;) {
+      const i = this.items[k];
+      i.t += dt;
+      if (i.t >= i.d) {
+        this.items.splice(k, 1);
+        this.kill(i);
+        i.done?.();
+      } else i.f?.(i.t / i.d, i.o, dt);
+    }
+    for (const t of this.trails)
+      if (t.dead && !t.step(dt, this.cam, null)) {
+        this.kill({ o: t.mesh });
+        this.trails.delete(t);
+      }
+    this.add.step(dt);
+    this.mix.step(dt);
+    this.rocks.step(dt);
+    this.ice.step(dt);
+    this.sh = Math.max(0, this.sh - dt * 1.9);
+    for (const l of this.lights)
+      if (l.userData.t > 0) {
+        l.userData.t -= dt;
+        l.intensity = l.userData.i * Math.max(0, l.userData.t / l.userData.d);
+      }
+  }
+  // ---------- базовые ----------
+  snd(n, x, z) {
+    snd(n, x, z);
+  }
+  text(u, v, c, s) {
+    this.on.text?.(u, v, c, s);
+  }
+  shake(a, x, z) {
+    if (this.quiet) return;
+    const m = this.me,
+      d = m ? Math.hypot(m.x - x, m.z - z) : 0;
+    this.sh = Math.min(1, Math.max(this.sh, a * Math.max(0.15, 1 - d / 16)));
+  }
+  light(x, y, z, c, i = 30, d = 0.3) {
+    const l = this.lights[(this.li = (this.li + 1) % 3)];
+    l.position.set(x, y, z);
+    l.color.set(c);
+    l.userData = { t: d, d, i: i * 0.45 };
+    l.intensity = i * 0.45;
+  }
+  // частица: s={c,k,tex,sz,l,vx..,g,dr,a,grow,rot,spin,stretch,floor}; normal - непрозрачный слой
+  p(x, y, z, s, normal) {
+    const c = C(s.c || '#ffffff', normal ? (s.k ?? 1) : Math.min(1.25, (s.k ?? 1.1) * 0.82));
+    (normal ? this.mix : this.add).add({ ...s, x, y, z, r: c.r, gr: c.g, b: c.b });
+  }
+  // разлёт частиц по сфере/полусфере
+
+  // ---------- декали и волны ----------
+
+  // ---------- молния / цепь ----------
+
+  // ---------- ближний бой ----------
+
+  // вспышка в момент выпуска способности
+
+  // ---------- телеграф: враждебные зоны всегда с красной кромкой, свои — цветом героя ----------
+
+  // ---------- конструкции ----------
+
+  // ---------- взрывы: вид зависит от стихии и героя ----------
+
+  // ---------- снаряды ----------
+
+  // ---------- зоны ----------
+
+  // ---------- реквизит ----------
+}
+
+Object.assign(FX.prototype, particlesMethods, shapesMethods, combatMethods, entitiesMethods, worldPropsMethods);

@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
     pg = b.new_page(viewport={'width':1100,'height':700}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-    html = open('/home/user/obval/index.html', encoding='utf8').read()
+    html = open(__file__.rsplit('/', 2)[0] + '/dist/index.html', encoding='utf8').read()
     pg.route('http://t.local/**', lambda r: r.fulfill(content_type='text/html; charset=utf-8', body=html if r.request.url.endswith('g.html') else '<body style="margin:0"><button id=o>снаружи</button><iframe id=f sandbox="allow-scripts" src="/g.html" style="width:1100px;height:640px;border:0"></iframe>'))
     pg.goto('http://t.local/'); f = next(x for x in pg.frames if x.url.endswith('g.html')); f.wait_for_selector('#menu', timeout=90000); f.click('.mbtn[data-a=bots]'); f.wait_for_selector('#lobby'); f.evaluate("__g.hold=true")
     J = f.evaluate; run = lambda s: J("s=>__g.run(s)", s); S = lambda: J("(()=>{const m=__g.me;return {x:m.x,z:m.z,cd:{...m.cd},st:__g.state,dead:m.dead}})()")

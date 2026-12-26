@@ -1,0 +1,286 @@
+/* ---- общее для DOM-экранов боя, лаборатории и админки ---- */
+#ui,
+#hud,
+#lab,
+#cover,
+#foc,
+#runeplate {
+  font-family: 'Golos Text', system-ui, sans-serif;
+  color: var(--bone);
+}
+#ui button,
+#cover button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+#ui svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#ui h2,
+#ui .dg {
+  font-family: 'Dela Gothic One', Impact, sans-serif;
+  font-weight: 400;
+  line-height: 1.05;
+}
+#ui kbd {
+  font:
+    700 12px/1 'Golos Text',
+    sans-serif;
+  background: var(--bone);
+  color: var(--ink);
+  padding: 3px 5px 2px;
+  border-radius: 4px;
+  min-width: 19px;
+  text-align: center;
+  display: inline-block;
+  white-space: nowrap;
+}
+.hc {
+  position: relative;
+  background: var(--ink2);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.hc img {
+  position: absolute;
+  inset: -4% 0 auto;
+  width: 100%;
+}
+.hc b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 4px 4px;
+  background: linear-gradient(#1a172800, #1a1728ee 55%);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+}
+.hc.on {
+  background: var(--hc);
+}
+.hc .new {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 800;
+  color: #1a1728;
+  background: var(--hc);
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.ab {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  align-items: start;
+  background: none;
+}
+.ab .ic {
+  width: 44px;
+  height: 44px;
+  background: var(--ink3);
+  color: var(--hc);
+  border-radius: 8px;
+}
+.ab:hover .ic,
+.ab.ult .ic {
+  background: var(--hc);
+  color: var(--ink);
+}
+.ab h3 {
+  font-weight: 700;
+  line-height: 1.15;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ab h3 small {
+  color: var(--dim);
+  font-weight: 500;
+  font-size: 12px;
+  margin-left: auto;
+}
+.ab p {
+  color: #cfc9de;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.lab-info .ab p {
+  font-size: 12px;
+}
+.lab-info .ab h3 {
+  font-size: 13.5px;
+}
+.goal small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.sec,
+.go {
+  background: #ffffff14;
+  border-radius: 9px;
+  font-weight: 700;
+  padding: 12px 20px;
+}
+.go {
+  background: linear-gradient(180deg, #f6964a, #e96a33) !important;
+  color: #fff !important;
+}
+.box {
+  background: #2a2439f2;
+  border: 1px solid #ffffff17;
+  border-radius: 14px;
+  box-shadow: 0 30px 80px #0008;
+}
+#ui input,
+#cover input {
+  background: #ffffff10;
+  color: var(--bone);
+  border: 1px solid #ffffff17;
+  padding: 8px 10px;
+  font: inherit;
+  border-radius: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.pc img {
+  height: 46px;
+  object-fit: cover;
+  margin: 2px auto -6px;
+}
+.chips {
+  align-items: center;
+}
+.chips .team {
+  display: flex;
+  gap: 4px;
+}
+.chips .team .pc {
+  padding-bottom: 6px;
+}
+.chips .team.ally .pc {
+  box-shadow: inset 0 0 0 1px #4fb8ff55;
+}
+.chips .team.foe .pc {
+  box-shadow: inset 0 0 0 1px #ff5a4a55;
+}
+.chips .vs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 10px;
+  padding: 6px 14px;
+  background: #1a1728e0;
+  border-radius: 9px;
+  font:
+    400 24px/1 'Dela Gothic One',
+    sans-serif;
+}
+.chips .vs b {
+  font-weight: 400;
+  color: #4fb8ff;
+}
+.chips .vs b:last-child {
+  color: #ff6a55;
+}
+.chips .vs i {
+  font-style: normal;
+  color: var(--dim);
+}
+.np .n {
+  color: var(--pc);
+}
+.np.me .n {
+  color: #fff;
+}
+.np.ally .h i {
+  background: #4fb8ff;
+}
+.clock {
+  top: 88px;
+  font-size: 15px;
+}
+#load {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #1c1828;
+  z-index: 9;
+  font:
+    400 26px/1 'Dela Gothic One',
+    Impact,
+    sans-serif;
+  color: #f2eff8;
+}
+@media (max-width: 720px) {
+  .lab-heroes {
+    top: auto;
+    right: 14px;
+    width: auto;
+    height: 92px;
+    bottom: auto;
+    display: flex;
+    top: 84px;
+  }
+  .lab-heroes .hc {
+    flex: 0 0 72px;
+  }
+  .lab-info {
+    left: 14px;
+    width: auto;
+    top: auto;
+    bottom: 118px;
+    transform: none;
+    max-height: 36vh;
+  }
+}
+@media (max-width: 760px) {
+  .goal {
+    top: auto;
+    bottom: 128px;
+    left: 10px;
+  }
+  .feed {
+    top: 120px;
+    right: 8px;
+  }
+  .pc {
+    width: 52px;
+  }
+  .pc img {
+    width: 46px;
+  }
+  .clock {
+    top: 80px;
+    font-size: 16px;
+  }
+  .me-p {
+    display: none;
+  }
+  .sl {
+    width: 50px;
+    height: 50px;
+    padding: 10px;
+  }
+  .sl.R {
+    width: 58px;
+    height: 58px;
+  }
+}

@@ -1,17 +1,22 @@
 {
   "name": "obval",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "node build.mjs",
     "preview": "vite preview",
-    "start": "node server.mjs",
+    "start": "node server/index.mjs",
     "sim": "node tools/sim.mjs",
     "test:net": "node tools/net-test.mjs",
     "test:lobby": "node tools/lobby-test.mjs",
-    "test:team": "node tools/team-test.mjs"
+    "test:team": "node tools/team-test.mjs",
+    "lint": "eslint src server tools",
+    "format": "prettier --write src server tools",
+    "typecheck": "tsc --noEmit",
+    "test:determinism": "node tools/determinism-test.mjs",
+    "test": "npm run test:determinism && npm run test:team && npm run test:lobby"
   },
   "dependencies": {
     "@fontsource/dela-gothic-one": "^6.0.0",
@@ -30,6 +35,9 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.7",

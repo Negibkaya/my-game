@@ -1,0 +1,21 @@
+/** Изменяемое состояние клиента, общее для модулей game/*. */
+export const session = {
+  pendingBalance: null,
+  pr: 1,
+  M: null,
+  w: null,
+  av: null,
+  me: null,
+  mp: null,
+  state: 'lobby',
+  st: 0,
+  paused: false,
+  ff: false,
+  acc: 0,
+  slowmo: 0,
+  zoom: 1,
+  clickTo: null,
+  frameGap: 0,
+  lastRaf: 0,
+  dmT: 0,
+};

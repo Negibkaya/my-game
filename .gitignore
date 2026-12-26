@@ -2,3 +2,4 @@ node_modules/
 dist/
 balance.json
 AGENT.md
+.shots/
