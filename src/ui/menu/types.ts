@@ -107,6 +107,7 @@ export interface GameState {
   lobby: LobbyView | null;
   queue: Queue | null;
   hero: HeroView | null;
+  heroView: string | null;
   result: ResultView | null;
   toast: { text: string; id: number } | null;
 }
@@ -123,6 +124,7 @@ export interface Api {
   seat(i: number, what: 'bot' | 'open' | 'move', level?: BotLevel): void;
   startLobby(): void;
   leaveLobby(): void;
+  previewHero(h: string | null): void;
   pickHero(h: string): void;
   ready(): void;
   demo(k: string): void;

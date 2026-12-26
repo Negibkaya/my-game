@@ -8,6 +8,7 @@ import { THEMES } from '../../content/themes.js';
 import { HEX } from '../../core/arena/arena.js';
 import { propMesh } from '../../engine/models/props.js';
 import { S } from '../config/settings.js';
+import { getState } from '../../services/store/ui-store.js';
 import { aura } from '../../engine/view/hero-aura.js';
 
 // ---------- портреты: рендер каждой модели в маленький кадр
@@ -88,12 +89,13 @@ export function showcase() {
   t.position.set(-2.1, 0, -1.9);
   k.position.set(2.2, 0, -1.2);
   g.add(t, k);
-  show = { g, bits, rig: null, act: null, t: 0, next: 1.2 };
-  setHero(S.hero);
+  show = { g, bits, rig: null, hero: S.hero, act: null, t: 0, next: 1.2 };
+  setHero(getState().heroView || S.hero);
 }
 export function setHero(id) {
   if (!show) return;
   show.rig?.dispose();
+  show.hero = id;
   show.rig = new Rig(id);
   show.g.add(show.rig.root);
   show.act = null;
@@ -101,8 +103,9 @@ export function setHero(id) {
 }
 export function demo(k) {
   if (!show) return;
-  const [n, d] = HEROES[S.hero].kit[k].act || ['cast', 0.5];
-  show.act = { n, t: 0, w: Math.max(0.3, HEROES[S.hero].kit[k].w || 0.15), d: Math.max(0.9, d * 1.5) };
+  const ab = HEROES[show.hero].kit[k],
+    [n, d] = ab.act || ['cast', 0.5];
+  show.act = { n, t: 0, w: Math.max(0.3, ab.w || 0.15), d: Math.max(0.9, d * 1.5) };
   show.k = k;
   show.fired = false;
   show.next = 2.6;
@@ -121,25 +124,25 @@ export function stepShow(dt) {
   s.next -= dt;
   if (s.next <= 0) demo('AQEFR'[Math.floor(Math.random() * 5)]);
   const yaw = 0.35 + Math.sin(s.t * 0.35) * 0.25,
-    u = { hero: S.hero, x: 0, y: 0, z: 0, face: yaw };
+    u = { hero: s.hero, x: 0, y: 0, z: 0, face: yaw };
   if (s.act) {
     s.act.t += dt;
     if (!s.fired && s.act.t > s.act.w) {
       s.fired = true;
-      const c = HEROES[S.hero].c,
+      const c = HEROES[s.hero].c,
         n = s.act.n;
       if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash(u, yaw, 1.9, n === 'spin' ? 6.28 : 2, c);
       else fx.cast(u, s.k);
       if (s.k === 'R') {
         fx.pillar(0, 0, 1, c, 0.7, 7);
         fx.wave(0, 0, 2.6, c, 0.6);
-        fx.themed(S.hero, 0, 1, 0, 30, { sp: 5, up: 2, l: 1 });
+        fx.themed(s.hero, 0, 1, 0, 30, { sp: 5, up: 2, l: 1 });
       }
     }
     if (s.act.t > s.act.d) s.act = null;
   }
   r.pose(dt, { face: yaw, speed: 0, act: s.act });
-  aura(fx, r, S.hero, dt);
+  aura(fx, r, s.hero, dt);
   for (const o of s.bits) {
     const w = (s.t * 0.33 + o.userData.s * 0.37) % 5,
       f = o.userData.d === 3 && w > 3.6 ? (w - 3.6) / 1.4 : 0;

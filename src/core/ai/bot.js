@@ -1,6 +1,7 @@
 // Боты: выбор цели, безопасное движение по рушащемуся острову, уклонение, упреждение.
 import * as D from '../../shared/dmath.js';
 import { HEROES } from '../../content/heroes/index.js';
+import { isTree } from '../world/loot.js';
 const hyp = D.hypot;
 export const LEVELS = {
   easy: { n: 'Новичок', react: 0.42, err: 0.95, dodge: 0.25, think: 0.55, use: 0.45, save: 0.45, atk: 0.55 },
@@ -71,6 +72,7 @@ export class Bot {
     else if (t.hz === 'hot') r += 12;
     else if (t.hz === 'water') r += 2.5;
     for (const s of w.strikes) if (this.notice(s) && hyp(s.x - x, s.z - z) < s.r + 0.6) r += 24;
+    for (const p of w.props) if (p.mine && !p.dead && hyp(p.x - x, p.z - z) < 1.6) r += 14;
     for (const s of w.twisters) if (hyp(s.x - x, s.z - z) < s.r) r += 16 * (1.2 - hyp(s.x - x, s.z - z) / s.r);
     if (w.wind && !A.solid(x + w.wind.x * 0.9, z + w.wind.z * 0.9)) r += 14;
     if (t.ice) r += 5 + (t.ice < 1.5 ? 20 : 0);
@@ -177,6 +179,20 @@ export class Bot {
         w.tryCast(u, 'A', p.x, p.z);
       }
     }
+    if (w.live && this.atkT <= 0 && w.ready(u, 'A')) this.loot(t);
+  }
+  // враг далеко, а рядом ящик или (если ранен) дерево — можно отвлечься
+  loot(t) {
+    const { u, w } = this,
+      ab = u.kit.A,
+      r = ab.ai.k === 'melee' ? ab.rng : (ab.ai.rng || ab.rng) * 0.8;
+    if (t && hyp(t.x - u.x, t.z - u.z) < r + 2) return;
+    const p = w.props.find(q => !q.dead && (q.crate || (u.hp < u.max && isTree(q.kind))) && hyp(q.x - u.x, q.z - u.z) < r);
+    if (!p) return;
+    this.atkT = 0.3 + this.rnd() * 0.5;
+    u.ax = p.x;
+    u.az = p.z;
+    w.tryCast(u, 'A', p.x, p.z);
   }
   steer() {
     const { u, w, tgt: t, L } = this,

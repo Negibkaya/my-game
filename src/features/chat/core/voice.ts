@@ -1,8 +1,11 @@
 import type { PhraseDef } from './types';
 
+/** Озвучка пока выключена: фразы только пишутся в чат. Вернуть — поставить true. */
+const VOICE_ENABLED: boolean = false;
+
 /** Озвучка фраз: записанный файл, иначе синтез речи браузера. */
 export function speak(phrase: PhraseDef, volume: number) {
-  if (volume <= 0 || document.hidden) return;
+  if (!VOICE_ENABLED || volume <= 0 || document.hidden) return;
   if (phrase.audio) {
     const clip = new Audio(phrase.audio);
     clip.volume = Math.min(1, volume);

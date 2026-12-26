@@ -9,6 +9,7 @@ let state = {
   lobby: null,
   queue: null,
   hero: null,
+  heroView: null, // герой, которого просто разглядывают (пик не меняется)
   result: null,
   toast: null,
   chat: null,

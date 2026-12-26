@@ -1,7 +1,7 @@
 import type { PhraseDef } from '../core/types';
 
 /**
- * Голосовые фразы. Чтобы добавить новую — допиши строку: она сама появится в колесе.
+ * Фразы чата (озвучка пока выключена, см. core/voice.ts). Чтобы добавить новую — допиши строку: она сама появится в колесе.
  * Своя озвучка: `import gg from './audio/gg.mp3'` и `{ id: 'gg', ..., audio: gg }`.
  */
 export const PHRASES: PhraseDef[] = [

@@ -17,6 +17,7 @@ import { CFG } from '../../core/balance/balance.js';
 import { getBinds, keyLabel } from '../../engine/input/input.js';
 import { snd } from '../../engine/audio/audio.js';
 import { netRoundOver } from '../online/lockstep.js';
+import { LOOT } from '../../core/world/loot.js';
 
 export function clearRound() {
   for (const v of views.values()) v.dispose();
@@ -131,7 +132,12 @@ fx.on.unitGone = u => {
     views.delete(u);
   }
 };
+fx.on.propHit = p => {
+  // HP пропса показываем, только если он рядом (как числа урона); руны сюда не попадают — у них своя постоянная подпись
+  if (session.state === 'fight' && session.me && Math.hypot(p.x - session.me.x, p.z - session.me.z) < 14) ui.propHp(p);
+};
 fx.on.runeSpawn = p => {
+  ui.propHp(p); // у руны HP видно постоянно, пока жива
   if (session.state === 'fight' && session.me && !session.me.dead)
     ui.ban(
       p.kind === 'runeHeal' ? 'Руна лечения в центре!' : 'Руна двойного урона в центре!',
@@ -142,8 +148,20 @@ fx.on.runeSpawn = p => {
     );
 };
 fx.on.runeBonus = (p, s) => {
+  if (session.state === 'demo') return; // в фоновом бою меню боевого HUD нет
   if (s === session.me && p.kind === 'runeDouble') ui.ban('Двойной урон ×2!', '', 1300);
   else if (s === session.me) ui.ban(`Лечение +${CFG.runes.heal} HP`, '', 1300);
+};
+const LOOT_TEXT = {
+  nothing: ['Ящик пуст', ''],
+  mine: ['Мина!', 'Не наступай на неё'],
+  heal: ['Аптечка', `+${LOOT.heal} HP`],
+  haste: ['Ускорение', `${LOOT.haste.t} с`],
+  invis: ['Невидимость', `${LOOT.invisT} с`],
+  cd: ['Перезарядка', `способности на ${LOOT.cdCut} с быстрее`],
+};
+fx.on.crate = (s, loot) => {
+  if (session.state === 'fight' && s === session.me && !s.dead) ui.ban(...LOOT_TEXT[loot], 1300);
 };
 fx.on.mapEvent = (phase, ev) => {
   if (!session.w || session.state !== 'fight') return;

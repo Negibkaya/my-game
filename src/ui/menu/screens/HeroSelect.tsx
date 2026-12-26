@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { FaChevronLeft, FaGraduationCap } from 'react-icons/fa';
 import { HEROES as H, HERO_IDS } from '../../../content/heroes/index.js';
 import { icon } from '../../hud/icons.js';
@@ -61,8 +62,10 @@ function Player({ p, img, scores }: { p: PickPlayer; img: Record<string, string>
 export default function HeroSelect() {
   const v = useGame(s => s.hero)!,
     S = useGame(s => s.S),
-    img = useGame(s => s.img);
-  const h = HEROES[S.hero],
+    img = useGame(s => s.img),
+    view = useGame(s => s.heroView);
+  const shown: string = view ?? S.hero;
+  const h = HEROES[shown],
     labels = (SCHEMES as { wasd: { lab: Record<string, string>; help: string } }).wasd;
   const me = v.players.find(p => p.me),
     myTeam = me?.team ?? 0;
@@ -74,18 +77,33 @@ export default function HeroSelect() {
   const canPick = v.online ? v.phase === 'pick' && !myReady && (!v.team || !!me?.turn) : picking; // онлайн: в командном пикаем только в свой ход; залоченный герой больше недоступен
   const lockedHeroes = new Set(v.online ? v.players.filter(p => p.ready && p.hero).map(p => p.hero as string) : []);
   const turnP = v.players.find(p => p.turn);
+  const available = (id: string) => !taken.has(id) && !lockedHeroes.has(id);
+
+  // пока ждал очереди, присмотрел героя — с началом хода он сразу становится черновым выбором
+  useEffect(() => {
+    if (!v.online || !canPick || !view) return;
+    if (available(view)) api.pickHero(view);
+    else api.previewHero(null);
+    // реагируем только на начало своего хода, а не на каждый клик по сетке
+    // eslint-disable-next-line
+  }, [canPick]);
+  const browsing = v.online && view && view !== me?.hero;
   const status =
-    v.phase === 'waitingNext'
-      ? 'Раунд окончен — ждём остальных…'
-      : v.online && v.phase === 'pick'
-        ? myReady
-          ? 'Готово — ждём остальных…'
-          : v.team
-            ? me?.turn
-              ? 'Твой ход: выбери героя и нажми «Готов»'
-              : `Очередь: ${turnP ? (turnP.me ? 'ты' : turnP.name) : '…'} выбирает героя`
-            : 'Выбери героя и нажми «Готов»'
-        : labels.help;
+    browsing && canPick
+      ? `${h.n} уже занят — это только просмотр`
+      : v.online && v.phase === 'pick' && !myReady && v.team && !me?.turn
+        ? `Очередь: ${turnP ? turnP.name : '…'}. Пока можно смотреть героев и их способности`
+        : v.phase === 'waitingNext'
+          ? 'Раунд окончен — ждём остальных…'
+          : v.online && v.phase === 'pick'
+            ? myReady
+              ? 'Готово — ждём остальных…'
+              : v.team
+                ? me?.turn
+                  ? 'Твой ход: выбери героя и нажми «Готов»'
+                  : `Очередь: ${turnP ? (turnP.me ? 'ты' : turnP.name) : '…'} выбирает героя`
+                : 'Выбери героя и нажми «Готов»'
+            : labels.help;
 
   return (
     <div
@@ -124,17 +142,17 @@ export default function HeroSelect() {
         <div className="scroll grid min-h-0 grid-cols-3 content-start gap-1.5 overflow-auto">
           {(HERO_IDS as string[]).map(id => {
             const x = HEROES[id],
-              on = id === S.hero;
+              on = id === shown;
             return (
               <button
                 key={id}
                 data-h={id}
-                disabled={!canPick || taken.has(id) || lockedHeroes.has(id)}
-                onClick={() => api.pickHero(id)}
-                className={`hc group relative aspect-square cursor-pointer overflow-hidden rounded-lg border transition disabled:cursor-default ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'}`}
+                onClick={() => (canPick && available(id) ? api.pickHero(id) : api.previewHero(id))}
+                title={available(id) ? x.n : `${x.n} — занят (можно посмотреть)`}
+                className={`hc group relative aspect-square cursor-pointer overflow-hidden rounded-lg border transition ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'} ${available(id) ? '' : 'opacity-50 grayscale'}`}
                 style={{ background: `linear-gradient(180deg, ${x.c}${on ? '88' : '2e'}, #221d30)` }}
               >
-                <img src={img[id]} alt="" className="absolute inset-x-0 -top-1 w-full transition group-enabled:group-hover:scale-110" />
+                <img src={img[id]} alt="" className="absolute inset-x-0 -top-1 w-full transition group-hover:scale-110" />
                 {!!x.isNew && <i className="absolute right-1 top-1 rounded bg-gold px-1 text-[8px] font-bold not-italic text-ink">NEW</i>}
                 <b className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171320] to-transparent pb-1 pt-3 text-[11.5px] font-semibold">
                   {x.n}
@@ -182,7 +200,7 @@ export default function HeroSelect() {
                   {k !== 'A' && <small className="ml-auto text-[11px] font-medium text-mist">{String(a.cd).replace('.', ',')} с</small>}
                 </span>
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-[#c9c3d8] group-hover:text-white">
-                  {spellDesc(S.hero, k) as string}
+                  {spellDesc(shown, k) as string}
                 </span>
               </span>
             </button>
@@ -218,7 +236,7 @@ export default function HeroSelect() {
               disabled={!me?.hero || (v.team && !me?.turn)}
               onClick={() => api.ready()}
             >
-              Готов
+              {me?.hero && me.hero !== shown ? `Готов: ${HEROES[me.hero].n}` : 'Готов'}
             </button>
           ))}
       </footer>

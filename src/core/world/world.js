@@ -39,6 +39,8 @@ export class World {
       onKill: () => {},
       slow: 1,
       runeN: 0,
+      atk: 0,
+      atkSeq: 0,
       runeNext: CFG.runes.first,
     });
   }

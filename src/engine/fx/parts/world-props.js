@@ -13,7 +13,7 @@ export const worldPropsMethods = {
       const m = propMesh(p.kind, th.pal);
       m.position.set(p.x, 0, p.z);
       m.rotation.y = R() * 6.28;
-      m.scale.setScalar(0.95 + R() * 0.25);
+      m.scale.setScalar(p.crate ? 0.68 : 0.95 + R() * 0.25); // ящик компактный, не огромный
       m.userData.bs = m.scale.x;
       this.g.add(m);
       this.props.set(p, m);
@@ -21,7 +21,20 @@ export const worldPropsMethods = {
   },
   propHit(p) {
     this.propHits.set(p, 1);
+    const hurt = p.crate && this.props.get(p);
+    if (hurt) hurt.rotation.z = 0.14; // надломленный ящик кренится
     snd('hit', p.x, p.z);
+    this.on.propHit?.(p); // HUD показывает текущее HP пропса на секунду
+  },
+  // проп, появившийся посреди боя (мина из ящика)
+  propSpawn(p) {
+    const m = propMesh(p.kind, this.pal);
+    m.position.set(p.x, 0, p.z);
+    m.scale.setScalar(0.01);
+    m.userData.bs = 1;
+    this.g.add(m);
+    this.props.set(p, m);
+    this.tw(m, 0.3, k => m.scale.setScalar(Math.max(0.01, k)));
   },
   runeSpawn(p) {
     // парящая руна: вращающийся объект над светящимся кругом и лучом, видна издалека
@@ -103,6 +116,15 @@ export const worldPropsMethods = {
     snd('ult', p.x, p.z);
     this.on.runeBonus?.(p, s);
   },
+  crateOpen(p, s, loot) {
+    const c = { heal: '#7dff9a', haste: '#ffe27a', invis: '#c9a6ff', cd: '#6db7ff', mine: '#ff5a4a', nothing: '#b8b0c4' }[loot];
+    this.burst(p.x, 0.8, p.z, c, loot === 'nothing' ? 8 : 20, { sp: 4 });
+    if (loot !== 'nothing' && loot !== 'mine') {
+      this.wave(s.x, s.z, 1.3, c, 0.45);
+      snd('ult', p.x, p.z);
+    }
+    this.on.crate?.(s, loot);
+  },
   propDie(p) {
     const m = this.props.get(p);
     if (!m) return;
@@ -119,7 +141,12 @@ export const worldPropsMethods = {
     });
     this.dust(p.x, p.z, 12);
     for (let i = 0; i < 12; i++)
-      this.rocks.add(p.x, 0.5, p.z, i % 2 ? '#7a5232' : this.pal?.[0] || '#6f9a3e', { sp: 4, up: 5, sz: 0.15, r: 0.4 });
+      this.rocks.add(p.x, 0.5, p.z, i % 2 ? '#7a5232' : p.crate ? '#d6a45a' : this.pal?.[0] || '#6f9a3e', {
+        sp: 4,
+        up: 5,
+        sz: 0.15,
+        r: 0.4,
+      });
     snd('rock', p.x, p.z);
   },
   propFall(p) {

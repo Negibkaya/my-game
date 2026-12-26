@@ -6,6 +6,7 @@ import { Bot } from '../ai/bot.js';
 import { HEROES, HERO_IDS } from '../../content/heroes/index.js';
 import { CFG } from '../balance/balance.js';
 import { splitIslands, buildMap } from '../maps/layout.js';
+import { LOOT, isTree } from '../world/loot.js';
 export const BOT_NAMES = [
   'Гроза района',
   'Мармелад',
@@ -31,6 +32,64 @@ export function rngFromSeed(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+// ящики, деревья и прочий декор: количество и места случайные (из сида раунда); деревья растут кучками по 2–3
+function placeProps(w, kinds, rnd) {
+  const { arena } = w,
+    trees = kinds.filter(isTree),
+    decor = kinds.filter(k => !isTree(k)),
+    int = (a, b) => a + Math.floor(rnd() * (b - a + 1)),
+    any = list => list[Math.floor(rnd() * list.length)],
+    withHp = (kind, hp, extra) => ({ kind, hp, max: hp, ...extra });
+  // свободная плитка в радиусе rMax (центр свободен под руну), не на особом гексе карты и не вплотную к прочим пропсам
+  const spot = (rMax, gap) => {
+    for (let g = 0; g < 40; g++) {
+      const a = rnd() * 6.28,
+        d = Math.sqrt(10 + rnd() * (rMax * rMax - 10)),
+        t = arena.tileAt(D.sin(a) * d, D.cos(a) * d);
+      if (!t || t.state !== 'solid' || t.hz) continue;
+      if (w.units.some(u => D.hypot(u.x - t.x, u.z - t.z) < 2.5)) continue;
+      if (w.props.some(p => D.hypot(p.x - t.x, p.z - t.z) < gap)) continue;
+      return t;
+    }
+    return null;
+  };
+  // ящики ставим первыми и ближе к середине, чтобы не обвалились раньше времени
+  for (let n = int(...LOOT.crates); n > 0; n--) {
+    const t = spot(arena.rings - 1.5, 2.7);
+    if (!t) break;
+    w.props.push({ x: t.x, z: t.z, r: 0.55, ...withHp('crate', CFG.arena.crateHp, { crate: 1 }) });
+  }
+  // деревья — кучками: центр и соседние плитки вокруг него
+  for (let left = int(...LOOT.trees), g = 0; left > 0 && g++ < 40;) {
+    const c = spot(arena.rings, 2.2);
+    if (!c) continue;
+    const okCell = t => t.state === 'solid' && !t.hz && !w.units.some(u => D.hypot(u.x - t.x, u.z - t.z) < 2.5),
+      shuffle = arr => {
+        for (let i = arr.length; i > 1; i--) {
+          const j = Math.floor(rnd() * i);
+          [arr[i - 1], arr[j]] = [arr[j], arr[i - 1]];
+        }
+        return arr;
+      },
+      // сначала центр с непосредственными соседями (кучка), второе кольцо — только если места мало
+      inner = shuffle([c, ...arena.nb[c.i]].filter(okCell)),
+      outer = shuffle([...new Set(arena.nb[c.i].flatMap(n => arena.nb[n.i]))].filter(okCell)),
+      near = [...inner, ...outer.filter(t => !inner.includes(t))];
+    let size = Math.min(left, 2 + Math.floor(rnd() * 2));
+    for (const t of near) {
+      if (!size) break;
+      if (w.props.some(p => D.hypot(p.x - t.x, p.z - t.z) < 1)) continue;
+      w.props.push({ x: t.x, z: t.z, r: 0.55, ...withHp(any(trees.length ? trees : ['tree']), CFG.arena.treeHp) });
+      size--;
+      left--;
+    }
+  }
+  for (let n = int(...LOOT.decor); n > 0; n--) {
+    const t = spot(arena.rings, 2.7);
+    if (!t) break;
+    w.props.push({ x: t.x, z: t.z, r: 0.55, ...withHp(any(decor.length ? decor : ['rock']), CFG.arena.propHp) });
+  }
 }
 // map: механики карты (по умолчанию из темы); null — ровный остров без особых гексов и ивентов
 export function makeRound(players, { fx, rnd = Math.random, level = 'normal', theme, map = theme?.id }) {
@@ -71,23 +130,7 @@ export function makeRound(players, { fx, rnd = Math.random, level = 'normal', th
     p.u = u;
     if (p.bot) u.bot = new Bot(u, w, p.level || level);
   });
-  const kinds = theme?.props || ['tree', 'rock'],
-    n = 6 + Math.floor(rnd() * 4);
-  let g = 0;
-  while (w.props.length < n && g++ < 160) {
-    const a = rnd() * 6.28,
-      d = 3.2 + rnd() * (arena.rings - 3.5),
-      t = arena.tileAt(D.sin(a) * d, D.cos(a) * d);
-    if (
-      !t ||
-      t.state !== 'solid' ||
-      t.hz ||
-      w.units.some(u => D.hypot(u.x - t.x, u.z - t.z) < 3) ||
-      w.props.some(p => D.hypot(p.x - t.x, p.z - t.z) < 4)
-    )
-      continue;
-    w.props.push({ x: t.x, z: t.z, r: 0.55, hp: CFG.arena.propHp, kind: kinds[Math.floor(rnd() * kinds.length)] });
-  }
+  placeProps(w, theme?.props || ['tree', 'rock'], rnd);
   return w;
 }
 export function randomHeroes(players, rnd = Math.random) {

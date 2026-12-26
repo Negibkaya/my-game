@@ -5,6 +5,8 @@ import { spellDesc } from '../../../core/balance/balance.js';
 import { $, SL, pts, esc, num } from '../dom.js';
 import { COLORS } from '../../../shared/modes.js';
 import { EVENTS } from '../../../content/maps.js';
+import { set } from '../../../services/store/ui-store.js';
+import { kbScale } from '../../../core/world/knockback.js';
 import { ULT_AT } from '../../../core/world/world.js';
 
 /** Боевой HUD: плашки, лента убийств, баннеры. Подмешивается в UI.prototype. */
@@ -12,13 +14,14 @@ export const battleMethods = {
   // ---------- бой
   battle(M, me) {
     this.clear();
+    set({ heroView: null });
     this.M = M;
     this.me = me;
     const h = HEROES[me.hero],
       L = SCHEMES[this.S.scheme].lab;
     this.hud =
       $(`<div id="hud" style="--hc:${h.c}"><div class="veil"></div><div class="plates"></div><div class="chips"></div><div class="clock"></div><div class="goal"></div><div class="mapinfo" hidden></div><div class="mapev" hidden><i>➤</i><span></span><u></u></div><div class="feed"></div><div class="ban dg" hidden></div><div class="tip" hidden></div>
-      <div class="dock"><div class="me-p"><img alt="" src="${this.img[me.hero]}"></div><div class="mid"><div class="hp"><u></u><i></i><b></b></div><div class="slots">${SL.map(k => `<button class="sl ${k}" data-k="${k}">${icon(k === 'B' ? BLINK.i : h.kit[k].i)}<kbd>${L[k]}</kbd><em></em>${k === 'A' ? '<span class="pips"><i></i><i></i><i></i><i></i></span>' : ''}</button>`).join('')}</div></div></div></div>`);
+      <div class="dock"><div class="me-p"><img alt="" src="${this.img[me.hero]}"></div><div class="mid"><div class="hp"><u></u><i></i><b></b><span class="kbx" title="Чем меньше HP, тем сильнее тебя отталкивает" hidden></span></div><div class="slots">${SL.map(k => `<button class="sl ${k}" data-k="${k}">${icon(k === 'B' ? BLINK.i : h.kit[k].i)}<kbd>${L[k]}</kbd><em></em>${k === 'A' ? '<span class="pips"><i></i><i></i><i></i><i></i></span>' : ''}</button>`).join('')}</div></div></div></div>`);
     this.r.append(this.hud);
     const q = s => this.hud.querySelector(s);
     this.e = {
@@ -34,6 +37,7 @@ export const battleMethods = {
       i: q('.hp i'),
       u: q('.hp u'),
       b: q('.hp b'),
+      kbx: q('.hp .kbx'),
       pl: q('.plates'),
       veil: q('.veil'),
       sl: Object.fromEntries(SL.map(k => [k, q('.sl.' + k)])),
@@ -200,6 +204,9 @@ export const battleMethods = {
       this.e.b.textContent = `${v} / ${me.max}`;
       this.e.i.style.transform = this.e.u.style.transform = `scaleX(${hp / me.max})`;
       this.e.hp.classList.toggle('low', hp / me.max < 0.3);
+      const k = kbScale(hp, me.max);
+      this.e.kbx.hidden = k < 1.15;
+      this.e.kbx.textContent = `отброс ×${k.toFixed(1).replace('.', ',')}`;
     });
     for (const k of SL) {
       const el = this.e.sl[k],
@@ -246,6 +253,30 @@ export const battleMethods = {
     );
     for (let i = this.dm.length; i--;) {
       const d = this.dm[i];
+      if (d.prop) {
+        // HP пропса: обычное висит секунду после удара, руны — постоянно, пока живы
+        if (d.prop.dead) {
+          d.el.remove();
+          this.dm.splice(i, 1);
+          continue;
+        }
+        if (d.prop.rune) {
+          d.t = 0;
+          const tx = '' + Math.max(0, Math.ceil(d.prop.hp));
+          if (d.el.textContent !== tx) d.el.textContent = tx;
+        } else {
+          d.t += 1 / 60;
+          if (d.t > 1) {
+            d.el.remove();
+            this.dm.splice(i, 1);
+            continue;
+          }
+        }
+        const p = proj(d.x, d.y + d.t * 1.2, d.z);
+        d.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`;
+        d.el.style.opacity = d.prop.rune ? 1 : Math.min(1, (1 - d.t) * 3);
+        continue;
+      }
       d.t += 1 / 60;
       if (d.t > 0.8) {
         d.el.remove();
@@ -270,6 +301,21 @@ export const battleMethods = {
     const el = $(`<div class="dm ${mine && c !== 'heal' ? 'me' : ''} ${c} ${v >= 5 ? 'big' : ''}">${pre}${num(v)}</div>`);
     this.e.pl.append(el);
     this.dm.push({ u, c, v, el, t: 0, x: u.x, y: 2.1 + u.y, z: u.z, o: (Math.random() - 0.5) * 34 });
+  },
+  // текущее HP пропса над ним: после удара на секунду, у рун — постоянно
+  propHp(p) {
+    if (!this.np || p.mine || p.dead) return;
+    const text = '' + Math.max(0, Math.ceil(p.hp));
+    const m = this.dm.find(d => d.prop === p);
+    if (m) {
+      m.t = 0;
+      m.el.textContent = text;
+      return;
+    }
+    if (this.dm.length > 40) return;
+    const el = $(`<div class="dm proph">${text}</div>`);
+    this.e.pl.append(el);
+    this.dm.push({ prop: p, el, t: 0, x: p.x, y: p.rune ? 2.3 : 1.8, z: p.z });
   },
   kill(u, by, cause) {
     const N = x => `<b style="--k:${COLORS[x.p?.color] || '#fff'}">${x === this.me ? 'Ты' : esc(x.name)}</b>`;

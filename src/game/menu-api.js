@@ -106,8 +106,14 @@ Object.assign(api, {
     if (NET.mode === 'online') leaveOnline();
     else set({ modal: null, lobby: null });
   },
+  previewHero(h) {
+    click();
+    set({ heroView: h });
+    setHero(h || S.hero);
+  },
   pickHero(h) {
     click();
+    set({ heroView: null });
     S.hero = h;
     store.set(S);
     setHero(h);

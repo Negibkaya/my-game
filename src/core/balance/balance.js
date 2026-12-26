@@ -9,7 +9,7 @@ import { HEROES, HERO_IDS, BLINK } from '../../content/heroes/index.js';
 
 export const SLOTS = ['A', 'Q', 'E', 'F', 'R'];
 export const CFG = {
-  arena: { tileHp: 2, shrinkStart: 40, shrinkSpeed: 1, warnDelay: 1.9, ringsAdd: 0, propHp: 3 },
+  arena: { tileHp: 2, shrinkStart: 40, shrinkSpeed: 1, warnDelay: 1.9, ringsAdd: 0, propHp: 3, treeHp: 5, crateHp: 2 },
   runes: { hp: 10, heal: 50, doubleT: 12, first: 35, every: 45 },
   mul: {}, // [heroId][slot] -> {dmg, rad, kb, spd, dur} множители на способность, по умолчанию все 1
 };
@@ -198,6 +198,8 @@ const R = {
   warnDelay: [0.1, 20],
   ringsAdd: [-5, 8],
   propHp: [1, 100],
+  treeHp: [1, 100],
+  crateHp: [1, 100],
   runeHp: [1, 1000],
   runeHeal: [0, 1000],
   runeDoubleT: [0, 120],
@@ -236,6 +238,8 @@ export function sanitizeBalance(inp) {
   out.arena.warnDelay = cl(A.warnDelay, R.warnDelay, d.arena.warnDelay);
   out.arena.ringsAdd = ci(A.ringsAdd, R.ringsAdd, d.arena.ringsAdd);
   out.arena.propHp = ci(A.propHp, R.propHp, d.arena.propHp);
+  out.arena.treeHp = ci(A.treeHp, R.treeHp, d.arena.treeHp);
+  out.arena.crateHp = ci(A.crateHp, R.crateHp, d.arena.crateHp);
   const U = o.runes || {};
   out.runes.hp = ci(U.hp, R.runeHp, d.runes.hp);
   out.runes.heal = ci(U.heal, R.runeHeal, d.runes.heal);

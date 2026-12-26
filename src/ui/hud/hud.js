@@ -18,7 +18,7 @@ export class UI {
   // ---------- меню (React)
   menu() {
     this.clear();
-    set({ screen: 'menu', modal: null, lobby: null, queue: null, result: null, hero: null });
+    set({ screen: 'menu', modal: null, lobby: null, queue: null, result: null, hero: null, heroView: null });
   }
   lobby(match) {
     this.clear();
@@ -71,7 +71,7 @@ export class UI {
   room(lobby) {
     this.pickActive = false;
     if (getState().screen !== 'menu') this.clear();
-    set({ screen: 'menu', modal: 'lobby', lobby, queue: null, hero: null, result: null });
+    set({ screen: 'menu', modal: 'lobby', lobby, queue: null, hero: null, heroView: null, result: null });
   }
   settings() {
     set({ modal: 'settings' });

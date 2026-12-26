@@ -1,9 +1,22 @@
 import { CFG } from '../../balance/balance.js';
+import { LOOT, rollLoot, isTree } from '../loot.js';
+import { kbDistance } from '../knockback.js';
+import { hyp } from '../math.js';
 
 /** Пропсы, руны и клоны. Подмешивается в World.prototype. */
 export const entitiesMethods = {
-  hurtProp(p, n, src, rn) {
+  // atk — номер взмаха обычной атаки (0/undefined — способность)
+  hurtProp(p, n, src, rn, atk) {
     if (p.dead) return;
+    if (p.mine) {
+      this.explodeMine(p); // попадание по мине её подрывает
+      return;
+    }
+    if (p.crate) {
+      if (!atk || p.lastAtk === atk) return;
+      p.lastAtk = atk;
+      n = 1;
+    }
     p.hp -= p.rune ? (rn ?? n) : n;
     this.fx.burst(p.x, 0.8, p.z, p.kind === 'runeHeal' ? '#7dff9a' : p.kind === 'runeDouble' ? '#6db7ff' : '#d8c9a8', 6, { sp: 3, add: 0 });
     if (!p.rune) this.fx.propHit(p);
@@ -11,6 +24,68 @@ export const entitiesMethods = {
       p.dead = true;
       if (p.rune) this.runeBonus(p, src);
       this.fx.propDie(p);
+      const s = src?.own || src;
+      if (s && !s.dead) {
+        if (p.crate) this.openCrate(p, s);
+        else if (isTree(p.kind)) this.heal(s, LOOT.treeHeal);
+      }
+    }
+  },
+  // содержимое ящика достаётся тому, кто его разбил
+  openCrate(p, s) {
+    const loot = rollLoot(this.rnd());
+    if (loot === 'heal') this.heal(s, LOOT.heal);
+    else if (loot === 'haste') this.haste(s, LOOT.haste.mul, LOOT.haste.t);
+    else if (loot === 'invis') {
+      s.invis = Math.max(s.invis, LOOT.invisT);
+      s.reveal = 0;
+    } else if (loot === 'cd') {
+      for (const k of ['Q', 'E', 'F', 'R', 'B']) if (s.cd[k] > 0) s.cd[k] = Math.max(0, s.cd[k] - LOOT.cdCut);
+    } else if (loot === 'mine') this.spawnMine(p);
+    this.fx.crateOpen(p, s, loot);
+  },
+  // мина — настоящая сущность на земле там, где был ящик: срабатывает, когда на неё наступят (или по ней попадут)
+  spawnMine(p) {
+    const m = { x: p.x, z: p.z, r: 0.4, hp: 1, max: 1, kind: 'mine', mine: 1, arm: LOOT.mine.delay };
+    this.props.push(m);
+    this.fx.propSpawn(m);
+  },
+  mineStep(dt) {
+    for (const p of this.props) {
+      if (!p.mine || p.dead) continue;
+      p.arm -= dt;
+      if (p.arm > 0) continue;
+      for (const u of this.units)
+        if (!u.dead && !u.falling && !u.leap && u.y < 1 && hyp(u.x - p.x, u.z - p.z) < p.r + u.r) {
+          this.explodeMine(p);
+          break;
+        }
+    }
+  },
+  explodeMine(p) {
+    if (p.dead) return;
+    p.dead = true;
+    this.fx.boom(p.x, p.z, 1.7, '#ff6a2e', 'fire');
+    this.fx.snd('boom', p.x, p.z);
+    this.fx.propDie(p);
+    for (const u of this.units) {
+      if (u.dead || u.falling || u.y > 1.6 || u.invuln > 0) continue;
+      const dx = u.x - p.x,
+        dz = u.z - p.z,
+        l = hyp(dx, dz);
+      if (l > 1.7 + u.r * 0.6) continue;
+      const d = Math.min(LOOT.mine.dmg, Math.max(0, u.hp - 1)); // сама мина не добивает — опасен полёт после неё
+      if (d > 0) {
+        u.hp -= d;
+        u.flash = 0.13;
+        this.fx.text(u, d, '', u);
+      }
+      if (u.sleep > 0) {
+        u.sleep = 0;
+        u.stun = 0;
+      }
+      this.interrupt(u);
+      this.push(u, l < 0.01 ? 1 : dx / (l || 1), l < 0.01 ? 0 : dz / l, kbDistance(LOOT.mine.kb, u.hp, u.max));
     }
   },
   spawnRune() {

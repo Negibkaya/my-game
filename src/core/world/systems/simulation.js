@@ -12,6 +12,7 @@ export const simulationMethods = {
       this.time += dt;
       if (this.time >= this.runeNext) this.spawnRune();
       this.mapStep(dt);
+      this.mineStep(dt);
     }
     for (let i = this.timers.length; i--;) {
       const T = this.timers[i];
@@ -405,7 +406,7 @@ export const simulationMethods = {
       for (const o of this.props)
         if (!o.dead && hyp(o.x - p.x, o.z - p.z) < o.r + p.r * 0.7) {
           if (!p.pbrk?.has(o)) {
-            this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0));
+            this.hurtProp(o, p.pierce ? 3 : 1, p.u, p.pierce ? Math.max(3, p.dmg || 0) : Math.max(1, p.dmg || 0), p.atk);
             (p.pbrk ??= new Set()).add(o);
           }
           if (!p.pierce && !p.thru) {

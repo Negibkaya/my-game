@@ -1,5 +1,6 @@
 import * as D from '../../../shared/dmath.js';
 import { hyp } from '../math.js';
+import { KB } from '../knockback.js';
 import { HEROES } from '../../../content/heroes/index.js';
 
 /** Примитивы способностей: снаряды, зоны, конусы, рывки, стены. Подмешивается в World.prototype. */
@@ -22,6 +23,7 @@ export const abilitiesMethods = {
   },
   proj(o) {
     const src = o.u.own || o.u;
+    o.atk ??= this.atk;
     o._pmul ??= src._pmul;
     o.dmgMul ??= src._dmgMul;
     const pm = o._pmul;
@@ -55,6 +57,7 @@ export const abilitiesMethods = {
   },
   area(o) {
     // круговой удар с предупреждением
+    o.atk ??= this.atk;
     o.dmgMul ??= (o.u.own || o.u)._dmgMul;
     o.own = o.u.own || o.u;
     o._pmul ??= o.own._pmul;
@@ -81,14 +84,14 @@ export const abilitiesMethods = {
         const h = { ab: true, fx: o.x, fz: o.z, ...o };
         if (o.pull) {
           const d = hyp(t.x - o.x, t.z - o.z);
-          h.kb = -Math.min(o.pull, Math.max(0, d - 1)) / 1.35 / (1 + 0.9 * (1 - t.hp / t.max));
+          h.kb = -Math.min(o.pull, Math.max(0, d - 1)) / KB.base; // притяжение не зависит от HP
         }
         if (this.hit(o.u, t, h)) {
           n++;
           o.each?.(t);
         }
       }
-    for (const p of this.props) if (hyp(p.x - o.x, p.z - o.z) < o.r + p.r * 0.5) this.hurtProp(p, 1, o.u, o.dmg || 1);
+    for (const p of this.props) if (hyp(p.x - o.x, p.z - o.z) < o.r + p.r * 0.5) this.hurtProp(p, 1, o.u, o.dmg || 1, o.atk);
     o.done?.(n);
     return n;
   },
@@ -121,7 +124,7 @@ export const abilitiesMethods = {
     for (const p of this.props) {
       const dx = p.x - u.x,
         dz = p.z - u.z;
-      if (hyp(dx, dz) < o.rng + p.r && dx * o.dx + dz * o.dz > 0) this.hurtProp(p, 1, u, o.dmg || 1);
+      if (hyp(dx, dz) < o.rng + p.r && dx * o.dx + dz * o.dz > 0) this.hurtProp(p, 1, u, o.dmg || 1, this.atk);
     }
     return n;
   },
@@ -148,7 +151,7 @@ export const abilitiesMethods = {
       const px = p.x - x,
         pz = p.z - z,
         k = px * dx + pz * dz;
-      if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1);
+      if (k > 0 && k < len && Math.abs(px * dz - pz * dx) < w + p.r) this.hurtProp(p, 1, u, o.dmg || 1, this.atk);
     }
     return n;
   },

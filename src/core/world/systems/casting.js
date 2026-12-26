@@ -76,7 +76,10 @@ export const castingMethods = {
     const pm = pmulFor(u.hero, c.k);
     u._pmul = pm;
     u._dmgMul = pm.dmg;
+    // номер взмаха обычной атаки: ящики ломаются только ими, и один взмах (даже из трёх дробин) — один урон
+    this.atk = c.k === 'A' ? ++this.atkSeq : 0;
     c.ab.fn(this, u, a);
+    this.atk = 0;
     if (c.k !== 'A') u.charged = true;
   },
 };

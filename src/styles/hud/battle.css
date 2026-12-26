@@ -379,6 +379,22 @@
   font-size: 14px;
   opacity: 0.8;
 }
+.dm.proph {
+  font-size: 14px;
+  color: #ffd94d;
+}
+.hp .kbx {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #1a1728d9;
+  color: #ffb35c;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+}
 .dm.big {
   font-size: 28px;
   color: var(--gold);
