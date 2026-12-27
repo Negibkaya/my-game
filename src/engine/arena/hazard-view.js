@@ -1,4 +1,4 @@
-// Особые гексы карт: по одному InstancedMesh на тип, анимация в шейдере.
+// Объёмные детали особых клеток карт.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HEX } from '../../core/arena/arena.js';
@@ -9,40 +9,27 @@ const M = new THREE.Matrix4(),
   P = new THREE.Vector3(),
   S = new THREE.Vector3();
 
-const NOISE = `
-float hh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`;
-
-// Вода, лава, лёд и раскалённые плитки рисуются бесшовно в ground.js; здесь — только объёмные объекты.
-const FRAG = {
-  pad: `
-    float ring = smoothstep(.07, 0., abs(r - fract(t * .9))) * (1. - r);
-    float rim = smoothstep(.08, 0., abs(r - .82));
-    // бегущие шевроны показывают направление прыжка (+y локально)
-    float ch = vL.y * 2.2 + abs(vL.x) * 1.6 - t * 2.2;
-    float arrow = step(.62, fract(ch)) * step(abs(vL.x), .42) * step(abs(vL.y), .56);
-    vec3 c = vec3(.12,.1,.3) + vec3(.2,1.4,1.05) * (rim + ring * 1.4 + arrow * .85);
-    gl_FragColor = vec4(c, .93);`,
-};
-
-function disc(r) {
-  const g = new THREE.CircleGeometry(r, 24);
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-function material(type, time) {
+// Воду, лаву, лёд и раскалённые трещины рисует шейдер поверхности (terrain.js).
+// Здесь остаются только объёмные вещи: высокая трава и круглые трамплины.
+function padMaterial(time) {
   return new THREE.ShaderMaterial({
     uniforms: { t: time },
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -3,
-    vertexShader: `varying vec2 vL, vW; void main(){
-      vL = vec2(position.x, position.z) / ${HEX.toFixed(2)};
-      vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xz;
-      gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float t; varying vec2 vL, vW; ${NOISE}
-      void main(){ float r = length(vL); ${FRAG[type]}
+    vertexShader: `varying vec2 vL; void main(){
+      vL = vec2(position.x, position.z) / ${(HEX * 0.92).toFixed(3)};
+      gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform float t; varying vec2 vL;
+      void main(){ float r = length(vL);
+      float ring = smoothstep(.07, 0., abs(r - fract(t * .9))) * (1. - r);
+      float rim = smoothstep(.08, 0., abs(r - .82));
+      // бегущие шевроны показывают направление прыжка (+y локально)
+      float ch = vL.y * 2.2 + abs(vL.x) * 1.6 - t * 2.2;
+      float arrow = step(.62, fract(ch)) * step(abs(vL.x), .42) * step(abs(vL.y), .56);
+      vec3 c = vec3(.12,.1,.3) + vec3(.2,1.4,1.05) * (rim + ring * 1.4 + arrow * .85);
+      gl_FragColor = vec4(c, .93 * smoothstep(1., .9, r));
       #include <colorspace_fragment>
       }`,
   });
@@ -50,22 +37,19 @@ function material(type, time) {
 
 function tuftGeo() {
   const parts = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 38; i++) {
     const a = i * 2.4,
-      d = Math.sqrt((i + 0.5) / 24) * HEX * 0.92,
-      h = 0.55 + ((i * 7) % 5) * 0.09,
-      g = new THREE.ConeGeometry(0.075, h, 3, 3).toNonIndexed();
+      d = Math.sqrt((i + 0.5) / 38) * HEX * (0.92 + ((i * 5) % 3) * 0.08),
+      h = 0.45 + ((i * 7) % 5) * 0.11,
+      g = new THREE.ConeGeometry(0.06, h, 3, 3).toNonIndexed();
     g.translate(0, h / 2, 0);
-    {
-      // травинка изгибается к вершине — мягче, чем прямой конус
-      const q = g.attributes.position,
-        bend = 0.16 + (i % 4) * 0.05;
-      for (let v = 0; v < q.count; v++) {
-        const k = (q.getY(v) / h) ** 2;
-        q.setXYZ(v, q.getX(v) + Math.cos(i * 1.7) * bend * k, q.getY(v), q.getZ(v) * (1 - 0.4 * k) + Math.sin(i * 1.7) * bend * k);
-      }
-      g.computeVertexNormals();
+    // травинка слегка изогнута и наклонена в свою сторону
+    const bp = g.attributes.position;
+    for (let v = 0; v < bp.count; v++) {
+      const k = (bp.getY(v) / h) ** 2 * 0.22;
+      bp.setXYZ(v, bp.getX(v) + Math.cos(a * 1.7) * k, bp.getY(v), bp.getZ(v) * 0.45 + Math.sin(a * 1.7) * k);
     }
+    g.computeVertexNormals();
     const p = g.attributes.position,
       col = new Float32Array(p.count * 3),
       lo = new THREE.Color('#1f5c2a'),
@@ -86,7 +70,9 @@ export class HazardView {
     const n = arena.tiles.length;
     this.time = { value: 0 };
     this.meshes = {};
-    for (const type of Object.keys(FRAG)) this.meshes[type] = new THREE.InstancedMesh(disc(HEX * 0.98), material(type, this.time), n);
+    const disc = new THREE.CircleGeometry(HEX * 0.92, 32);
+    disc.rotateX(-Math.PI / 2);
+    this.meshes.pad = new THREE.InstancedMesh(disc, padMaterial(this.time), n);
     const grass = new THREE.MeshToonMaterial({ vertexColors: true, transparent: true, opacity: 0.9 });
     grass.onBeforeCompile = s => {
       s.uniforms.uT = this.time;
@@ -122,11 +108,10 @@ export class HazardView {
     this.shown[t.i] = type;
     if (!type) return;
     const m = this.meshes[type];
-    // трамплин повёрнут стрелкой на цель (и чуть меньше плитки, чтобы углы не вылезали)
-    const pad = type === 'pad',
-      k = pad ? 0.92 : 1;
+    // трамплин повёрнут стрелкой на цель; кусты травы — случайно, чтобы не читалась сетка
+    const pad = type === 'pad';
     Q.setFromEuler(E.set(t.rx, pad ? t.padAng || 0 : t.seed * 6.28, t.rz));
-    M.compose(P.set(x, y + (type === 'grass' ? 0 : 0.028), z), Q, S.set(k, 1, k));
+    M.compose(P.set(x, y + (pad ? 0.028 : 0), z), Q, S.set(1, pad ? 1 : 0.85 + t.seed * 0.3, 1));
     m.setMatrixAt(t.i, M);
     m.instanceMatrix.needsUpdate = true;
   }

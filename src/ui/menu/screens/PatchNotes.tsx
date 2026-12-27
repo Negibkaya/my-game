@@ -187,7 +187,7 @@ export default function PatchNotes() {
         <nav className="flex shrink-0 gap-1 overflow-auto border-white/10 p-3 md:w-52 md:flex-col md:border-r">
           <div className="hidden px-2 pb-3 pt-1 md:block">
             <p className="font-display text-[24px] leading-none">ОБВАЛ</p>
-            <p className="mt-1 text-[12px] font-bold text-ember">ПАТЧ 2.0 · «Без швов»</p>
+            <p className="mt-1 text-[12px] font-bold text-ember">ПАТЧ 1.0 · «Без швов»</p>
           </div>
           {SECTIONS.map(([id, name, Icon]) => (
             <button key={id} onClick={() => go(id)} data-tab={id} className={`btn tab !justify-start px-3 py-2 text-[13px] ${tab === id ? 'on' : ''}`}>
@@ -263,7 +263,7 @@ export default function PatchNotes() {
                 <List
                   items={[
                     'Типы поверхности плавно перетекают друг в друга.',
-                    'Берега острова скруглены, под травой — скалы вместо шестигранных колонн.',
+                    'Берега острова скруглены, кромка плавно уходит в тёмное скальное основание.',
                     'Предупреждение об обрушении и повреждения растекаются мягким пятном.',
                     'Физика, трещины и обрушение по-прежнему считаются по клеткам.',
                   ]}

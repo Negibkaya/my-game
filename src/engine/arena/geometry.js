@@ -9,24 +9,6 @@ export function hexGeo(profile) {
   g.computeVertexNormals();
   return g;
 }
-// скальное основание: многогранник с неровными боками, чтобы из-под травы не торчали гексы
-export function rockGeo(profile) {
-  const g = new THREE.LatheGeometry(
-    profile.map(p => new THREE.Vector2(...p)),
-    11,
-  ).toNonIndexed();
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i),
-      a = Math.round(Math.atan2(z, x) * 100) / 100,
-      k = 1 + Math.sin(a * 3 + y * 5) * 0.09 + Math.sin(a * 5 - y * 3) * 0.06;
-    p.setXYZ(i, x * k, y, z * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
 // декоративная геометрия земли: краска вершин градиентом по локальной высоте, затем поворот/масштаб/сдвиг
 export function decorPart(g, c1, c2, x = 0, y = 0, z = 0, o = {}) {
   if (g.index) g = g.toNonIndexed();
