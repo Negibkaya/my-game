@@ -10,7 +10,6 @@ export const LEVELS = [
   { pr: 1, scale: 0.85, msaa: 0, shadow: 0 },
   { pr: 1, scale: 0.75, msaa: 0, shadow: 0 }, // ниже не опускаемся никогда
 ];
-const LOW_BASE = 3; // настройка «Быстрое»
 const FIRST_BLUR = 4; // с этого уровня картинка становится мягче экрана
 
 const WINDOW = 3; // с
@@ -20,12 +19,15 @@ const MIN_FRAMES = 12; // чтобы пара рывков не решала з�
 
 export class Quality {
   constructor() {
-    this.reset('high');
+    this.reset('auto');
   }
   reset(mode) {
-    this.base = mode === 'low' ? LOW_BASE : 0;
+    // «Автоматически»: старт с самого низкого уровня (6/6), подъём обратно по устойчивому высокому FPS;
+    // «Высокое»/«Быстрое» — фикс на своём уровне без автоподстройки
+    this.auto = mode === 'auto';
+    this.base = mode === 'high' ? 0 : LEVELS.length - 1;
     this.level = this.base;
-    this.top = this.base; // лучший уровень, который ещё имеет смысл пробовать
+    this.top = this.auto ? 0 : this.base; // лучший уровень, который ещё имеет смысл пробовать
     this.bottom = LEVELS.length - 1;
     this.trialBefore = 0; // FPS перед снижением разрешения: проверяем по следующим двум окнам, что оно помогло
     this.trial = [];
@@ -49,6 +51,7 @@ export class Quality {
   }
   /** Кадр длиной dt секунд. true — уровень сменился, настройки надо применить заново. */
   sample(dt, active) {
+    if (!this.auto) return false;
     if (!active) {
       if (this.time || this.skip < WARMUP) this.pause();
       return false;

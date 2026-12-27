@@ -25,7 +25,7 @@ export const S = {
   goal: 20,
   scheme: 'wasd',
   sound: 'on',
-  gfx: 'high',
+  gfx: 'auto',
   name: '',
   volume: 70,
   dmgText: 'on',
@@ -35,6 +35,7 @@ export const S = {
   binds: null,
   ...store.get(),
 };
+if (!['auto', 'high', 'low'].includes(S.gfx)) S.gfx = 'auto';
 if (!HEROES[S.hero]) S.hero = 'volta';
 if (!SCHEMES[S.scheme]) S.scheme = 'wasd';
 if (!MODES[S.mode]) S.mode = '2v2';

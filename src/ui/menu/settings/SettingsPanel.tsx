@@ -13,7 +13,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 const actions = ACTIONS as { id: string; n: string; g: string }[];
-const DEFAULTS: Partial<Prefs> = { gfx: 'high', sound: 'on', volume: 70, dmgText: 'on', shake: 'on' };
+const DEFAULTS: Partial<Prefs> = { gfx: 'auto', sound: 'on', volume: 70, dmgText: 'on', shake: 'on' };
 const onOff: ['on' | 'off', string][] = [
   ['on', 'Включено'],
   ['off', 'Выключено'],
@@ -154,10 +154,11 @@ export default function SettingsPanel() {
               </Row>
             )}
             {tab === 'gfx' && (
-              <Row label="Качество графики" hint="«Быстрое» отключает тени, свечение и сглаживание высокого разрешения">
+              <Row label="Качество графики" hint="«Автоматически» стартует с быстрой графики и поднимает качество на сильном железе; «Высокое» и «Быстрое» фиксируют уровень без автоподстройки">
                 <Segmented
                   value={draft.gfx}
                   options={[
+                    ['auto', 'Автоматически'],
                     ['high', 'Высокое'],
                     ['low', 'Быстрое'],
                   ]}

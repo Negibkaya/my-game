@@ -88,7 +88,7 @@ export interface Prefs {
   name: string;
   hero: string;
   sound: 'on' | 'off';
-  gfx: 'high' | 'low';
+  gfx: 'auto' | 'high' | 'low';
   volume: number;
   dmgText: 'on' | 'off';
   shake: 'on' | 'off';
