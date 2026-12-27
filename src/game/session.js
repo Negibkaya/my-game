@@ -1,7 +1,6 @@
 /** Изменяемое состояние клиента, общее для модулей game/*. */
 export const session = {
   pendingBalance: null,
-  pr: 1,
   M: null,
   w: null,
   mv: null,

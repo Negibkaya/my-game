@@ -10,6 +10,22 @@ export default {
   role: 'Дальний бой · порталы',
   hard: 2,
   speed: 0.97,
+  hp: 39,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd',
+    Q: 'dmg,rad',
+    E: '',
+    F: 'dmg,rad,kb',
+    R: 'dmg,rad,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.28, spd: 11 },
+    Q: { dmg: 4, rad: 0.5 },
+    E: {},
+    F: { dmg: 2, rad: 2.7, kb: 4 },
+    R: { dmg: 1.2, rad: 0.55, dur: 2.4 },
+  },
   kit: {
     A: {
       n: 'Умные ракеты',

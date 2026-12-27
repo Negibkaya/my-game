@@ -182,6 +182,22 @@ export const NIM_HEROES = {
     c: '#ff9ad8',
     c2: '#efe0d8',
     role: 'Средняя дистанция · трюки',
+    hp: 38,
+    // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+    rel: {
+      A: 'dmg,rad,spd',
+      Q: 'dmg,rad,kb',
+      E: 'dmg,rad',
+      F: 'dmg,rad,kb,spd,dur',
+      R: 'dmg,rad,dur',
+    },
+    base: {
+      A: { dmg: 1, rad: 0.32, spd: 17 },
+      Q: { dmg: 3, rad: 2.4, kb: 3.5 },
+      E: { dmg: 2, rad: 4.2 },
+      F: { dmg: 3, rad: 0.95, kb: 1.4, spd: 20, dur: 3 },
+      R: { dmg: 4, rad: 4.8, dur: 3 },
+    },
     kit: kitMasks,
     seq: ['A', 'Q', 'A', 'E', 'A', 'Q', 'A', 'F', 'Q', 'A', 'R'],
   },

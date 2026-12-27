@@ -30,6 +30,7 @@ export class NetStats {
         info ? `пинг ${Math.round(this.ping)} мс | джиттер ${Math.round(info.jitter)} мс | буфер ${Math.round(info.buf)} мс` : 'офлайн',
         info ? `в очереди ${info.queue} тик. | остановок ${info.stalls} | пропущено ${info.skipped}` : '',
         info ? `сервер: макс. задержка цикла за 5 с ${Math.round(this.lag)} мс` : '',
+        this.render?.() ?? '',
       ].join('\n');
     this.since = now;
     this.frames = 0;

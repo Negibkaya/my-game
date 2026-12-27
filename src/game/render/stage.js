@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { S } from '../config/settings.js';
-import { session } from '../session.js';
+import { quality, LEVELS } from './quality.js';
 
 export const canvas = document.getElementById('c');
 export const loading = document.getElementById('load');
@@ -46,21 +46,37 @@ export const grade = new ShaderPass({
 composer.addPass(grade);
 export let W = 1;
 export let H = 1;
-export const maxPR = () => (S.gfx === 'low' ? 1 : Math.min(devicePixelRatio || 1, 1.75));
 export function resize() {
   W = innerWidth || 1;
   H = innerHeight || 1;
-  renderer.setPixelRatio(session.pr);
+  const pr = quality.ratio(devicePixelRatio);
+  renderer.setPixelRatio(pr);
   renderer.setSize(W, H, false);
-  composer.setPixelRatio(session.pr);
+  composer.setPixelRatio(pr);
   composer.setSize(W, H);
   cam.aspect = W / H;
   cam.updateProjectionMatrix();
   grade.uniforms.aspect.value = W / H;
 }
-export function gfx() {
-  session.pr = maxPR();
-  sun.castShadow = S.gfx !== 'low';
-  document.body.classList.toggle('lowfx', S.gfx === 'low');
+/** Применить текущий уровень качества к рендеру. */
+export function applyQuality() {
+  const l = LEVELS[quality.level];
+  sun.castShadow = l.shadow > 0;
+  if (l.shadow && sun.shadow.mapSize.x !== l.shadow) {
+    sun.shadow.mapSize.set(l.shadow, l.shadow);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+  for (const t of [composer.renderTarget1, composer.renderTarget2])
+    if (l.msaa && t.samples !== l.msaa) {
+      t.samples = l.msaa;
+      t.dispose();
+    }
+  document.body.classList.toggle('lowfx', !l.msaa);
   resize();
+}
+/** Настройку «Графика» выбрал игрок: автоподстройка начинает заново от неё. */
+export function gfx() {
+  quality.reset(S.gfx);
+  applyQuality();
 }

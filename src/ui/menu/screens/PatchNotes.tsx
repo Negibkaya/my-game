@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { FaBalanceScale, FaBug, FaFlask, FaMountain, FaRunning, FaStar, FaUserNinja } from 'react-icons/fa';
+import { FaBalanceScale, FaBug, FaChevronDown, FaFlask, FaMountain, FaRunning, FaStar, FaUserNinja } from 'react-icons/fa';
 import { HEROES, BLINK } from '../../../content/heroes/index.js';
 import { icon } from '../../hud/icons.js';
-import { api, CloseButton, Overlay, useGame } from '../components/kit';
+import { api, CloseButton, Dropdown, Item, Overlay, useGame } from '../components/kit';
 import { HERO_PATCH, type HeroPatch, type Tag } from '../patch/data';
 import forestOld from '../../../assets/patch/forest_old.jpg';
 import forestNew from '../../../assets/patch/forest_new.jpg';
@@ -37,6 +37,9 @@ const TAGS: Record<Tag, [string, string]> = {
   change: ['Изменения', 'bg-[#4b6bb5]'],
 };
 
+const VER = { '1.1': 'Чёткая картинка', '1.0': 'Без швов' } as const;
+type Ver = keyof typeof VER;
+const VERS = Object.keys(VER) as Ver[]; // новый патч — первым в списке
 const SECTIONS = [
   ['main', 'Главное', FaStar],
   ['map', 'Ландшафт', FaMountain],
@@ -174,6 +177,7 @@ function HeroCard({ p, img }: { p: HeroPatch; img: string }) {
 export default function PatchNotes() {
   const img = useGame(s => s.img);
   const [tab, setTab] = useState<(typeof SECTIONS)[number][0]>('main');
+  const [ver, setVer] = useState<Ver>(VERS[0]); // последний патч открывается первым
   const body = useRef<HTMLDivElement>(null);
   const go = (id: typeof tab) => {
     setTab(id);
@@ -187,7 +191,35 @@ export default function PatchNotes() {
         <nav className="flex shrink-0 gap-1 overflow-auto border-white/10 p-3 md:w-52 md:flex-col md:border-r">
           <div className="hidden px-2 pb-3 pt-1 md:block">
             <p className="font-display text-[24px] leading-none">ОБВАЛ</p>
-            <p className="mt-1 text-[12px] font-bold text-ember">ПАТЧ 1.0 · «Без швов»</p>
+            <p className="mt-1 text-[12px] font-bold text-ember">ПАТЧ {ver} · «{VER[ver]}»</p>
+          </div>
+          <div className="shrink-0 px-1 pb-1 md:px-2">
+            <Dropdown
+              width="w-40"
+              trigger={(_, toggle) => (
+                <button onClick={toggle} className="btn btn-ghost w-full !justify-between px-3 py-1.5 text-[12px]">
+                  Патч {ver} <FaChevronDown className="text-[10px] text-mist" />
+                </button>
+              )}
+            >
+              {close => (
+                <>
+                  {VERS.map(v => (
+                    <Item
+                      key={v}
+                      active={ver === v}
+                      onClick={() => {
+                        close();
+                        setVer(v);
+                        go('main');
+                      }}
+                    >
+                      <span className="font-bold">Патч {v}</span>
+                    </Item>
+                  ))}
+                </>
+              )}
+            </Dropdown>
           </div>
           {SECTIONS.map(([id, name, Icon]) => (
             <button key={id} onClick={() => go(id)} data-tab={id} className={`btn tab !justify-start px-3 py-2 text-[13px] ${tab === id ? 'on' : ''}`}>
@@ -201,7 +233,7 @@ export default function PatchNotes() {
             <CloseButton onClick={() => api.closeModal()} />
           </div>
           <div ref={body} className="scroll min-h-0 flex-1 overflow-auto p-4">
-            {tab === 'main' && (
+            {ver === '1.0' && tab === 'main' && (
               <>
                 <Title>Коротко о патче</Title>
                 <List
@@ -242,7 +274,7 @@ export default function PatchNotes() {
                 </div>
               </>
             )}
-            {tab === 'map' && (
+            {ver === '1.0' && tab === 'map' && (
               <>
                 <Title sub="Тяни разделитель, чтобы сравнить.">Лесной остров</Title>
                 <Compare a={forestOld} b={forestNew} alt="Лесной остров" />
@@ -270,7 +302,7 @@ export default function PatchNotes() {
                 />
               </>
             )}
-            {tab === 'items' && (
+            {ver === '1.0' && tab === 'items' && (
               <>
                 <Title sub="Пьедестал убран: руна парит, вращается и видна издалека.">Руны</Title>
                 <div className="mb-4">
@@ -291,7 +323,7 @@ export default function PatchNotes() {
                 <List items={['10 HP, живёт 10 с, радиус 3,2. Раз в 1,4 с: стан 0,25 с и отталкивание.', 'Урона не наносит. Обычная атака снимает с неё 2 HP. Одна на Вольту.']} />
               </>
             )}
-            {tab === 'balance' && (
+            {ver === '1.0' && tab === 'balance' && (
               <>
                 <Title>Обычные атаки</Title>
                 <List items={['Базовый урон всех героев — 1. Каждое попадание бьёт отдельно: дробь Бабаха, обе пули Нимбы в гневе и чакрам Нокса на возврате наносят свой урон.', 'Убраны скрытые бонусы к тычкам: метка Нокса, двойной кулак Базальта и Кицу.', 'Будящий удар и бонус от хмари Квакса усиливают только способности.', 'Руна двойного урона по-прежнему удваивает всё.']} />
@@ -310,7 +342,7 @@ export default function PatchNotes() {
                 <List items={['Обычные атаки чуть быстрее, чтобы урон в 1 не растягивал раунд.', 'Медиана раунда в симуляции: 50 → 44 с.']} />
               </>
             )}
-            {tab === 'heroes' && (
+            {ver === '1.0' && tab === 'heroes' && (
               <>
                 <div className="mb-4 flex flex-wrap gap-1.5">
                   {HERO_PATCH.map(p => (
@@ -324,7 +356,7 @@ export default function PatchNotes() {
                 ))}
               </>
             )}
-            {tab === 'anim' && (
+            {ver === '1.0' && tab === 'anim' && (
               <>
                 <Title>Характер в покое</Title>
                 <List
@@ -340,7 +372,7 @@ export default function PatchNotes() {
                 <List items={['Присед на замахе, рывок вверх на ударе.', 'Пружинящий шаг, тяжёлые герои топают сильнее.', 'Глаза: щурятся в атаке, жмурятся от удара, округляются в падении, улыбаются при победе.', 'Девятихвостая: веер из девяти огненных хвостов.']} />
               </>
             )}
-            {tab === 'fix' && (
+            {ver === '1.0' && tab === 'fix' && (
               <>
                 <Title>Исправления</Title>
                 <List
@@ -349,6 +381,29 @@ export default function PatchNotes() {
                     'Мины и зелья не расталкивают героев.',
                   ]}
                 />
+              </>
+            )}
+            {ver === '1.1' && tab === 'main' && (
+              <>
+                <Title>Коротко о патче</Title>
+                <List
+                  items={[
+                    'Картинка больше не «мылится» после сворачивания окна или разового лага: сначала отключаются эффекты, разрешение не падает ниже 75%, качество восстанавливается само.',
+                    'Минорный патч: баланс, герои и ландшафт без изменений. Полный обзор предыдущего патча — версией 1.0 выше.',
+                  ]}
+                />
+              </>
+            )}
+            {ver === '1.1' && tab === 'fix' && (
+              <>
+                <Title>Исправления</Title>
+                <List items={['Картинка больше не «мылится» после сворачивания окна или разового лага: было до 40% разрешения без возврата, стало не ниже 75%, качество восстанавливается само.']} />
+              </>
+            )}
+            {ver === '1.1' && tab !== 'main' && tab !== 'fix' && (
+              <>
+                <Title>Патч 1.1</Title>
+                <List items={['В этой теме изменений нет. Полный обзор — в патче 1.0, переключи версию выше.']} />
               </>
             )}
           </div>

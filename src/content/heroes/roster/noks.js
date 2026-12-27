@@ -2,7 +2,6 @@ import { rot } from '../ability-helpers.js';
 /** Герой «noks»: характеристики и способности (детерминированная боевая логика). */
 
 export default {
-  hp: 58,
   n: 'Нокс',
   t: 'Клинок луны',
   c: '#b388ff',
@@ -10,6 +9,22 @@ export default {
   role: 'Ассасин · невидимость',
   hard: 3,
   speed: 1.1,
+  hp: 38,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd',
+    Q: 'dmg,rad,spd',
+    E: 'dmg,rad',
+    F: 'spd',
+    R: 'dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.42, spd: 16 },
+    Q: { dmg: 4, rad: 0.3, spd: 19 },
+    E: { dmg: 5, rad: 2.8 },
+    F: { spd: 0.3 },
+    R: { dur: 4 },
+  },
   kit: {
     A: {
       n: 'Лунный чакрам',

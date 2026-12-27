@@ -2,7 +2,6 @@
 import { rot } from '../ability-helpers.js';
 
 export default {
-  hp: 52,
   n: 'Икар',
   t: 'Пернатый феникс',
   c: '#ff9a5c',
@@ -10,6 +9,22 @@ export default {
   role: 'Дальний бой · полёт и возрождение',
   hard: 3,
   speed: 1.04,
+  hp: 35,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd,dur',
+    Q: 'dmg,rad,spd',
+    E: 'dmg,rad,kb,dur',
+    F: 'dmg,rad,kb,spd',
+    R: 'dmg,rad,kb,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.3, spd: 19, dur: 1.2 },
+    Q: { dmg: 2.5, rad: 0.55, spd: 15 },
+    E: { dmg: 1, rad: 2.7, kb: 4, dur: 1.5 },
+    F: { dmg: 1, rad: 2.2, kb: 2.5, spd: 0.85 },
+    R: { dmg: 2, rad: 3.4, kb: 3, dur: 3 },
+  },
   kit: {
     A: {
       n: 'Пламенный взмах',

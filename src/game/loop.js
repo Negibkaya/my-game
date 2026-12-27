@@ -1,6 +1,7 @@
 import { updateChat } from './chat/chat-bridge.js';
 import { S } from './config/settings.js';
-import { renderer, scene, cam, composer, grade, resize, gfx } from './render/stage.js';
+import { renderer, scene, cam, composer, grade, applyQuality } from './render/stage.js';
+import { quality, LEVELS } from './render/quality.js';
 import { fx, input, ui, NET, clock, perf } from './context.js';
 import { CFG } from '../core/balance/balance.js';
 import { session } from './session.js';
@@ -16,14 +17,20 @@ import { camera } from './render/camera.js';
 
 export const dbg = { hold: false };
 export let prev = 0;
-export let slow = 0;
-export let nf = 0;
 export const STEP = 1 / 60;
 export function render() {
+  renderer.info.reset();
   grade.uniforms.hit.value = fx.sh * fx.sh;
-  if (S.gfx === 'low') renderer.render(scene, cam);
+  if (!LEVELS[quality.level].msaa) renderer.render(scene, cam);
   else composer.render();
 }
+// строка F3: по ней видно, чётко ли рисует игра и на какой видеокарте
+const gl = renderer.getContext();
+const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const gpu = gl.getParameter(dbgInfo ? dbgInfo.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+renderer.info.autoReset = false; // композер рендерит несколько проходов за кадр — считаем кадром целиком, reset() в render()
+perf.render = () =>
+  `картинка ${renderer.domElement.width}×${renderer.domElement.height} | уровень графики ${quality.level + 1}/${LEVELS.length} | вызовов ${renderer.info.render.calls} · треугольников ${renderer.info.render.triangles}\n${gpu}`;
 // плашка текущего HP над руной
 export let runePlateEl = null;
 export function updateRunePlate() {
@@ -118,27 +125,8 @@ export function tick(now) {
   sky.userData.mat.uniforms.t.value += dt;
   sky.position.x = cam.position.x * 0.5;
   render();
-  // автоподстройка качества
-  if (session.state === 'fight' && !document.hidden) {
-    nf++;
-    slow += real;
-    if (nf >= 90 || slow > 2.5) {
-      const f = nf / slow;
-      nf = slow = 0;
-      if (f < 42 && !window.__noAuto) {
-        if (session.pr > 1) {
-          session.pr = Math.max(1, session.pr - 0.35);
-          resize();
-        } else if (S.gfx === 'high') {
-          S.gfx = 'low';
-          gfx();
-        } else if (session.pr > 0.6) {
-          session.pr -= 0.2;
-          resize();
-        }
-      }
-    }
-  }
+  // автоподстройка качества; настройку игрока не переписывает
+  if (quality.sample(real, session.state === 'fight' && !document.hidden && !window.__noAuto)) applyQuality();
 }
 // отладка/автотесты: __g.hold=true останавливает цикл, __g.run(сек) прокручивает игру, __g.draw() рисует кадр
 export function advance(sec) {

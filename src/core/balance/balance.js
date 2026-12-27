@@ -17,96 +17,14 @@ export const PMUL_KEYS = ['dmg', 'rad', 'kb', 'spd', 'dur'];
 const PMUL1 = Object.freeze({ dmg: 1, rad: 1, kb: 1, spd: 1, dur: 1 });
 export const pmulFor = (hero, slot) => CFG.mul?.[hero]?.[slot] ?? PMUL1;
 export const dmgMulFor = (hero, slot) => pmulFor(hero, slot).dmg;
-// Какие множители реально влияют на спелл (по примитивам в его fn): админка показывает только их.
-// dmg — наносит урон; rad — радиус/размер (AoE, конус, линия, стена, радиус снаряда);
-// kb — есть отброс/притяжение в хитах; spd — есть снаряд, рывок или прыжок (скорость полёта);
-// dur — есть зона/стена/канал/задержка AoE, хест или жизнь клона.
-export const PMREL = {
-  volta: { A: 'dmg,rad,spd', Q: 'dmg,rad,dur', E: '', F: 'dmg,rad,kb', R: 'dmg,rad,dur' },
-  bazalt: { A: 'dmg,rad,kb', Q: 'dmg,rad,kb,spd', E: 'dmg,rad,kb', F: 'dmg,rad,spd', R: 'dmg,rad' },
-  kvaks: { A: 'dmg,rad', Q: 'dmg,rad,spd', E: 'dmg,rad', F: 'dmg,kb,spd', R: 'dmg,rad,dur' },
-  ineya: { A: 'dmg,rad,spd', Q: 'dmg,rad,dur', E: 'dmg,rad', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
-  kitsu: { A: 'dmg,rad,kb', Q: 'dmg,rad,spd', E: 'dmg,dur', F: 'dmg,spd', R: 'dmg,rad,dur' },
-  babah: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,kb,spd', R: 'dmg,rad,kb' },
-  noks: { A: 'dmg,rad,spd', Q: 'dmg,rad,spd', E: 'dmg,rad', F: 'spd', R: 'dur' },
-  silfa: { A: 'dmg,rad,spd,dur', Q: 'dmg,rad,spd', E: 'dmg,rad,kb,spd', F: 'dmg,rad,kb,dur', R: 'dmg,rad,kb,spd,dur' },
-  icarus: { A: 'dmg,rad,spd,dur', Q: 'dmg,rad,spd', E: 'dmg,rad,kb,dur', F: 'dmg,rad,kb,spd', R: 'dmg,rad,kb,dur' },
-  eon: { A: 'dmg,rad,spd', Q: 'dmg,rad,spd', E: 'dmg,rad,kb', F: 'spd', R: 'rad,dur' },
-  mortis: { A: 'dmg,rad,kb', Q: 'dmg,rad,kb,spd', E: 'dmg,rad,dur', F: 'dmg,kb,spd', R: 'dmg,rad' },
-  klats: { A: 'dmg,rad,spd', Q: 'dmg,rad', E: '', F: 'dmg,rad,kb', R: 'dmg,rad,dur' },
-  nimMasks: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb', E: 'dmg,rad', F: 'dmg,rad,kb,spd,dur', R: 'dmg,rad,dur' },
-  oro: { A: 'dmg,rad,spd', Q: 'dmg,rad,kb,dur', E: 'dmg,rad,spd', F: 'dmg,rad,spd', R: 'dmg,rad,dur' },
-};
-export const pmRelevant = (hero, slot) => (PMREL[hero]?.[slot] || '').split(',').filter(Boolean);
-// Базовые (как в коде fn) абсолютные значения параметров главного эффекта спелла:
-// админка показывает base×mul и правит абсолют, внутри хранится множитель.
+// Какие множители реально влияют на спелл (hero.rel) и базовые значения (hero.base) лежат в файле героя.
+// rel: dmg — урон; rad — радиус/размер (AoE, конус, линия, стена, радиус снаряда); kb — отброс/притяжение;
+// spd — снаряд, рывок или прыжок (скорость полёта); dur — зона/стена/канал/задержка AoE, хест или жизнь клона.
+// Админка показывает только множители из rel, а значения — как base×mul (внутри хранится множитель).
 // У прыжков spd — это время полёта в секундах (LEAPDUR), множитель обратный.
-export const PMBASE = {
-  volta: { A: { dmg: 1, rad: 0.3, spd: 17 }, Q: { dmg: 4, rad: 1.85, dur: 0.5 }, E: {}, F: { dmg: 2, rad: 2.2, kb: 2 }, R: { dmg: 1.5, rad: 2.8, dur: 3 } },
-  bazalt: {
-    A: { dmg: 1, rad: 2.5, kb: 1.3 },
-    Q: { dmg: 4, rad: 0.75, kb: 4.6, spd: 13 },
-    E: { dmg: 3, rad: 4.6, kb: 4 },
-    F: { dmg: 3, rad: 2.3, spd: 0.55 },
-    R: { dmg: 4, rad: 4.6 },
-  },
-  kvaks: {
-    A: { dmg: 1, rad: 2.9 },
-    Q: { dmg: 4, rad: 0.42, spd: 18 },
-    E: { dmg: 3, rad: 3.7 },
-    F: { dmg: 3, kb: 5, spd: 15 },
-    R: { dmg: 0.6, rad: 3.8, dur: 5 },
-  },
-  ineya: {
-    A: { dmg: 1, rad: 0.3, spd: 15 },
-    Q: { dmg: 4, rad: 2.1, dur: 0.5 },
-    E: { dmg: 1, rad: 0.9 },
-    F: { dmg: 3, rad: 0.7, spd: 12 },
-    R: { dmg: 6, rad: 4.2, dur: 0.8 },
-  },
-  kitsu: { A: { dmg: 1, rad: 2.5, kb: 0.45 }, Q: { dmg: 2, rad: 0.8, spd: 16 }, E: { dmg: 1.5, dur: 6 }, F: { dmg: 2, spd: 22 }, R: { dmg: 3, rad: 3.2, dur: 7 } },
-  babah: { A: { dmg: 1, rad: 0.22, spd: 18 }, Q: { dmg: 3, rad: 1.6, kb: 2.6, dur: 0.45 }, E: { dmg: 4.5, rad: 1.8, spd: 9 }, F: { dmg: 2, rad: 2.1, kb: 4, spd: 0.55 }, R: { dmg: 9, rad: 3.8, kb: 5.5 } },
-  noks: { A: { dmg: 1, rad: 0.42, spd: 16 }, Q: { dmg: 4, rad: 0.3, spd: 19 }, E: { dmg: 5, rad: 2.8 }, F: { spd: 0.3 }, R: { dur: 4 } },
-  silfa: { A: { dmg: 1, rad: 0.24, spd: 20, dur: 1.5 }, Q: { dmg: 5, rad: 0.5, spd: 27 }, E: { dmg: 1, rad: 0.8, kb: 4.2, spd: 15 }, F: { dmg: 1, rad: 2.9, kb: 4.5, dur: 2.5 }, R: { dmg: 2, rad: 1.8, kb: 3.4, spd: 18, dur: 1.5 } },
-  icarus: {
-    A: { dmg: 1, rad: 0.3, spd: 19, dur: 1.2 },
-    Q: { dmg: 2.5, rad: 0.55, spd: 15 },
-    E: { dmg: 1, rad: 2.7, kb: 4, dur: 1.5 },
-    F: { dmg: 1, rad: 2.2, kb: 2.5, spd: 0.85 },
-    R: { dmg: 2, rad: 3.4, kb: 3, dur: 3 },
-  },
-  eon: {
-    A: { dmg: 1, rad: 0.3, spd: 15 },
-    Q: { dmg: 3, rad: 0.65, spd: 9 },
-    E: { dmg: 1, rad: 3.8, kb: 1 },
-    F: { spd: 30 },
-    R: { rad: 3.5, dur: 2.2 },
-  },
-  mortis: { A: { dmg: 1, rad: 3, kb: 0.9 }, Q: { dmg: 2, rad: 0.4, kb: 0.8, spd: 8 }, E: { dmg: 3, rad: 2.1, dur: 2.4 }, F: { dmg: 3, kb: 3, spd: 16 }, R: { dmg: 5, rad: 1.25 } },
-  klats: {
-    A: { dmg: 1, rad: 0.28, spd: 11 },
-    Q: { dmg: 4, rad: 0.5 },
-    E: {},
-    F: { dmg: 2, rad: 2.7, kb: 4 },
-    R: { dmg: 1.2, rad: 0.55, dur: 2.4 },
-  },
-  nimMasks: {
-    A: { dmg: 1, rad: 0.32, spd: 17 },
-    Q: { dmg: 3, rad: 2.4, kb: 3.5 },
-    E: { dmg: 2, rad: 4.2 },
-    F: { dmg: 3, rad: 0.95, kb: 1.4, spd: 20, dur: 3 },
-    R: { dmg: 4, rad: 4.8, dur: 3 },
-  },
-  oro: {
-    A: { dmg: 1, rad: 0.38, spd: 15 },
-    Q: { dmg: 7, rad: 2, kb: 1, dur: 0.9 },
-    E: { dmg: 2, rad: 0.5, spd: 13 },
-    F: { dmg: 2, rad: 0.45, spd: 17 },
-    R: { dmg: 3, rad: 5, dur: 2.2 },
-  },
-};
+export const pmRelevant = (hero, slot) => (HEROES[hero]?.rel[slot] || '').split(',').filter(Boolean);
 export const LEAPDUR = new Set(['bazalt.F', 'noks.F', 'babah.F', 'icarus.F']); // spd у них — секунды полёта прыжка
-export const pmBase = (hero, slot, mk) => PMBASE[hero]?.[slot]?.[mk] ?? 1;
+export const pmBase = (hero, slot, mk) => HEROES[hero]?.base[slot]?.[mk] ?? 1;
 // Описание спелла с токенами {dmg}/{rad}/{kb}/{spd}/{dur} (и {dmg*2} — кратно главному значению):
 // числа подставляются из текущего баланса, чтобы текст не врал после правок в админке.
 export function spellDesc(id, k, mul) {

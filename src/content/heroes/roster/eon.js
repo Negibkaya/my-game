@@ -2,13 +2,28 @@
 import { toPt, shot } from '../ability-helpers.js';
 
 export default {
-  hp: 52,
   n: 'Эон',
   t: 'Хранитель минут',
   c: '#ffc65c',
   c2: '#ffe9b0',
   role: 'Дальний бой · время',
   hard: 3,
+  hp: 33,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd',
+    Q: 'dmg,rad,spd',
+    E: 'dmg,rad,kb',
+    F: 'spd',
+    R: 'rad,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.3, spd: 15 },
+    Q: { dmg: 3, rad: 0.65, spd: 9 },
+    E: { dmg: 1, rad: 3.8, kb: 1 },
+    F: { spd: 30 },
+    R: { rad: 3.5, dur: 2.2 },
+  },
   kit: {
     A: {
       n: 'Тик-так',

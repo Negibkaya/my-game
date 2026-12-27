@@ -2,7 +2,6 @@
 import * as D from '../../../shared/dmath.js';
 
 export default {
-  hp: 51,
   n: 'Сильфа',
   t: 'Стрела ветра',
   c: '#9df0b4',
@@ -10,6 +9,22 @@ export default {
   role: 'Дальний бой · скорость',
   hard: 2,
   speed: 1.02,
+  hp: 34,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd,dur',
+    Q: 'dmg,rad,spd',
+    E: 'dmg,rad,kb,spd',
+    F: 'dmg,rad,kb,dur',
+    R: 'dmg,rad,kb,spd,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.24, spd: 20, dur: 1.5 },
+    Q: { dmg: 5, rad: 0.5, spd: 27 },
+    E: { dmg: 1, rad: 0.8, kb: 4.2, spd: 15 },
+    F: { dmg: 1, rad: 2.9, kb: 4.5, dur: 2.5 },
+    R: { dmg: 2, rad: 1.8, kb: 3.4, spd: 18, dur: 1.5 },
+  },
   kit: {
     A: {
       n: 'Стрела',

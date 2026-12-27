@@ -3,13 +3,28 @@ import { rot } from '../ability-helpers.js';
 import * as D from '../../../shared/dmath.js';
 
 export default {
-  hp: 57,
   n: 'Бабах',
   t: 'Гоблин-бомбардир',
   c: '#ffb13c',
   c2: '#8fc046',
   role: 'Дальний бой · взрывы',
   hard: 1,
+  hp: 40,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd',
+    Q: 'dmg,rad,kb,dur',
+    E: 'dmg,rad,spd',
+    F: 'dmg,rad,kb,spd',
+    R: 'dmg,rad,kb',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.22, spd: 18 },
+    Q: { dmg: 3, rad: 1.6, kb: 2.6, dur: 0.45 },
+    E: { dmg: 4.5, rad: 1.8, spd: 9 },
+    F: { dmg: 2, rad: 2.1, kb: 4, spd: 0.55 },
+    R: { dmg: 9, rad: 3.8, kb: 5.5 },
+  },
   kit: {
     A: {
       n: 'Картечь',

@@ -1,4 +1,4 @@
-// 13 героев. fn(w, u, a): w — мир, u — кастер, a — прицел {x,z,dx,dz,d}.
+// fn(w, u, a): w — мир, u — кастер, a — прицел {x,z,dx,dz,d}.
 // pt — точка прицеливания ограничена дальностью rng; w — замах (сек); act — анимация; ai — подсказка ботам.
 
 import { NIM_HEROES } from './nimba/kits.js';
@@ -31,12 +31,10 @@ export const HEROES = {
   klats,
   oro,
 };
-Object.assign(HEROES, NIM_HEROES); // до общего темпа: новые герои получают те же HP и множители перезарядки
+Object.assign(HEROES, NIM_HEROES); // до общего темпа: Нимба получает тот же множитель перезарядки
 // Темп боя: обычная атака у всех наносит 1 урон, способности заданы реальными секундами (8–15 с, ульты 34–42 с).
-// HP зависит от роли: ближнему бою нужно дойти до цели.
-const HP = { bazalt: 46, kvaks: 47, mortis: 47, kitsu: 40, klats: 39, eon: 33, icarus: 35, silfa: 34, noks: 38, volta: 36, babah: 40, ineya: 39, nimMasks: 38, oro: 42 };
-for (const [id, h] of Object.entries(HEROES)) {
-  h.hp = HP[id] || 36;
+// HP зависит от роли (ближнему бою нужно дойти до цели) и задаётся в файле героя.
+for (const h of Object.values(HEROES)) {
   // в файлах героев кд атаки — «замах к замаху»; 1,9 — общий темп обычных атак
   h.kit.A.cd = +(h.kit.A.cd * 1.9).toFixed(2);
 }

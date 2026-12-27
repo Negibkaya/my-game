@@ -3,7 +3,6 @@ import { toPt } from '../ability-helpers.js';
 import * as D from '../../../shared/dmath.js';
 
 export default {
-  hp: 62,
   n: 'Мортис',
   t: 'Костяной король',
   c: '#6dffb4',
@@ -11,6 +10,22 @@ export default {
   role: 'Ближний бой · живучесть',
   hard: 1,
   speed: 0.95,
+  hp: 47,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,kb',
+    Q: 'dmg,rad,kb,spd',
+    E: 'dmg,rad,dur',
+    F: 'dmg,kb,spd',
+    R: 'dmg,rad',
+  },
+  base: {
+    A: { dmg: 1, rad: 3, kb: 0.9 },
+    Q: { dmg: 2, rad: 0.4, kb: 0.8, spd: 8 },
+    E: { dmg: 3, rad: 2.1, dur: 2.4 },
+    F: { dmg: 3, kb: 3, spd: 16 },
+    R: { dmg: 5, rad: 1.25 },
+  },
   kit: {
     A: {
       n: 'Жатва',

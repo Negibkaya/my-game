@@ -22,7 +22,7 @@ server → shared, core, content
 | Где | Что |
 |---|---|
 | `core/world/world.js` + `systems/` | мир боя: статусы, примитивы способностей, касты, тик |
-| `content/heroes/roster/<id>.js` | характеристики и способности героя |
+| `content/heroes/roster/<id>.js` | всё о герое для боя: HP, способности, `rel`/`base` для админки и описаний |
 | `engine/models/heroes/specs/<id>.js` | его 3D-модель |
 | `engine/fx/parts/` | визуальные эффекты по темам |
 | `ui/hud/views/` | боевой HUD, тренировка, админ-панель |
@@ -34,7 +34,7 @@ server → shared, core, content
 ## Правила
 
 1. **Детерминизм.** В `core` и `content/heroes` нельзя `Math.random/sin/cos/atan2/exp/hypot` и `**`: только `rnd` мира и `shared/dmath.js`. Проверка — `npm run test:determinism`.
-2. **Новый герой:** файл в `content/heroes/roster`, строка в `content/heroes/index.js`, модель в `engine/models/heroes/specs` и строка в `engine/models/heroes/index.js`.
+2. **Новый герой:** файл в `content/heroes/roster` (вместе с `hp`, `rel`, `base`), строка в `content/heroes/index.js`, модель в `engine/models/heroes/specs` и строка в `engine/models/heroes/index.js`.
 3. **Порядок героев** в `HEROES` влияет на выбор случайного героя — новых добавляй в конец.
 4. Меняешь формат боевых сообщений или логику боя — увеличь `PROTO`.
 

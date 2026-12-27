@@ -3,13 +3,28 @@ import * as D from '../../../shared/dmath.js';
 import { shot } from '../ability-helpers.js';
 
 export default {
-  hp: 55,
   n: 'Вольта',
   t: 'Буревестница',
   c: '#7fd8ff',
   c2: '#ffe27a',
   role: 'Дальний бой · контроль',
   hard: 2,
+  hp: 36,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,spd',
+    Q: 'dmg,rad,dur',
+    E: '',
+    F: 'dmg,rad,kb',
+    R: 'dmg,rad,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 0.3, spd: 17 },
+    Q: { dmg: 4, rad: 1.85, dur: 0.5 },
+    E: {},
+    F: { dmg: 2, rad: 2.2, kb: 2 },
+    R: { dmg: 1.5, rad: 2.8, dur: 3 },
+  },
   kit: {
     A: {
       n: 'Разряд',

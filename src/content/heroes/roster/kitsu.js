@@ -10,6 +10,22 @@ export default {
   role: 'Ближний бой · огненный боец',
   hard: 3,
   speed: 1.07,
+  hp: 40,
+  // для админки и описаний: какие множители влияют на слот и базовые значения, совпадающие с fn
+  rel: {
+    A: 'dmg,rad,kb',
+    Q: 'dmg,rad,spd',
+    E: 'dmg,dur',
+    F: 'dmg,spd',
+    R: 'dmg,rad,dur',
+  },
+  base: {
+    A: { dmg: 1, rad: 2.5, kb: 0.45 },
+    Q: { dmg: 2, rad: 0.8, spd: 16 },
+    E: { dmg: 1.5, dur: 6 },
+    F: { dmg: 2, spd: 22 },
+    R: { dmg: 3, rad: 3.2, dur: 7 },
+  },
   kit: {
     A: {
       n: 'Пламенный кулак',
