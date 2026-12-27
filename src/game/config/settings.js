@@ -45,14 +45,14 @@ S.binds = cloneBinds(getBinds());
 export const balStore = {
   get() {
     try {
-      return JSON.parse(localStorage.getItem('obval-balance-v2') || 'null');
+      return JSON.parse(localStorage.getItem('obval-balance-v3') || 'null');
     } catch {
       return null;
     }
   },
   set(v) {
     try {
-      localStorage.setItem('obval-balance-v2', JSON.stringify(v));
+      localStorage.setItem('obval-balance-v3', JSON.stringify(v));
     } catch {}
   },
 };
