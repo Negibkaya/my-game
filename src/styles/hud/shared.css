@@ -3,8 +3,7 @@
 #hud,
 #lab,
 #cover,
-#foc,
-#runeplate {
+#foc {
   font-family: 'Golos Text', system-ui, sans-serif;
   color: var(--bone);
 }

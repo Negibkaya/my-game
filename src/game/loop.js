@@ -3,7 +3,6 @@ import { S } from './config/settings.js';
 import { renderer, scene, cam, composer, grade, applyQuality } from './render/stage.js';
 import { quality, LEVELS } from './render/quality.js';
 import { fx, input, ui, NET, clock, perf } from './context.js';
-import { CFG } from '../core/balance/balance.js';
 import { session } from './session.js';
 import { proj } from './render/projection.js';
 import { blend, restore } from './simulation/smoothing.js';
@@ -31,40 +30,6 @@ const gpu = gl.getParameter(dbgInfo ? dbgInfo.UNMASKED_RENDERER_WEBGL : gl.RENDE
 renderer.info.autoReset = false; // композер рендерит несколько проходов за кадр — считаем кадром целиком, reset() в render()
 perf.render = () =>
   `картинка ${renderer.domElement.width}×${renderer.domElement.height} | уровень графики ${quality.level + 1}/${LEVELS.length} | вызовов ${renderer.info.render.calls} · треугольников ${renderer.info.render.triangles}\n${gpu}`;
-// плашка текущего HP над руной
-export let runePlateEl = null;
-export function updateRunePlate() {
-  if (!session.w || !['fight', 'intro', 'over'].includes(session.state)) {
-    if (runePlateEl) runePlateEl.style.display = 'none';
-    return;
-  } // вне боя (меню, демо, выбор героя) плашка прячется, а не висит на прошлых координатах
-  const p = session.w.props.find(q => q.rune && !q.dead);
-  if (!p) {
-    if (runePlateEl) runePlateEl.style.display = 'none';
-    return;
-  }
-  if (!runePlateEl) {
-    runePlateEl = document.createElement('div');
-    runePlateEl.id = 'runeplate';
-    runePlateEl.innerHTML = '<b></b><div class="rh"><i></i></div>';
-    document.body.append(runePlateEl);
-    runePlateEl._b = runePlateEl.querySelector('b');
-    runePlateEl._i = runePlateEl.querySelector('.rh i');
-  }
-  runePlateEl.style.display = '';
-  const pr = proj(p.x, p.float ? 2.5 : 1.75, p.z);
-  runePlateEl.style.transform = `translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px)`;
-  const hp = Math.max(0, Math.ceil(p.hp));
-  if (runePlateEl._hp !== hp) {
-    runePlateEl._hp = hp;
-    runePlateEl._b.textContent = hp;
-    runePlateEl._i.style.transform = `scaleX(${Math.max(0, p.hp / (p.max || CFG.runes.hp))})`;
-  }
-  if (runePlateEl._kind !== p.kind) {
-    runePlateEl._kind = p.kind;
-    runePlateEl._i.style.background = p.kind === 'runeHeal' ? '#7fe08a' : '#5fb4ff';
-  }
-}
 export function tick(now) {
   requestAnimationFrame(tick);
   session.lastRaf = performance.now();
@@ -88,7 +53,6 @@ export function tick(now) {
   if (session.state === 'lobby') {
     if (show) stepShow(dt);
     fx.update(dt);
-    updateRunePlate();
   } else if (session.w) {
     fx.time = session.w.time;
     if (NET.mode === 'online' && session.state === 'intro' && NET.q.length > 40) netSkipIntro(); // долго грузились — бой уже идёт
@@ -116,7 +80,6 @@ export function tick(now) {
       else if (session.state === 'lab') labCamera(dt);
       else camera(dt);
       cam.updateMatrixWorld();
-      updateRunePlate();
       if (ui.np) ui.frame(session.w, proj, input.armed);
       restore();
     }
@@ -145,7 +108,6 @@ export function advance(sec) {
     else if (session.state === 'lab') labCamera(STEP);
     else camera(STEP);
     cam.updateMatrixWorld();
-    updateRunePlate();
     if (ui.np) ui.frame(session.w, proj, input.armed);
     updateChat();
   }
