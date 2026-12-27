@@ -21,7 +21,7 @@ const kitMasks = {
     act: ['nWhisper', 0.42],
     s: 'shot',
     rng: 9,
-    d: 'Зависит от лица. Покой: пробивает, {dmg} урона. Радость: лечит на попадании. Гнев: два коротких выстрела. Сон: медленный шар, замедляет.',
+    d: 'Зависит от лица. Покой: пробивает, {dmg} урона. Радость: лечит на попадании. Гнев: два коротких выстрела по {dmg} урона каждый. Сон: медленный шар, замедляет.',
     ai: { k: 'aim', sp: 15, rng: 7 },
     fn: (w, u, a) => {
       const m = u.mood | 0,
@@ -43,7 +43,6 @@ const kitMasks = {
           },
         });
       else if (m === 2) {
-        const seen = new Set();
         for (const s of [-0.11, 0.11])
           w.proj({
             u,
@@ -54,8 +53,6 @@ const kitMasks = {
             r: 0.26,
             rng: 6.5,
             on: (t, p) => {
-              if (seen.has(t)) return;
-              seen.add(t);
               w.hit(p.u, t, { dmg: 1, kb: 1.1, dx: p.dx, dz: p.dz, dmgMul: p.dmgMul });
             },
           });

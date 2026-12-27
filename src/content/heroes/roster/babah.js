@@ -19,10 +19,9 @@ export default {
       act: ['aimhold', 0.4],
       s: 'gun',
       rng: 7,
-      d: 'Три дробины веером, {dmg} урон по цели за выстрел. Короткая дистанция.',
+      d: 'Три дробины веером — каждая по {dmg} урона. Короткая дистанция.',
       ai: { k: 'aim', sp: 18, rng: 6 },
       fn: (w, u, a) => {
-        const seen = new Set();
         for (const s of [-0.17, 0, 0.17])
           w.proj({
             u,
@@ -32,8 +31,6 @@ export default {
             r: 0.22,
             rng: 7,
             on: (t, p) => {
-              if (seen.has(t)) return;
-              seen.add(t);
               w.hit(p.u, t, { dmg: 1, kb: 0.8, dx: p.dx, dz: p.dz });
             },
           });
