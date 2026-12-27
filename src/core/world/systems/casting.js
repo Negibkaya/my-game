@@ -71,7 +71,8 @@ export const castingMethods = {
   fire(u) {
     const c = u.casting;
     u.casting = null;
-    const a = this.aim(u, c.x, c.z, c.ab);
+    let a = this.aim(u, c.x, c.z, c.ab);
+    if (u.blind > 0) a = this.blurAim(u, a, c.ab); // слепой стреляет и бьёт мимо
     this.fx.snd(c.ab.s || (c.k === 'A' ? 'shot' : 'cast'), u.x, u.z);
     const pm = pmulFor(u.hero, c.k);
     u._pmul = pm;

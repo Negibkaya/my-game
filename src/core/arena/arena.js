@@ -118,7 +118,7 @@ export class Arena {
   damage(x, z, r, amt = 1) {
     let n = 0;
     for (const t of this.tiles)
-      if (t.state === 'solid' && sq(t.x - x) + sq(t.z - z) < sq(r + 0.2)) {
+      if (t.state === 'solid' && !(t.hold > this.time) && sq(t.x - x) + sq(t.z - z) < sq(r + 0.2)) {
         t.hp -= amt;
         n++;
         this.dirty.add(t);
@@ -128,7 +128,7 @@ export class Arena {
   }
   damageLine(x, z, dx, dz, len, w, amt) {
     for (const t of this.tiles)
-      if (t.state === 'solid') {
+      if (t.state === 'solid' && !(t.hold > this.time)) {
         const px = t.x - x,
           pz = t.z - z,
           k = px * dx + pz * dz;
@@ -139,10 +139,33 @@ export class Arena {
         }
       }
   }
+  /** Укрепление (Атлант): трещины затягиваются, плитки, которые должны были рухнуть от ударов, встают на место, и dur секунд их нельзя повредить. Обвал острова по краю это не отменяет. */
+  mend(x, z, r, dur) {
+    let n = 0;
+    for (const t of this.tiles)
+      if (sq(t.x - x) + sq(t.z - z) < sq(r + 0.2)) {
+        if (t.state === 'solid') {
+          t.hp = this.tileHp;
+          t.hold = this.time + dur;
+          this.dirty.add(t);
+          n++;
+        } else if (t.state === 'warn' && t.order <= this.front - 1.2 && !t.ice) {
+          t.state = 'solid';
+          t.hp = this.tileHp;
+          t.hold = this.time + dur;
+          t.t = 0;
+          this.active.delete(t);
+          this.dirty.add(t);
+          this.version++;
+          n++;
+        }
+      }
+    return n;
+  }
   shatterCracked(x, z, r) {
     let n = 0;
     for (const t of this.tiles)
-      if (t.state === 'solid' && t.hp <= 1 && t.hp < this.tileHp && sq(t.x - x) + sq(t.z - z) < r * r) {
+      if (t.state === 'solid' && !(t.hold > this.time) && t.hp <= 1 && t.hp < this.tileHp && sq(t.x - x) + sq(t.z - z) < r * r) {
         this.drop(t, 0.15 + D.hypot(t.x - x, t.z - z) * 0.05);
         n++;
       }

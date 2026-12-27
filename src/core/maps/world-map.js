@@ -2,6 +2,7 @@
 // Правило детерминизма: только this.rnd и shared/dmath.js.
 import * as D from '../../shared/dmath.js';
 import { MAPS, EVENTS } from '../../content/maps.js';
+import { HEROES } from '../../content/heroes/index.js';
 
 export const EVENT_WARN = 3;
 
@@ -32,7 +33,7 @@ export const mapMethods = {
 
   /** Множитель скорости перезарядки: вода тормозит, на островах и в невесомости мобильность быстрее. */
   cdRate(u, k) {
-    let r = u.hz === 'water' ? 0.5 : 1;
+    let r = u.hz === 'water' ? (HEROES[u.hero]?.waterborn ? 1.25 : 0.5) : 1; // Нерея в воде — дома: перезарядка быстрее
     if (u.ninet > 0 && (k === 'Q' || k === 'E' || k === 'F')) r *= 2; // Девятихвостая Кицу
     if (this.mapId === 'sky') {
       const ab = k === 'B' ? null : u.kit[k],

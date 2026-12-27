@@ -148,8 +148,19 @@ export const simulationMethods = {
       'sleep',
       'confuse',
       'ninet',
+      'wet',
+      'bleed',
+      'fear',
+      'blind',
+      'shieldT',
+      'anchor',
+      'vuln',
+      'toxinT',
+      'prey',
     ])
       if (u[k] > 0) u[k] -= dt;
+    if (u.shieldT <= 0) u.shield = 0;
+    if (u.toxinT <= 0) u.toxin = 0;
     if (u.stun <= 0) u.ice = 0;
     if (u.slowT <= 0) u.slowM = 1;
     if (u.hasteT <= 0) u.hasteM = 1;
@@ -175,6 +186,8 @@ export const simulationMethods = {
       return;
     }
     this.terrainStep(u, dt);
+    if (u.dead) return;
+    this.statesStep(u, dt);
     if (u.dead) return;
     if (u.casting) {
       const c = u.casting;
@@ -258,14 +271,18 @@ export const simulationMethods = {
         u.speed * (u.slowT > 0 ? u.slowM : 1) * (u.hasteT > 0 ? u.hasteM : 1) * (u.casting ? u.casting.mv : u.channel ? u.channel.mv : 1);
       // особые гексы и буран
       const icy = u.hz === 'ice';
-      sp *= u.hz === 'water' ? 0.6 : u.hz === 'lava' ? 0.72 : icy ? 1.12 : 1;
+      sp *= u.hz === 'water' ? (HEROES[u.hero].waterborn ? 1.2 : 0.6) : u.hz === 'lava' ? 0.72 : icy ? 1.12 : 1;
+      if (u.fear > 0) sp *= 1.1; // от страха бегут быстрее
       if (this.ev?.state === 'on' && this.ev.id === 'blizzard') sp *= 0.82;
       if (u.stun > 0 || u.root > 0 || !this.live) sp = 0;
-      const m = hyp(u.mx, u.mz),
+      const scared = u.fear > 0, // страх: стик игнорируется, бежим от источника
+        mx = scared ? u.flx : u.mx,
+        mz = scared ? u.flz : u.mz,
+        m = hyp(mx, mz),
         k = 1 - D.exp(-dt * (icy && u.root <= 0 ? 1.9 : 16)),
-        n = (m > 1 ? 1 / m : 1) * (u.confuse > 0 ? -1 : 1);
-      u.mvx += (u.mx * n * sp - u.mvx) * k;
-      u.mvz += (u.mz * n * sp - u.mvz) * k;
+        n = (m > 1 ? 1 / m : 1) * (u.confuse > 0 && !scared ? -1 : 1);
+      u.mvx += (mx * n * sp - u.mvx) * k;
+      u.mvz += (mz * n * sp - u.mvz) * k;
       u.x += (u.mvx * ctl + u.vx) * dt;
       u.z += (u.mvz * ctl + u.vz) * dt;
       const f = D.exp(-KD * (icy ? 0.55 : 1) * dt);
@@ -273,7 +290,7 @@ export const simulationMethods = {
       u.vz *= f;
       if (kn > 6) this.fx.burst(u.x, 0.15, u.z, '#d9cdb8', 1, { sp: 0.8, add: 0, l: 0.5, sz: 0.5 });
       if (!u.casting && !u.channel && !u.act && m > 0.1 && u.stun <= 0) {
-        let d = D.atan2(u.mx, u.mz) - u.face;
+        let d = D.atan2(mx, mz) - u.face;
         d = D.atan2(D.sin(d), D.cos(d));
         u.face += d * (1 - D.exp(-dt * 14));
       }

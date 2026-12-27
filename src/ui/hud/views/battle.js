@@ -1,4 +1,5 @@
 import { HEROES, BLINK } from '../../../content/heroes/index.js';
+import { statusLabel } from '../status-label.js';
 import { SCHEMES } from '../../../engine/input/input.js';
 import { icon } from '../icons.js';
 import { spellDesc } from '../../../core/balance/balance.js';
@@ -170,30 +171,7 @@ export const battleMethods = {
         o.hp = hp;
         o.i.style.transform = `scaleX(${hp})`;
       }
-      const s =
-        u.sleep > 0
-          ? 'Сон'
-          : u.stun > 0
-            ? u.ice
-              ? 'Лёд'
-              : u.lift > 0
-                ? 'Невесомость'
-                : 'Оглушение'
-            : u.root > 0
-              ? 'Обездвижен'
-              : u.sil > 0
-                ? 'Немота'
-                : u.disarm > 0
-                  ? 'Без атаки'
-                  : u.confuse > 0
-                    ? 'Путаница'
-                    : u.slowT > 0 && u.slowM < 0.75
-                      ? 'Замедление'
-                      : u.hz === 'lava'
-                        ? 'В лаве'
-                        : u.hz === 'water'
-                          ? 'В воде'
-                          : '';
+      const s = statusLabel(u);
       if (o.st !== s) {
         o.st = s;
         o.s.textContent = s;

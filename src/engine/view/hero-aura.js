@@ -22,6 +22,22 @@ export function aura(fx, rig, hero, dt, s = {}) {
     return [x + Math.cos(a) * r, y + h0 + R() * (h1 - h0), z + Math.sin(a) * r];
   };
   switch (rig.spec.aura) {
+    case 'tide': {
+      // Нерея: пузырьки и круги на воде под ногами
+      if (every(1, 0.18)) fx.p(...around(0.5, 0.1, 1.9), { c: '#bff6ff', tex: T.bubble, sz: 0.16, l: 1.1, vy: 0.7, grow: 0.4, a: 0.8 });
+      if (every(2, 0.45)) fx.p(...around(0.3, 0.03, 0.12), { c: '#8fe8ff', k: 1, tex: T.ring, sz: 0.8, l: 0.8, grow: 1.2, a: 0.4 }, true);
+      break;
+    }
+    case 'spores': {
+      // Мухомор: плывущие споры
+      if (every(1, 0.12)) fx.p(...around(0.6, 0.2, 1.8), { c: R() < 0.5 ? '#ffd6e0' : '#ff8aa0', tex: T.dot, sz: 0.11, l: 1.4, vy: 0.5, vx: (R() - 0.5) * 0.4 });
+      break;
+    }
+    case 'crows': {
+      // Кар: перья падают с вороньей стаи
+      if (every(1, 0.3)) fx.p(...around(0.7, 0.8, 1.9), { c: '#2a2236', tex: T.feather, sz: 0.26, l: 1.1, vy: -0.6, spin: 4, k: 1 }, true);
+      break;
+    }
     case 'nimba': {
       // под парящей Нимба мерцает квадратный след
       if (every(1, 1.1)) fx.nimSquare(x, z, 0.55 * sc, HEROES[hero].c, 0.9, 0.35, y + 0.11, 0.8);

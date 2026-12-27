@@ -7,6 +7,9 @@ import { kbDistance } from '../knockback.js';
 export const statusesMethods = {
   // ---------- урон и статусы ----------
   apply(t, o, s) {
+    // «Стойкость» (Атлант): контроль не берёт
+    if (t.anchor > 0 && (o.stun || o.root || o.slow || o.sleep || o.confuse || o.fear || o.disarm))
+      o = { ...o, stun: 0, root: 0, slow: null, sleep: 0, confuse: 0, fear: 0, disarm: 0 };
     if (o.stun) {
       t.stun = Math.max(t.stun, o.stun);
       this.interrupt(t);
@@ -34,6 +37,25 @@ export const statusesMethods = {
       t.dash = null;
     }
     if (o.confuse) t.confuse = Math.max(t.confuse, o.confuse);
+    // новые состояния (systems/states.js)
+    if (o.wet) t.wet = Math.max(t.wet, o.wet);
+    if (o.bleed) {
+      t.bleed = Math.max(t.bleed, o.bleed);
+      t.bleedBy = s;
+    }
+    if (o.fear) {
+      t.fear = Math.max(t.fear, o.fear);
+      t.fearSrc = o.fx != null ? { x: o.fx, z: o.fz } : s;
+      if (!t.leap && !t.dash?.forced) t.dash = null;
+    }
+    if (o.blind) t.blind = Math.max(t.blind, o.blind);
+    if (o.vuln) t.vuln = Math.max(t.vuln, o.vuln);
+    if (o.prey) {
+      t.prey = Math.max(t.prey, o.prey);
+      t.preyBy = s;
+      t.invis = 0;
+    }
+    if (o.toxin) this.poison(t, s, o.toxin, o.toxinT);
   },
   haste(u, m, d) {
     const pm = (u.own || u)._pmul;
@@ -62,12 +84,28 @@ export const statusesMethods = {
       this.fx.nimWake(t);
     } // будящий удар
     if (d > 0 && s.doubleT > 0) d *= 2; // руна двойного урона: ×2 на весь исходящий урон
+    if (d > 0 && t.vuln > 0 && !o.dot) d *= 1.5; // «Хрупкость»
     if (o.ab && t.shock > 0 && t.shockBy === s) {
       t.shock = 0;
-      o = { ...o, stun: Math.max(o.stun || 0, 0.8) };
-      this.fx.burst(t.x, 1, t.z, '#ffe27a', 14, { sp: 5 });
+      const wet = t.wet > 0; // мокрого шок бьёт сильнее: оглушение 1,4 с и +1 урона
+      o = { ...o, stun: Math.max(o.stun || 0, wet ? 1.4 : 0.8) };
+      if (wet) {
+        t.wet = 0;
+        if (d > 0) d += 1;
+      }
+      this.fx.burst(t.x, 1, t.z, wet ? '#8fe9ff' : '#ffe27a', wet ? 24 : 14, { sp: 5 });
     }
     if (o.frost) this.frost(s, t, o.frost);
+    let soaked = 0;
+    if (d > 0 && t.shield > 0) {
+      // щит впитывает урон (Атлант)
+      soaked = Math.min(t.shield, d);
+      t.shield -= soaked;
+      d -= soaked;
+      this.fx.text(t, soaked, 'shield', s);
+      this.fx.burst(t.x, 1.3 + t.y, t.z, '#8ec5ff', 6, { sp: 3 });
+      if (t.shield <= 0) t.shieldT = 0;
+    }
     if (d > 0) {
       t.hp -= d;
       t.flash = 0.13;
@@ -80,7 +118,7 @@ export const statusesMethods = {
         this.fx.burst(t.x, 1 + t.y, t.z, HEROES[s.hero].c, 7, { sp: 4, sz: 0.22, l: 0.35 });
         this.fx.snd('hit', t.x, t.z);
       }
-    } else if (o.kb || o.stun) {
+    } else if (o.kb || o.stun || soaked) {
       t.lastBy = s;
       t.lastT = this.time;
     }
@@ -96,18 +134,32 @@ export const statusesMethods = {
         dx /= l;
         dz /= l;
       }
-      this.push(t, dx, dz, kbDistance(kb * (o.kbMul ?? s._pmul?.kb ?? 1), t.hp, t.max));
+      this.push(t, dx, dz, kbDistance(kb * (o.kbMul ?? s._pmul?.kb ?? 1) * (t.vuln > 0 ? 1.4 : 1), t.hp, t.max));
     }
     if (t.hp <= 0) this.kill(t, s, 'hit');
     return true;
   },
   push(t, dx, dz, dist) {
+    if (t.anchor > 0) {
+      this.fx.burst(t.x, 0.3, t.z, '#e0b25a', 5, { sp: 2, up: 1.5 }); // «Стойкость»: с места не сдвинуть
+      return;
+    }
     if (t.leap) return;
     if (t.dash) t.dash = null;
     t.vx += dx * dist * this.kbScale * KD;
     t.vz += dz * dist * this.kbScale * KD;
   },
   frost(s, t, dur) {
+    if (t.wet > 0) {
+      // мокрого лёд берёт сразу: оглушение без второго удара
+      t.wet = 0;
+      this.apply(t, { stun: 1.2 }, s);
+      t.ice = 1;
+      t.frost = 0;
+      t.frostLock = this.time + 0.35;
+      this.fx.burst(t.x, 0.8, t.z, '#dff8ff', 22, { sp: 4 });
+      return;
+    }
     if (t.frost > 0 && t.frostLock <= this.time) {
       this.apply(t, { stun: 1 }, s);
       t.ice = 1;

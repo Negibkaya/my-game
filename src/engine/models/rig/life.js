@@ -61,6 +61,11 @@ const HERO = {
   mortis: { clips: ['laugh', 'inspect', 'nod', 'shake'], stomp: 1.2 },
   klats: { clips: ['shake', 'look', 'hop', 'nod'], fast: 1 },
   oro: { clips: ['float', 'nod', 'look', 'stretch'] },
+  nerea: { clips: ['float', 'twirl', 'wave', 'look'], hover: 0.03 },
+  atlant: { clips: ['flex', 'stretch', 'look', 'shake'], stomp: 1.7 },
+  rys: { clips: ['look', 'inspect', 'stretch', 'hop'], fast: 1, bounce: 1.2 },
+  kar: { clips: ['shake', 'look', 'twirl', 'laugh'], fast: 1 },
+  muho: { clips: ['laugh', 'hop', 'inspect', 'nod'], bounce: 1.4 },
 };
 
 export class Life {

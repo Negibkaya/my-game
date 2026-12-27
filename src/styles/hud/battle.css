@@ -375,6 +375,12 @@
 .dm.double {
   color: #7db8ff;
 }
+.dm.shield {
+  color: #8ec5ff;
+  font-size: 15px;
+  opacity: 0.9;
+  text-shadow: 0 0 6px rgba(142, 197, 255, 0.7);
+}
 .dm.dot {
   font-size: 14px;
   opacity: 0.8;

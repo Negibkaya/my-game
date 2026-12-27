@@ -6,6 +6,7 @@ import { T, Trail } from '../fx/primitives.js';
 import { R, V, ringG, ringT, arrow, pm } from './shared.js';
 import { aura } from './hero-aura.js';
 import { MAKE } from './status-effects.js';
+import { tideParticles } from './tide-status.js';
 
 export class UnitView {
   constructor(u, scene, color, me) {
@@ -122,6 +123,8 @@ export class UnitView {
     this.toggle('power', alive && u.doubleT > 0, dt, fx);
     this.toggle('ice', alive && !!u.ice && u.stun > 0, dt, fx);
     this.toggle('stars', alive && !eggOn && u.stun > 0 && !frozen && !(u.sleep > 0), dt, fx);
+    this.toggle('barrier', alive && !eggOn && u.shield > 0, dt, fx);
+    this.toggle('anchor', alive && !eggOn && u.anchor > 0, dt, fx);
     if (u.flash > 0) rig.tint('#ffffff', 0.75);
     else if (u.doubleT > 0) rig.tint('#2f7bff', 0.3);
     else if (ch) rig.tint('#c98a1a', 0.45);
@@ -129,6 +132,10 @@ export class UnitView {
     else if (u.burn > 0) rig.tint('#d8480a', 0.3 + Math.sin(rig.t * 18) * 0.12);
     else if (u.shock > 0) rig.tint('#d8b020', Math.sin(rig.t * 40) > 0.3 ? 0.4 : 0.08);
     else if (u.rotT > 0) rig.tint('#5f9a1a', 0.35);
+    else if (u.toxin > 0) rig.tint('#6fbf2a', 0.3);
+    else if (u.fear > 0) rig.tint('#7a4fc0', 0.28);
+    else if (u.vuln > 0) rig.tint('#ff6aa8', 0.25);
+    else if (u.wet > 0) rig.tint('#2f8fd0', 0.2);
     else if (u.own) rig.tint('#ff6a10', 0.5);
     else rig.tint('#000000', 0);
     // момент удара/выстрела
@@ -181,6 +188,7 @@ export class UnitView {
     const u = this.u,
       roll = rate => R() < dt * rate,
       near = (r, h) => [u.x + (R() - 0.5) * r, u.y + h + R() * 0.8, u.z + (R() - 0.5) * r];
+    tideParticles(u, fx, roll, near);
     if (u.sleep > 0 && roll(5))
       fx.nimCubes(7, 1.1, '#8fb4ff', (i, k, pp) => {
         const [a, b] = [

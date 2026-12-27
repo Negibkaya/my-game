@@ -58,6 +58,12 @@ export const THEME = {
   mortis: { c: '#6dffb4', c2: '#e2ffe8', tex: T.skull, tex2: T.glow, g: -2, sides: 5, glyph: 13, star: 1 },
   klats: { c: '#58e0ff', c2: '#ff8a4c', tex: T.streak, tex2: T.smoke, g: 6, sides: 6, glyph: 24 },
   oro: { c: '#c48cff', c2: '#ff8a5c', tex: T.star, tex2: T.glow, g: -1, sides: 9, glyph: 9, star: 1 },
+  // «Прилив»
+  nerea: { c: '#3fc8ff', c2: '#b8fff0', tex: T.bubble, tex2: T.dot, g: 1, sides: 6, glyph: 12 },
+  atlant: { c: '#e0a43c', c2: '#fff0c0', tex: T.chip, tex2: T.ring, g: 6, sides: 4, glyph: 8, solid: 1 },
+  rys: { c: '#e0a35a', c2: '#9fe05a', tex: T.leaf, tex2: T.streak, g: 2, sides: 5, glyph: 11 },
+  kar: { c: '#ff9a2f', c2: '#8a5bd6', tex: T.feather, tex2: T.smoke, g: -0.5, sides: 7, glyph: 13, star: 1 },
+  muho: { c: '#ff5d6c', c2: '#fff0d8', tex: T.bubble, tex2: T.smoke, g: -1, sides: 8, glyph: 10 },
 };
 export const iceMat = (c = '#8fdcff', deep = '#1f62c0') =>
   shader(

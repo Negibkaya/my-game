@@ -1,4 +1,4 @@
-// 13 героев. Модель смотрит в +Z, правая рука — на стороне -X. Начало координат торса — таз, головы — шея,
+// 18 героев (13 + Нимба в своём пакете + «Прилив»: Нерея, Атлант, Рысь, Кар, Мухомор). Модель смотрит в +Z, правая рука — на стороне -X. Начало координат торса — таз, головы — шея,
 // руки — плечо, предплечья — локоть (ладонь на y=-fl), бедра — тазобедренный сустав, голени — колено.
 // Оружие с хватом (hold) моделируется вдоль +Z и крепится к торсу; руки дотягиваются до рукоятей через ИК.
 // Поза оружия: [x, y, z, наклон (− вверх), поворот, крен, вес правой руки, вес левой руки].
@@ -16,6 +16,11 @@ import eon from './specs/eon.js';
 import mortis from './specs/mortis.js';
 import klats from './specs/klats.js';
 import oro from './specs/oro.js';
+import nerea from './specs/nerea.js';
+import atlant from './specs/atlant.js';
+import rys from './specs/rys.js';
+import kar from './specs/kar.js';
+import muho from './specs/muho.js';
 
 // типовые ноги
 
@@ -37,4 +42,9 @@ export const SPEC = {
   mortis,
   klats,
   oro,
+  nerea,
+  atlant,
+  rys,
+  kar,
+  muho,
 };

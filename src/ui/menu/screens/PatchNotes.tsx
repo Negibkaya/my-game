@@ -3,7 +3,7 @@ import { FaBalanceScale, FaBug, FaChevronDown, FaFlask, FaMountain, FaRunning, F
 import { HEROES } from '../../../content/heroes/index.js';
 import { icon } from '../../hud/icons.js';
 import { api, CloseButton, Dropdown, Item, Overlay, useGame } from '../components/kit';
-import { HERO_PATCH, HERO_PATCH_11, type HeroPatch, type Tag } from '../patch/data';
+import { HERO_PATCH, HERO_PATCH_11, HERO_PATCH_12, type HeroPatch, type Tag } from '../patch/data';
 import forestOld from '../../../assets/patch/forest_old.jpg';
 import forestNew from '../../../assets/patch/forest_new.jpg';
 import iceOld from '../../../assets/patch/ice_old.jpg';
@@ -33,9 +33,10 @@ const TAGS: Record<Tag, [string, string]> = {
   buff: ['Усиление', 'bg-[#2f9e57]'],
   nerf: ['Ослабление', 'bg-[#c8433a]'],
   change: ['Изменения', 'bg-[#4b6bb5]'],
+  new: ['Новый герой', 'bg-[#e08a2d]'],
 };
 
-const VER = { '1.1': 'Долгий бой', '1.0': 'Без швов' } as const;
+const VER = { '1.2': 'Прилив', '1.1': 'Долгий бой', '1.0': 'Без швов' } as const;
 type Ver = keyof typeof VER;
 const VERS = Object.keys(VER) as Ver[]; // новый патч — первым в списке
 const SECTIONS = [
@@ -511,6 +512,100 @@ export default function PatchNotes() {
               <>
                 <Title>Исправления</Title>
                 <List items={['Картинка больше не «мылится» после сворачивания окна или разового лага: было до 40% разрешения без возврата, стало не ниже 75%, качество восстанавливается само.']} />
+              </>
+            )}
+            {ver === '1.2' && tab === 'main' && (
+              <>
+                <Title>Коротко о патче</Title>
+                <List
+                  items={[
+                    'Пять новых героев «Прилива»: Нерея, Атлант, Рысь, Кар и Мухомор (помечены NEW в выборе героя).',
+                    'Новые состояния: «Мокрый», «Щит» и «Стойкость», «Кровотечение» и «Добыча», «Страх» и «Слепота», «Яд» и «Хрупкость». Подробности — в разделе «Общий баланс».',
+                    'Нерея в воде — дома: скорость и перезарядка быстрее, а не медленнее.',
+                  ]}
+                />
+                <Title sub="Доля побед относительно нормы (1,00), симуляция ботов на 500 раундов. Герои новые — сравнивать не с чем, «было» нет. На живых игроках цифры будут другими.">
+                  Сила новых героев
+                </Title>
+                <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                  {HERO_PATCH_12.map(p => (
+                    <button
+                      key={p.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1 text-left hover:bg-white/5"
+                      onClick={() => {
+                        go('heroes');
+                        setTimeout(() => jump(p.id), 50);
+                      }}
+                    >
+                      <img src={img[p.id]} alt="" className="size-9 rounded-md bg-black/30" />
+                      <div className="min-w-0 flex-1">
+                        <b className="text-[12px]">{H[p.id].n}</b>
+                        <WinBar v={p.win[1]} label="стало" color={H[p.id].c} />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {ver === '1.2' && tab === 'map' && (
+              <>
+                <Title>Ландшафт</Title>
+                <List items={['В этой теме изменений нет. Собственно «прилив» — это герои и их состояния, а не карта.']} />
+              </>
+            )}
+            {ver === '1.2' && tab === 'items' && (
+              <>
+                <Title>Сущности</Title>
+                <List items={['В этой теме изменений нет: капкан Рыси и пугало Кара — способности героев, а не предметы на карте.']} />
+              </>
+            )}
+            {ver === '1.2' && tab === 'balance' && (
+              <>
+                <Title>Новые состояния</Title>
+                <List
+                  items={[
+                    '«Мокрый» (Нерея): огонь гаснет, лёд замораживает с первого удара, «Шок» оглушает на 1,4 с и бьёт на +1 урона.',
+                    '«Щит» и «Стойкость» (Атлант): щит поглощает урон до нуля; стойкий герой не поддаётся отбросу, оглушению, сну, страху и замедлению.',
+                    '«Кровотечение» и «Добыча» (Рысь): 1 урона за каждые 4 м пути цели, у «добычи» — в 1,5 раза быстрее; невидимость не спасает.',
+                    '«Страх» и «Слепота» (Кар): напуганный бежит прочь от источника и не слушается стика; слепой стреляет и кастует мимо.',
+                    '«Яд» и «Хрупкость» (Мухомор): до 3 стаков яда, на трёх заражает здоровых врагов рядом; хрупкая цель получает урон ×1,5 и отброс ×1,4.',
+                    'Нерея в воде: скорость ×1,2 и перезарядка ×1,25 вместо обычных штрафов воды.',
+                  ]}
+                />
+              </>
+            )}
+            {ver === '1.2' && tab === 'heroes' && (
+              <>
+                <div className="mb-4 flex flex-wrap gap-1.5">
+                  {HERO_PATCH_12.map(p => (
+                    <button key={p.id} onClick={() => jump(p.id)} title={H[p.id].n} className="cursor-pointer rounded-lg border border-white/10 hover:border-ember">
+                      <img src={img[p.id]} alt={H[p.id].n} className="size-10" />
+                    </button>
+                  ))}
+                </div>
+                {HERO_PATCH_12.map(p => (
+                  <HeroCard key={p.id} p={p} img={img[p.id]} showAttack />
+                ))}
+              </>
+            )}
+            {ver === '1.2' && tab === 'anim' && (
+              <>
+                <Title>Характер в покое</Title>
+                <List
+                  items={[
+                    'Нерея парит, крутится и машет рукой.',
+                    'Атлант играет мускулами, тянется и топает.',
+                    'Рысь осматривается, разглядывает добычу и подпрыгивает.',
+                    'Кар трясётся, крутится и хохочет.',
+                    'Мухомор хохочет, подпрыгивает и кивает.',
+                  ]}
+                />
+              </>
+            )}
+            {ver === '1.2' && tab === 'fix' && (
+              <>
+                <Title>Исправления</Title>
+                <List items={['Исправлений в этом патче нет — только новые герои и их состояния.']} />
               </>
             )}
           </div>

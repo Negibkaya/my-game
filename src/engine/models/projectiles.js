@@ -1,6 +1,7 @@
 import { ball, gem, rbox, lathe, cap, cyl, spike, torus, tube, plate, feather, crystal, rock, hash, bake, inst } from './kit/model-kit.js';
 import { PI, range, LR, pc, pm } from './cache.js';
 import { NIM_PROJ } from './nimba/projectiles.js';
+import { TIDE_PROJ } from './tide-projectiles.js';
 
 // ---------- снаряды (летят в +Z) ----------
 export const PSPEC = {
@@ -451,6 +452,6 @@ export const PSPEC = {
 };
 export function projMesh(look, color) {
   const k = look + color;
-  pc[k] ??= bake((PSPEC[look] || NIM_PROJ[look] || PSPEC.orb)(color));
+  pc[k] ??= bake((PSPEC[look] || NIM_PROJ[look] || TIDE_PROJ[look] || PSPEC.orb)(color));
   return inst(pc[k], pm);
 }
