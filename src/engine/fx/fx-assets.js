@@ -17,12 +17,12 @@ export const G = {
   disc: new THREE.CircleGeometry(1, 48).rotateX(-PI / 2),
   ring: new THREE.RingGeometry(0.93, 1, 56).rotateX(-PI / 2),
   thick: new THREE.RingGeometry(0.72, 1, 56).rotateX(-PI / 2),
-  sph: new THREE.IcosahedronGeometry(1, 4),
+  sph: new THREE.IcosahedronGeometry(1, 2), // было detail 4 (5120 тр.): светящиеся шары не нуждаются в такой детализации
   plane: new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2),
   quad: new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2),
   cone: new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0),
   box: new THREE.BoxGeometry(1, 1, 1),
-  tor: new THREE.TorusGeometry(1, 0.06, 8, 56).rotateX(PI / 2),
+  tor: new THREE.TorusGeometry(1, 0.06, 6, 24).rotateX(PI / 2),
   link: new THREE.TorusGeometry(0.11, 0.032, 6, 14).scale(1, 1.5, 1).rotateX(PI / 2),
   crystal: new THREE.LatheGeometry(
     [

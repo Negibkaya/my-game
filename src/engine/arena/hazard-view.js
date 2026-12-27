@@ -88,9 +88,13 @@ export class HazardView {
     };
     grass.customProgramCacheKey = () => 'tallgrass';
     this.meshes.grass = new THREE.InstancedMesh(tuftGeo(), grass, n);
-    M.makeScale(0, 0, 0);
+    // инстансы кладутся плотно от нуля: скрытые экземпляры с нулевым масштабом всё равно
+    // гоняют вершины каждый кадр (у травы было 817×684 треугольников при ~15 живых кустах)
+    this.slot = { grass: new Int32Array(n).fill(-1), pad: new Int32Array(n).fill(-1) };
+    this.owner = { grass: new Int32Array(n), pad: new Int32Array(n) };
+    this.used = { grass: 0, pad: 0 };
     for (const m of Object.values(this.meshes)) {
-      for (let i = 0; i < n; i++) m.setMatrixAt(i, M);
+      m.count = 0;
       m.frustumCulled = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(m);
@@ -101,19 +105,41 @@ export class HazardView {
   put(t, x, y, z, s) {
     const type = s > 0 && !t.ice && this.meshes[t.hz] ? t.hz : null,
       prev = this.shown[t.i];
-    if (prev && prev !== type) {
-      this.meshes[prev].setMatrixAt(t.i, M.makeScale(0, 0, 0));
-      this.meshes[prev].instanceMatrix.needsUpdate = true;
-    }
+    if (prev && prev !== type) this.release(prev, t.i);
     this.shown[t.i] = type;
     if (!type) return;
     const m = this.meshes[type];
+    let slot = this.slot[type][t.i];
+    if (slot < 0) {
+      slot = this.used[type]++;
+      this.slot[type][t.i] = slot;
+      this.owner[type][slot] = t.i;
+      m.count = this.used[type];
+    }
     // трамплин повёрнут стрелкой на цель; кусты травы — случайно, чтобы не читалась сетка
     const pad = type === 'pad';
     Q.setFromEuler(E.set(t.rx, pad ? t.padAng || 0 : t.seed * 6.28, t.rz));
     M.compose(P.set(x, y + (pad ? 0.028 : 0), z), Q, S.set(1, pad ? 1 : 0.85 + t.seed * 0.3, 1));
-    m.setMatrixAt(t.i, M);
+    m.setMatrixAt(slot, M);
     m.instanceMatrix.needsUpdate = true;
+  }
+  /** Убрать инстанс плитки swap-remove: последний живой переезжает в освободившийся слот. */
+  release(type, ti) {
+    const slot = this.slot[type][ti];
+    if (slot < 0) return;
+    const m = this.meshes[type],
+      last = --this.used[type];
+    if (slot !== last) {
+      m.getMatrixAt(last, M);
+      m.setMatrixAt(slot, M);
+      const moved = this.owner[type][last];
+      this.slot[type][moved] = slot;
+      this.owner[type][slot] = moved;
+    }
+    m.setMatrixAt(last, M.makeScale(0, 0, 0));
+    m.count = this.used[type];
+    m.instanceMatrix.needsUpdate = true;
+    this.slot[type][ti] = -1;
   }
   update(dt) {
     this.time.value += dt;

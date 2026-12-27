@@ -6,7 +6,7 @@ import './online/handlers.js'; // обработчики сети
 import './menu-api.js'; // действия для React-меню
 import './render/camera.js';
 import { chat } from './chat/chat-bridge.js';
-import { resize, gfx, loading, renderer, cam } from './render/stage.js';
+import { resize, gfx, loading, renderer, cam, scene } from './render/stage.js';
 import { S } from './config/settings.js';
 import { input, ui, net, fx, NET } from './context.js';
 import { audio, setVolume } from '../engine/audio/audio.js';
@@ -34,6 +34,7 @@ loading.remove();
 requestAnimationFrame(tick);
 window.__g = {
   renderer,
+  scene,
   cam,
   startLab,
   startDemo,

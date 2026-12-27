@@ -50,7 +50,7 @@ export function part(geo, color, o = {}) {
 
 // ---------- формы ----------
 // детализация по размеру: мелочи (заклёпки, бусины) не тратят треугольники
-const lod = r => (r < 0.03 ? 7 : r < 0.07 ? 10 : r < 0.16 ? 13 : 18);
+const lod = r => (r < 0.03 ? 6 : r < 0.07 ? 8 : r < 0.16 ? 10 : 12);
 export const ball = (c, p, r, o = {}) => {
   const seg = o.seg || lod(typeof r === 'number' ? r : Math.max(...r));
   return part(new THREE.SphereGeometry(1, seg, Math.max(5, (seg * 0.7) | 0)), c, { ...o, p, s: r });
@@ -73,7 +73,7 @@ export const rbox = (c, w, h, d, p, o = {}) => {
 };
 // тело вращения. profile: [[радиус, y], ...] снизу вверх. o.pleat=[кол-во складок, глубина], o.jag=[зубцов, высота]
 export function lathe(c, profile, o = {}) {
-  const seg = o.seg || (o.pleat ? o.pleat[0] * 6 : 22);
+  const seg = o.seg || (o.pleat ? o.pleat[0] * 6 : 14);
   const g = new THREE.LatheGeometry(
     profile.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)),
     seg,
@@ -130,7 +130,7 @@ export function cap(c, a, b, r1, r2 = r1, o = {}) {
 }
 export function cyl(c, a, b, r1, r2 = r1, o = {}) {
   const { l, q, mid } = orient(a, b);
-  return part(new THREE.CylinderGeometry(r2, r1, l, o.seg || 14, 1, !!o.open), c, { ...o, p: mid, q });
+  return part(new THREE.CylinderGeometry(r2, r1, l, o.seg || 10, 1, !!o.open), c, { ...o, p: mid, q });
 }
 export function spike(c, a, b, r, o = {}) {
   const { l, q, mid } = orient(a, b);
@@ -140,7 +140,7 @@ export function spike(c, a, b, r, o = {}) {
 }
 export const torus = (c, R, r, p, o = {}) =>
   part(
-    new THREE.TorusGeometry(R, r, o.tseg || (r < 0.018 ? 5 : 7), o.seg || (R < 0.05 ? 12 : R < 0.13 ? 20 : 32), o.arc ?? Math.PI * 2),
+    new THREE.TorusGeometry(R, r, o.tseg || (r < 0.018 ? 5 : 6), o.seg || (R < 0.05 ? 10 : R < 0.13 ? 14 : 20), o.arc ?? Math.PI * 2),
     c,
     { ...o, p },
   );

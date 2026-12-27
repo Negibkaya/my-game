@@ -45,7 +45,8 @@ float th21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 vec2 th22(vec2 p){ float n = th21(p); return vec2(n, th21(p + n + 17.1)); }
 float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(th21(i), th21(i+vec2(1,0)), f.x), mix(th21(i+vec2(0,1)), th21(i+vec2(1,1)), f.x), f.y); }
-float tfbm(vec2 p){ float v = 0., a = .5; for(int i = 0; i < 4; i++){ v += a * tn(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= .5; } return v; }
+// 3 октавы вместо 4 и компенсация амплитуды: на интегрированной графике каждый tn на пиксель — это кадр
+float tfbm(vec2 p){ float v = 0., a = .5; for(int i = 0; i < 3; i++){ v += a * tn(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= .5; } return v * 1.07; }
 // шум прежней реализации (ground.js): фактура снега и льда перенесена как была,
 // иначе на том же входе tfbm даёт другую картинку
 float cn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -114,7 +115,7 @@ vec4 cellAt(vec2 h){
 vec3 terrain(vec2 p){
   gGlow = vec3(0.);
   const float SX = ${(HEX * Math.sqrt(3)).toFixed(5)}, SZ = ${(HEX * 1.5).toFixed(5)};
-  vec2 warp = (vec2(tn(p * 1.35), tn(p * 1.35 + 19.)) - .5) * .5 + (vec2(tn(p * 4.3), tn(p * 4.3 + 7.)) - .5) * .13;
+  vec2 warp = (vec2(tn(p * 1.35), tn(p * 1.35 + 19.)) - .5) * .56;
   vec3 col = vec3(0.); float W = 0.;
   float road = 0., water = 0., lava = 0., hot = 0., ice = 0., grass = 0.;
   for(int pass = 0; pass < 2 && W < 1e-4; pass++){
