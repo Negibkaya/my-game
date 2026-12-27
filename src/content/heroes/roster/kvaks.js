@@ -21,10 +21,10 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 2.9 },
-    Q: { dmg: 4, rad: 0.42, spd: 18 },
-    E: { dmg: 3, rad: 3.7 },
-    F: { dmg: 3, kb: 5, spd: 15 },
-    R: { dmg: 0.6, rad: 3.8, dur: 5 },
+    Q: { dmg: 3, rad: 0.42, spd: 18 },
+    E: { dmg: 2, rad: 3.7 },
+    F: { dmg: 2, kb: 5, spd: 15 },
+    R: { dmg: 1, rad: 3.8, dur: 5 },
   },
   kit: {
     A: {
@@ -45,7 +45,7 @@ export default {
     Q: {
       n: 'Якорь-крюк',
       i: 'hook',
-      cd: 10,
+      cd: 11,
       w: 0.3,
       act: ['throw', 0.65],
       s: 'chain',
@@ -64,7 +64,7 @@ export default {
           chain: 1,
           on: (t, p) => {
             const o = p.u;
-            if (!w.hit(o, t, { dmg: 4, ab: true, stun: 0.4 }) || t.dead) return;
+            if (!w.hit(o, t, { dmg: 3, ab: true, stun: 0.4 }) || t.dead) return;
             const dx = o.x - t.x,
               dz = o.z - t.z,
               d = D.hypot(dx, dz) || 1;
@@ -76,22 +76,22 @@ export default {
     E: {
       n: 'Глотка',
       i: 'tongue',
-      cd: 11,
+      cd: 12,
       w: 0.16,
       act: ['cast', 0.45],
       s: 'slurp',
       rng: 3.8,
-      d: 'Язык-хлыст: {dmg} урона и +3 HP за каждого задетого.',
+      d: 'Язык-хлыст: {dmg} урона и +2 HP за каждого задетого.',
       ai: { k: 'self', r: 3.3 },
       fn: (w, u, a) => {
         w.fx.beam(u.x, u.z, u.x + a.dx * 3.6, u.z + a.dz * 3.6, '#ff8fa8', 0.22, 0.2);
-        w.cone(u, { ...a, rng: 3.7, arc: 1.2, dmg: 3, ab: true, c: '#ff8fa8', each: () => w.heal(u, 3) });
+        w.cone(u, { ...a, rng: 3.7, arc: 1.2, dmg: 2, ab: true, c: '#ff8fa8', each: () => w.heal(u, 2) });
       },
     },
     F: {
       n: 'Плюх!',
       i: 'dash',
-      cd: 8,
+      cd: 9,
       w: 0.1,
       act: ['leap', 0.4],
       rng: 6,
@@ -105,7 +105,7 @@ export default {
           stop: 1,
           trail: '#9fe05a',
           on: t => {
-            w.hit(u, t, { dmg: 3, kb: 5, ab: true, dx: a.dx, dz: a.dz });
+            w.hit(u, t, { dmg: 2, kb: 5, ab: true, dx: a.dx, dz: a.dz });
             w.fx.boom(t.x, t.z, 1.2, '#9fe05a');
           },
         }),
@@ -117,7 +117,7 @@ export default {
       w: 0.2,
       act: ['raise', 0.6],
       rng: 3.8,
-      d: '{dur} с облака яда вокруг: −45% скорости, {dmg} урона каждые 0,5 с, способности бьют на 1 сильнее.',
+      d: '{dur} с облака яда вокруг: −45% скорости, {dmg} урона раз в секунду, способности бьют на 1 сильнее.',
       ai: { k: 'self', r: 3.6 },
       fn: (w, u) =>
         w.zone({
@@ -135,9 +135,9 @@ export default {
             t.rotT = 0.3;
             t.rotBy = u.own || u;
             t.rotA = (t.rotA || 0) + dt;
-            if (t.rotA > 0.5) {
+            if (t.rotA > 0.99) {
               t.rotA = 0;
-              w.hit(u, t, { dmg: 0.6, dot: 1, quiet: 1 });
+              w.hit(u, t, { dmg: 1, dot: 1, quiet: 1 });
             }
           },
         }),

@@ -18,10 +18,10 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.3, spd: 15 },
-    Q: { dmg: 4, rad: 2.1, dur: 0.5 },
+    Q: { dmg: 2, rad: 2.1, dur: 0.5 },
     E: { dmg: 1, rad: 0.9 },
-    F: { dmg: 3, rad: 0.7, spd: 12 },
-    R: { dmg: 6, rad: 4.2, dur: 0.8 },
+    F: { dmg: 2, rad: 0.7, spd: 12 },
+    R: { dmg: 5, rad: 4.2, dur: 0.8 },
   },
   kit: {
     A: {
@@ -44,7 +44,7 @@ export default {
     Q: {
       n: 'Морозный круг',
       i: 'snow',
-      cd: 8,
+      cd: 9,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'ice',
@@ -52,12 +52,12 @@ export default {
       pt: 1,
       d: 'Через {dur} с: {dmg} урона и «Заморозка». Замороженных повторно — оглушает.',
       ai: { k: 'area', delay: 0.65 },
-      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 4, frost: 3, kind: 'ice', each: () => (u.own || u).charge++ }),
+      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 2, frost: 3, kind: 'ice', each: () => (u.own || u).charge++ }),
     },
     E: {
       n: 'Ледяная тропа',
       i: 'bridge',
-      cd: 13,
+      cd: 14,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'ice',
@@ -78,7 +78,7 @@ export default {
     F: {
       n: 'Волна стужи',
       i: 'icewave',
-      cd: 11,
+      cd: 12,
       w: 0.12,
       act: ['throw', 0.45],
       s: 'ice',
@@ -97,9 +97,9 @@ export default {
           rng: 9.5,
           pierce: 1,
           thru: 1,
-          dmg: 3,
+          dmg: 2,
           on: (t, p) => {
-            w.hit(p.u, t, { dmg: 3, ab: true, frost: 3, dx: p.dx, dz: p.dz });
+            w.hit(p.u, t, { dmg: 2, ab: true, frost: 3, dx: p.dx, dz: p.dz });
             (u.own || u).charge++;
           },
           end: () => {
@@ -126,7 +126,7 @@ export default {
       d: 'Ледяной шторм радиусом {rad}: {dmg} урона, «Заморозка» и ледяная корка вместо дыр.',
       ai: { k: 'area', delay: 1.1 },
       fn: (w, u, a) =>
-        w.area({ u, x: a.x, z: a.z, r: 4.2, delay: 0.8, dmg: 6, frost: 4, kind: 'ice', done: () => w.arena.freeze(a.x, a.z, 3.8, 7) }),
+        w.area({ u, x: a.x, z: a.z, r: 4.2, delay: 0.8, dmg: 5, frost: 4, kind: 'ice', done: () => w.arena.freeze(a.x, a.z, 3.8, 7) }),
     },
   },
 };

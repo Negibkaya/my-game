@@ -20,10 +20,10 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.3, spd: 17 },
-    Q: { dmg: 4, rad: 1.85, dur: 0.5 },
+    Q: { dmg: 3, rad: 1.85, dur: 0.5 },
     E: {},
     F: { dmg: 2, rad: 2.2, kb: 2 },
-    R: { dmg: 1.5, rad: 2.8, dur: 3 },
+    R: { dmg: 1, rad: 2.8, dur: 3 },
   },
   kit: {
     A: {
@@ -41,19 +41,19 @@ export default {
     Q: {
       n: 'Удар молнии',
       i: 'storm',
-      cd: 8,
+      cd: 9,
       w: 0.15,
       act: ['raise', 0.5],
       rng: 9,
       pt: 1,
       d: 'Через {dur} с молния бьёт в точку: {dmg} урона, плитки трескаются.',
       ai: { k: 'area', delay: 0.65 },
-      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 1.85, delay: 0.5, dmg: 4, tile: 1, tr: 1, kind: 'bolt' }),
+      fn: (w, u, a) => w.area({ u, x: a.x, z: a.z, r: 1.85, delay: 0.5, dmg: 3, tile: 1, tr: 1, kind: 'bolt' }),
     },
     E: {
       n: 'Башня Tesla',
       i: 'tesla',
-      cd: 14,
+      cd: 15,
       w: 0.15,
       act: ['cast', 0.5],
       s: 'zap',
@@ -68,7 +68,7 @@ export default {
     F: {
       n: 'Гнев бури',
       i: 'sunburst',
-      cd: 13,
+      cd: 14,
       w: 0.06,
       act: ['leap', 0.4],
       rng: 7,
@@ -113,7 +113,7 @@ export default {
       act: ['raise', 0.7],
       s: 'zap',
       rng: 11,
-      d: 'Огромный шар плывёт по прицелу 3 с и жалит всех в радиусе {rad} ({dmg} урон каждые 0,65 с), а в конце взрывается: 3 урона, «Шок», трещины.',
+      d: 'Огромный шар плывёт по прицелу 3 с и жалит всех в радиусе {rad} ({dmg} урон каждые 0,55 с), а в конце взрывается: 3 урона, «Шок», трещины.',
       ai: { k: 'aim', sp: 5, rng: 8 },
       fn: (w, u, a) => {
         let q = 0.25;
@@ -129,11 +129,11 @@ export default {
             o.x += a.dx * 3.6 * dt;
             o.z += a.dz * 3.6 * dt;
             q += dt;
-            if (q < 0.65) return;
+            if (q < 0.55) return;
             q = 0;
             for (const t of w.foes(u))
               if (t.y < 1.6 && !t.falling && D.hypot(t.x - o.x, t.z - o.z) < o.r + 0.2) {
-                w.hit(u, t, { dmg: 1.5, quiet: 1 });
+                w.hit(u, t, { dmg: 1, quiet: 1 });
                 w.fx.bolt(o.x, 1.5, o.z, t.x, 1, t.z, '#9fe8ff', 0.09, 0.22);
                 w.fx.snd('zap', t.x, t.z);
               }

@@ -22,8 +22,8 @@ export default {
   base: {
     A: { dmg: 1, rad: 2.5, kb: 0.45 },
     Q: { dmg: 2, rad: 0.8, spd: 16 },
-    E: { dmg: 1.5, dur: 6 },
-    F: { dmg: 2, spd: 22 },
+    E: { dmg: 1, dur: 6 },
+    F: { dmg: 3, spd: 22 },
     R: { dmg: 3, rad: 3.2, dur: 7 },
   },
   kit: {
@@ -59,7 +59,7 @@ export default {
     Q: {
       n: 'Огненный серп',
       i: 'crescent',
-      cd: 8,
+      cd: 9,
       w: 0.12,
       act: ['slash', 0.42],
       s: 'fire',
@@ -86,7 +86,7 @@ export default {
     E: {
       n: 'Лисьи огни',
       i: 'foxfire',
-      cd: 11,
+      cd: 12,
       w: 0.1,
       act: ['raise', 0.4],
       s: 'fire',
@@ -134,7 +134,7 @@ export default {
               rng: 9,
               homing: 5,
               on: (t, p) => {
-                w.hit(p.u, t, { dmg: 1.5, ab: true });
+                w.hit(p.u, t, { dmg: 1, ab: true });
                 t.burn = 3.5;
               },
             });
@@ -145,7 +145,7 @@ export default {
     F: {
       n: 'Лисий рывок',
       i: 'dash',
-      cd: 9,
+      cd: 10,
       w: 0.05,
       act: ['leap', 0.3],
       rng: 5.5,
@@ -160,7 +160,7 @@ export default {
           trail: '#ff8a2f',
           on: t => {
             const b = t.burn > 0;
-            w.hit(u, t, { dmg: 2, ab: true, stun: b ? 0.8 : 0 });
+            w.hit(u, t, { dmg: 3, ab: true, stun: b ? 0.8 : 0 });
             if (b) (u.own || u).cd.F *= 0.5;
             t.burn = 3.5;
           },

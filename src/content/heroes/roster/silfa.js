@@ -20,8 +20,8 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.24, spd: 20, dur: 1.5 },
-    Q: { dmg: 5, rad: 0.5, spd: 27 },
-    E: { dmg: 1, rad: 0.8, kb: 4.2, spd: 15 },
+    Q: { dmg: 3, rad: 0.5, spd: 27 },
+    E: { dmg: 2, rad: 0.8, kb: 4.2, spd: 15 },
     F: { dmg: 1, rad: 2.9, kb: 4.5, dur: 2.5 },
     R: { dmg: 2, rad: 1.8, kb: 3.4, spd: 18, dur: 1.5 },
   },
@@ -54,12 +54,12 @@ export default {
     Q: {
       n: 'Натянутая тетива',
       i: 'bigarrow',
-      cd: 11,
+      cd: 12,
       w: 0.05,
       act: ['bow', 0.3],
       s: 'bow',
       rng: 16,
-      d: 'Стоя на месте, крутись мышью и выбирай цель, пока тянется тетива (до 1,4 с). Выстрел — повторным нажатием или сам. От 3 до {dmg} урона, пробивает всех.',
+      d: 'Стоя на месте, крутись мышью и выбирай цель, пока тянется тетива (до 1,4 с). Выстрел — повторным нажатием или сам. От 2 до {dmg} урона, пробивает всех.',
       ai: { k: 'aim', sp: 26, rng: 13, lead: 0.5 },
       fn: (w, u) => {
         if (u.own) return;
@@ -74,7 +74,7 @@ export default {
           u.face = D.atan2(a.dx, a.dz);
           u.act = { n: 'bow', t: 0.2, w: 0.2, d: 0.7 };
           w.fx.snd('bow', u.x, u.z);
-          w.proj({ u, dx: a.dx, dz: a.dz, look: 'bigarrow', sp: 24 + 6 * k, r: 0.35 + 0.2 * k, rng: 16, pierce: 1, dmg: 3 + 2 * k, h: { kb: 1.4 + 1.4 * k, ab: true } });
+          w.proj({ u, dx: a.dx, dz: a.dz, look: 'bigarrow', sp: 24 + 6 * k, r: 0.35 + 0.2 * k, rng: 16, pierce: 1, dmg: Math.round(2 + k), h: { kb: 1.4 + 1.4 * k, ab: true } });
           w.push(u, -a.dx, -a.dz, 0.4);
           w.fx.shake(0.1 + 0.2 * k, u.x, u.z);
         };
@@ -103,7 +103,7 @@ export default {
     E: {
       n: 'Порыв',
       i: 'wind',
-      cd: 12,
+      cd: 13,
       w: 0.12,
       act: ['cast', 0.42],
       s: 'wind',
@@ -121,14 +121,14 @@ export default {
           rng: 7.5,
           pierce: 1,
           eat: 1,
-          dmg: 1,
+          dmg: 2,
           h: { kb: 4.2, ab: true, stun: 0.25 },
         }),
     },
     F: {
       n: 'Вихрь',
       i: 'tornado',
-      cd: 12,
+      cd: 13,
       w: 0.06,
       act: ['spin', 0.5],
       s: 'wind',

@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { FaBalanceScale, FaBug, FaChevronDown, FaFlask, FaMountain, FaRunning, FaStar, FaUserNinja } from 'react-icons/fa';
-import { HEROES, BLINK } from '../../../content/heroes/index.js';
+import { HEROES } from '../../../content/heroes/index.js';
 import { icon } from '../../hud/icons.js';
 import { api, CloseButton, Dropdown, Item, Overlay, useGame } from '../components/kit';
-import { HERO_PATCH, type HeroPatch, type Tag } from '../patch/data';
+import { HERO_PATCH, HERO_PATCH_11, type HeroPatch, type Tag } from '../patch/data';
 import forestOld from '../../../assets/patch/forest_old.jpg';
 import forestNew from '../../../assets/patch/forest_new.jpg';
 import iceOld from '../../../assets/patch/ice_old.jpg';
@@ -19,16 +19,14 @@ import itemsNew from '../../../assets/patch/items_new.jpg';
 interface Ab {
   n: string;
   i: string;
-  cd: number;
 }
 interface Hero {
   n: string;
   c: string;
-  hp: number;
   kit: Record<string, Ab>;
 }
 const H = HEROES as unknown as Record<string, Hero>;
-const num = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
+const num2 = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
 
 const TAGS: Record<Tag, [string, string]> = {
   rework: ['Переработка', 'bg-[#8b5cf6]'],
@@ -37,7 +35,7 @@ const TAGS: Record<Tag, [string, string]> = {
   change: ['Изменения', 'bg-[#4b6bb5]'],
 };
 
-const VER = { '1.1': 'Чёткая картинка', '1.0': 'Без швов' } as const;
+const VER = { '1.1': 'Долгий бой', '1.0': 'Без швов' } as const;
 type Ver = keyof typeof VER;
 const VERS = Object.keys(VER) as Ver[]; // новый патч — первым в списке
 const SECTIONS = [
@@ -110,7 +108,7 @@ function WinBar({ v, label, color }: { v: number; label: string; color: string }
   );
 }
 
-function HeroCard({ p, img }: { p: HeroPatch; img: string }) {
+function HeroCard({ p, img, showAttack }: { p: HeroPatch; img: string; showAttack?: boolean }) {
   const h = H[p.id],
     [label, bg] = TAGS[p.tag];
   return (
@@ -129,7 +127,13 @@ function HeroCard({ p, img }: { p: HeroPatch; img: string }) {
           </div>
           <p className="mt-0.5 text-[12.5px] leading-snug text-mist">{p.note}</p>
           <p className="mt-1 text-[12px]">
-            HP <span className="text-mist line-through">40</span> → <b>{h.hp}</b>
+            HP{' '}
+            {p.hp[0] !== p.hp[1] && (
+              <>
+                <span className="text-mist line-through">{p.hp[0]}</span> →{' '}
+              </>
+            )}
+            <b>{p.hp[1]}</b>
           </p>
         </div>
         <div className="w-full space-y-1 sm:w-56">
@@ -138,12 +142,21 @@ function HeroCard({ p, img }: { p: HeroPatch; img: string }) {
         </div>
       </header>
       <div className="flex flex-wrap gap-1.5 px-3 pt-3">
-        {(['Q', 'E', 'F', 'R'] as const).map((k, i) => (
-          <span key={k} className="rounded bg-black/30 px-2 py-1 text-[11.5px] tabular-nums">
-            <b className="mr-1 text-gold">{k}</b>
-            <span className="text-mist line-through">{num(p.cd[i + 1])}</span> → <b>{num(h.kit[k].cd)} с</b>
-          </span>
-        ))}
+        {(['A', 'Q', 'E', 'F', 'R'] as const).map((k, i) => {
+          // в 1.0 кд тычки не выводился — показываем ЛКМ только там, где это часть патча
+          if (k === 'A' && !showAttack) return null;
+          return (
+            <span key={k} className="rounded bg-black/30 px-2 py-1 text-[11.5px] tabular-nums">
+              <b className="mr-1 text-gold">{k === 'A' ? 'ЛКМ' : k}</b>
+              {p.cd[i] !== p.now[i] && (
+                <>
+                  <span className="text-mist line-through">{num2(p.cd[i])}</span> →{' '}
+                </>
+              )}
+              <b>{num2(p.now[i])} с</b>
+            </span>
+          );
+        })}
       </div>
       <ul className="space-y-2 p-3">
         {p.changes.map(c => {
@@ -333,9 +346,7 @@ export default function PatchNotes() {
                 <List
                   items={[
                     'Дальность: ~3 гекса → 2 гекса, в падении — та же.',
-                    <>
-                      Перезарядка: 22 → {num((BLINK as { cd: number }).cd)} с: редкий «второй шанс».
-                    </>,
+                    'Перезарядка: 22 → 35 с: редкий «второй шанс».',
                   ]}
                 />
                 <Title>Темп</Title>
@@ -388,23 +399,118 @@ export default function PatchNotes() {
                 <Title>Коротко о патче</Title>
                 <List
                   items={[
-                    'Картинка больше не «мылится» после сворачивания окна или разового лага: сначала отключаются эффекты, разрешение не падает ниже 75%, качество восстанавливается само.',
+                    'Бои стали дольше: урон способностей снижен, обычные атаки реже. HP не накручивали.',
+                    'Обычные способности бьют на 2–4 целых урона. Дробных чисел у способностей больше нет.',
+                    'Отталкивание на низком HP смягчено: максимум ×1,5 вместо ×2,8.',
+                    'Остров шире на одно кольцо, но рушится быстрее.',
+                    'Картинка больше не «мылится» после сворачивания окна или разового лага.',
                     'Улучшена оптимизация: игра стала легче для слабых компьютеров.',
-                    'Минорный патч: баланс, герои и ландшафт без изменений. Полный обзор предыдущего патча — версией 1.0 выше.',
                   ]}
                 />
+                <Title sub="Симуляции ботов, FFA 2–6 игроков. Боты дерутся без передышки, живые игроки обычно выжидают, поэтому у людей бои должны быть ещё дольше.">
+                  Медиана раунда
+                </Title>
+                <div className="mb-5 grid gap-2 sm:grid-cols-3">
+                  {[
+                    ['Боты «Боец»', '41', '51'],
+                    ['Боты «Мастер»', '46', '56'],
+                    ['Командные бои', '39', '51'],
+                  ].map(([name, was, now]) => (
+                    <div key={name} className="card p-3 text-center">
+                      <p className="text-[12px] text-mist">{name}</p>
+                      <p className="mt-1 text-[20px] tabular-nums">
+                        <span className="text-mist line-through">{was}</span> → <b className="text-[#b8f5c4]">{now} с</b>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <Title sub="Доля побед относительно нормы (1,00). Боты «Боец», по 1500 раундов до и после.">Сила героев</Title>
+                <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                  {HERO_PATCH_11.map(p => (
+                    <button
+                      key={p.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1 text-left hover:bg-white/5"
+                      onClick={() => {
+                        go('heroes');
+                        setTimeout(() => jump(p.id), 50);
+                      }}
+                    >
+                      <img src={img[p.id]} alt="" className="size-9 rounded-md bg-black/30" />
+                      <div className="min-w-0 flex-1">
+                        <b className="text-[12px]">{H[p.id].n}</b>
+                        <WinBar v={p.win[0]} label="было" color="#8a84a0" />
+                        <WinBar v={p.win[1]} label="стало" color={H[p.id].c} />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {ver === '1.1' && tab === 'map' && (
+              <>
+                <Title>Остров</Title>
+                <List
+                  items={[
+                    'Все острова шире на одно кольцо гексов.',
+                    'Начало обвала раньше — с 30-й секунды, края осыпаются на 10% быстрее.',
+                    'Лава: 1,2 → 1 урона за тик. Огненные смерчи: 1,6 → 1.',
+                    'Ивенты: метеорит 6 → 4, молния 4 → 3, сосулька 3 → 2.',
+                  ]}
+                />
+              </>
+            )}
+            {ver === '1.1' && tab === 'items' && (
+              <>
+                <Title>Мина из ящика</Title>
+                <List items={['Урон 6 → 4. Отброс больше не растёт, когда HP мало.']} />
+                <Title>Деревья</Title>
+                <List items={['Дерево за сруб даёт 2 HP вместо 1.']} />
+              </>
+            )}
+            {ver === '1.1' && tab === 'balance' && (
+              <>
+                <Title>Отталкивание</Title>
+                <List
+                  items={[
+                    'Дальность отброса растёт при низком HP, но максимум ×1,5 (было почти ×2,8).',
+                    'Удары без своего отброса больше не толкают.',
+                  ]}
+                />
+                <Title>Обычные атаки</Title>
+                <List
+                  items={[
+                    'Перезарядка выросла: было 0,72–1,52 с, стало 1,14–1,48 с. Урон по-прежнему 1.',
+                    'Пауза после 4-го удара не изменилась.',
+                  ]}
+                />
+                <Title>Способности</Title>
+                <List items={['Урон снижен и округлён до целых. Ульты остались мощными.', 'Перезарядки Q, E, F: +1 с (теперь 9–15 с). Ульты без изменений.', '«Скачок»: дальность 2 → 3 гекса, в падении — 4.']} />
+              </>
+            )}
+            {ver === '1.1' && tab === 'heroes' && (
+              <>
+                <div className="mb-4 flex flex-wrap gap-1.5">
+                  {HERO_PATCH_11.map(p => (
+                    <button key={p.id} onClick={() => jump(p.id)} title={H[p.id].n} className="cursor-pointer rounded-lg border border-white/10 hover:border-ember">
+                      <img src={img[p.id]} alt={H[p.id].n} className="size-10" />
+                    </button>
+                  ))}
+                </div>
+                {HERO_PATCH_11.map(p => (
+                  <HeroCard key={p.id} p={p} img={img[p.id]} showAttack />
+                ))}
+              </>
+            )}
+            {ver === '1.1' && tab === 'anim' && (
+              <>
+                <Title>Анимации</Title>
+                <List items={['В этой теме изменений нет.']} />
               </>
             )}
             {ver === '1.1' && tab === 'fix' && (
               <>
                 <Title>Исправления</Title>
                 <List items={['Картинка больше не «мылится» после сворачивания окна или разового лага: было до 40% разрешения без возврата, стало не ниже 75%, качество восстанавливается само.']} />
-              </>
-            )}
-            {ver === '1.1' && tab !== 'main' && tab !== 'fix' && (
-              <>
-                <Title>Патч 1.1</Title>
-                <List items={['В этой теме изменений нет. Полный обзор — в патче 1.0, переключи версию выше.']} />
               </>
             )}
           </div>

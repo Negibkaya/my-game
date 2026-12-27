@@ -20,8 +20,8 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.42, spd: 16 },
-    Q: { dmg: 4, rad: 0.3, spd: 19 },
-    E: { dmg: 5, rad: 2.8 },
+    Q: { dmg: 2, rad: 0.3, spd: 19 },
+    E: { dmg: 2, rad: 2.8 },
     F: { spd: 0.3 },
     R: { dur: 4 },
   },
@@ -57,7 +57,7 @@ export default {
             w.hit(p.u, t, { dmg: 1, sil: o.invis > 0 ? 1.2 : 0 });
           },
           end: () => {
-            o.cd.A = 0.15;
+            o.cd.A = 0.6;
           },
         });
       },
@@ -65,12 +65,12 @@ export default {
     Q: {
       n: 'Веер кинжалов',
       i: 'daggers',
-      cd: 9,
+      cd: 10,
       w: 0.12,
       act: ['throw', 0.4],
       s: 'blade',
       rng: 9,
-      d: 'Три кинжала конусом 30°: первый по цели — {dmg} урона, каждый следующий +1,5. Замедляет на 35%.',
+      d: 'Три кинжала конусом 30°: первый по цели — {dmg} урона, каждый следующий +1. Замедляет на 35%.',
       ai: { k: 'aim', sp: 19 },
       fn: (w, u, a) => {
         const seen = new Set();
@@ -85,7 +85,7 @@ export default {
             on: (t, p) => {
               const first = !seen.has(t);
               seen.add(t);
-              w.hit(p.u, t, { dmg: first ? 4 : 1.5, ab: true, slow: [0.65, 1.5], dx: p.dx, dz: p.dz });
+              w.hit(p.u, t, { dmg: first ? 2 : 1, ab: true, slow: [0.65, 1.5], dx: p.dx, dz: p.dz });
             },
           });
       },
@@ -93,7 +93,7 @@ export default {
     E: {
       n: 'Веер клинков',
       i: 'fan',
-      cd: 10,
+      cd: 11,
       w: 0.1,
       act: ['spin', 0.5],
       s: 'blade',
@@ -101,14 +101,14 @@ export default {
       d: 'Удар вокруг себя: {dmg} урона.',
       ai: { k: 'self', r: 2.4 },
       fn: (w, u) => {
-        w.area({ u, x: u.x, z: u.z, r: 2.8, dmg: 5, boomFx: false });
+        w.area({ u, x: u.x, z: u.z, r: 2.8, dmg: 2, boomFx: false });
         w.fx.slash(u, u.face, 2.7, 6.28, '#b388ff');
       },
     },
     F: {
       n: 'Теневой прыжок',
       i: 'jump',
-      cd: 11,
+      cd: 12,
       w: 0.04,
       act: ['spin', 0.45],
       rng: 5.5,

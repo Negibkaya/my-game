@@ -21,10 +21,10 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.28, spd: 11 },
-    Q: { dmg: 4, rad: 0.5 },
+    Q: { dmg: 2, rad: 0.5 },
     E: {},
     F: { dmg: 2, rad: 2.7, kb: 4 },
-    R: { dmg: 1.2, rad: 0.55, dur: 2.4 },
+    R: { dmg: 1, rad: 0.55, dur: 2.4 },
   },
   kit: {
     A: {
@@ -43,7 +43,7 @@ export default {
     Q: {
       n: 'Лазер',
       i: 'laser',
-      cd: 12,
+      cd: 13,
       w: 0.22,
       act: ['cast', 0.45],
       s: 'laser',
@@ -53,13 +53,13 @@ export default {
       tele: [10, 0.35],
       fn: (w, u, a) => {
         w.fx.beam(u.x + a.dx * 0.5, u.z + a.dz * 0.5, u.x + a.dx * 10, u.z + a.dz * 10, '#ff5f4d', 0.22, 0.28);
-        w.line(u, u.x, u.z, a.dx, a.dz, 10, 0.5, { dmg: 4, disarm: 2 });
+        w.line(u, u.x, u.z, a.dx, a.dz, 10, 0.5, { dmg: 2, disarm: 2 });
       },
     },
     E: {
       n: 'Пара порталов',
       i: 'portal',
-      cd: 14,
+      cd: 15,
       w: 0.1,
       act: ['cast', 0.45],
       rng: 8,
@@ -80,7 +80,7 @@ export default {
     F: {
       n: 'Магнитный щит',
       i: 'shield',
-      cd: 9,
+      cd: 10,
       w: 0.02,
       act: ['raise', 0.4],
       s: 'reflect',
@@ -100,7 +100,7 @@ export default {
       act: ['cast', 0.6],
       s: 'laser',
       rng: 9,
-      d: '{dur} с непрерывного луча за курсором: {dmg} урон каждые 0,25 с, пол под ним плавится.',
+      d: '{dur} с непрерывного луча за курсором: {dmg} урон каждые 0,35 с, пол под ним плавится.',
       ai: { k: 'aim', sp: 40, rng: 7.5 },
       fn: (w, u) => {
         let ang = u.face,
@@ -120,9 +120,9 @@ export default {
               dz = D.cos(ang);
             v.update(dt, u.x, u.z, dx, dz, 9);
             acc += dt;
-            if (acc > 0.25) {
+            if (acc > 0.35) {
               acc = 0;
-              w.line(u, u.x, u.z, dx, dz, 9, 0.55, { dmg: 1.2, slow: [0.7, 0.4], quiet: 1 });
+              w.line(u, u.x, u.z, dx, dz, 9, 0.55, { dmg: 1, slow: [0.7, 0.4], quiet: 1 });
               w.arena.damageLine(u.x + dx * 6.8, u.z + dz * 6.8, dx, dz, 2, 0.5, 1);
             }
           },

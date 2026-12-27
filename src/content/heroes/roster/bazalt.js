@@ -19,9 +19,9 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 2.5, kb: 1.3 },
-    Q: { dmg: 4, rad: 0.75, kb: 4.6, spd: 13 },
-    E: { dmg: 3, rad: 4.6, kb: 4 },
-    F: { dmg: 3, rad: 2.3, spd: 0.55 },
+    Q: { dmg: 3, rad: 0.75, kb: 4.6, spd: 13 },
+    E: { dmg: 2, rad: 4.6, kb: 4 },
+    F: { dmg: 2, rad: 2.3, spd: 0.55 },
     R: { dmg: 4, rad: 4.6 },
   },
   kit: {
@@ -44,7 +44,7 @@ export default {
     Q: {
       n: 'Разлом',
       i: 'wave',
-      cd: 12,
+      cd: 13,
       w: 0.28,
       act: ['slam', 0.6],
       s: 'rock',
@@ -64,7 +64,7 @@ export default {
           sp: 13,
           rng: 8.5,
           pierce: 1,
-          dmg: 4,
+          dmg: 3,
           h: { kb: 4.6, ab: true },
           step: p => {
             if (p.go - (p.l || 0) > 0.8) {
@@ -78,18 +78,18 @@ export default {
     E: {
       n: 'Притяжение',
       i: 'pull',
-      cd: 11,
+      cd: 12,
       w: 0.25,
       act: ['raise', 0.55],
       rng: 4.6,
       d: 'Тянет к себе всех в радиусе {rad} и наносит {dmg} урона.',
       ai: { k: 'self', r: 4.4, min: 1.8 },
-      fn: (w, u) => w.area({ u, x: u.x, z: u.z, r: 4.6, dmg: 3, pull: 4, kind: 'pull' }),
+      fn: (w, u) => w.area({ u, x: u.x, z: u.z, r: 4.6, dmg: 2, pull: 4, kind: 'pull' }),
     },
     F: {
       n: 'Горный прыжок',
       i: 'jump',
-      cd: 9,
+      cd: 10,
       w: 0.12,
       act: ['leap', 0.7],
       rng: 7,
@@ -106,7 +106,7 @@ export default {
           d: 0.55,
           land: () => {
             u.act = { n: 'slam', t: 0.1, w: 0.1, d: 0.5 };
-            w.area({ u, x: u.x, z: u.z, r: 2.3, dmg: 3, stun: 0.9, tile: 1, tr: 1.1, kind: 'rock' });
+            w.area({ u, x: u.x, z: u.z, r: 2.3, dmg: 2, stun: 0.9, tile: 1, tr: 1.1, kind: 'rock' });
           },
         }),
     },

@@ -6,8 +6,8 @@ import { $, SL, pts, esc, num } from '../dom.js';
 import { COLORS } from '../../../shared/modes.js';
 import { EVENTS } from '../../../content/maps.js';
 import { set } from '../../../services/store/ui-store.js';
-import { kbScale } from '../../../core/world/knockback.js';
 import { ULT_AT } from '../../../core/world/world.js';
+import { kbScale } from '../../../core/world/knockback.js';
 
 /** Боевой HUD: плашки, лента убийств, баннеры. Подмешивается в UI.prototype. */
 export const battleMethods = {

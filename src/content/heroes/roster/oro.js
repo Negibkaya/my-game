@@ -20,10 +20,10 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.38, spd: 15 },
-    Q: { dmg: 7, rad: 2, kb: 1, dur: 0.9 },
+    Q: { dmg: 4, rad: 2, kb: 1, dur: 0.9 },
     E: { dmg: 2, rad: 0.5, spd: 13 },
     F: { dmg: 2, rad: 0.45, spd: 17 },
-    R: { dmg: 3, rad: 5, dur: 2.2 },
+    R: { dmg: 4, rad: 5, dur: 2.2 },
   },
   kit: {
     A: {
@@ -41,7 +41,7 @@ export default {
     Q: {
       n: 'Падающая звезда',
       i: 'meteor',
-      cd: 9,
+      cd: 10,
       w: 0.15,
       act: ['raise', 0.5],
       s: 'void',
@@ -51,18 +51,18 @@ export default {
       ai: { k: 'area', delay: 1.1 },
       fn: (w, u, a) => {
         w.fx.drop(a.x, a.z, 1, 'meteor', '#ff8a5c');
-        w.area({ u, x: a.x, z: a.z, r: 2, delay: 0.9, dmg: 7, kb: 1, tile: 1, kind: 'fire', c: '#ff8a5c' });
+        w.area({ u, x: a.x, z: a.z, r: 2, delay: 0.9, dmg: 4, kb: 1, tile: 1, kind: 'fire', c: '#ff8a5c' });
       },
     },
     E: {
       n: 'Невесомость',
       i: 'lift',
-      cd: 12,
+      cd: 13,
       w: 0.15,
       act: ['cast', 0.45],
       s: 'void',
       rng: 9,
-      d: 'Первый задетый враг взмывает в воздух на 1,1 с, а упав, получает {dmg*1.5} урона.',
+      d: 'Первый задетый враг взмывает в воздух на 1,1 с, а упав, получает ещё {dmg} урона.',
       ai: { k: 'aim', sp: 13 },
       fn: (w, u, a) =>
         w.proj({
@@ -77,7 +77,7 @@ export default {
             if (!w.hit(p.u, t, { dmg: 2, ab: true, stun: 1.1 }) || t.dead) return;
             t.lift = t.liftMax = 1.1;
             t.liftEnd = () => {
-              w.hit(p.u, t, { dmg: 3, ab: true });
+              w.hit(p.u, t, { dmg: 2, ab: true });
               w.fx.dust(t.x, t.z, 12);
             };
           },
@@ -86,7 +86,7 @@ export default {
     F: {
       n: 'Рокировка',
       i: 'swap',
-      cd: 11,
+      cd: 12,
       w: 0.1,
       act: ['thrust', 0.4],
       move: 1,
@@ -163,12 +163,12 @@ export default {
           },
           step: dt => {
             q += dt;
-            if (q > 0.6) {
+            if (q > 0.99) {
               q = 0;
-              for (const t of w.foes(u)) if (D.hypot(t.x - a.x, t.z - a.z) < 5) w.hit(u, t, { dmg: 0.5, dot: 1, quiet: 1 });
+              for (const t of w.foes(u)) if (D.hypot(t.x - a.x, t.z - a.z) < 5) w.hit(u, t, { dmg: 1, dot: 1, quiet: 1 });
             }
           },
-          end: () => w.area({ u, x: a.x, z: a.z, r: 2.4, dmg: 3, tile: 2, tr: 1.9, kind: 'void' }),
+          end: () => w.area({ u, x: a.x, z: a.z, r: 2.4, dmg: 4, tile: 2, tr: 1.9, kind: 'void' }),
         });
       },
     },

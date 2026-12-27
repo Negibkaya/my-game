@@ -20,7 +20,7 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.3, spd: 19, dur: 1.2 },
-    Q: { dmg: 2.5, rad: 0.55, spd: 15 },
+    Q: { dmg: 2, rad: 0.55, spd: 15 },
     E: { dmg: 1, rad: 2.7, kb: 4, dur: 1.5 },
     F: { dmg: 1, rad: 2.2, kb: 2.5, spd: 0.85 },
     R: { dmg: 2, rad: 3.4, kb: 3, dur: 3 },
@@ -56,12 +56,12 @@ export default {
     Q: {
       n: 'Веер жар-птицы',
       i: 'fan',
-      cd: 10,
+      cd: 11,
       w: 0.18,
       act: ['throw', 0.5],
       s: 'fire',
       rng: 8,
-      d: 'Три огненных гребня веером: первый по цели {dmg} урона, следующие по 0,5. Пробивают и поджигают.',
+      d: 'Три огненных гребня веером: первый по цели {dmg} урона, следующие по 1. Пробивают и поджигают.',
       ai: { k: 'aim', sp: 15 },
       fn: (w, u, a) => {
         const seen = new Set();
@@ -76,7 +76,7 @@ export default {
             pierce: 1,
             on: (t, p) => {
               const b = t.burn > 0;
-              w.hit(p.u, t, { dmg: seen.has(t) ? 0.5 : 2.5, ab: true, slow: b ? [0.6, 1] : null });
+              w.hit(p.u, t, { dmg: seen.has(t) ? 1 : 2, ab: true, slow: b ? [0.6, 1] : null });
               seen.add(t);
               t.burn = 3;
             },
@@ -102,7 +102,7 @@ export default {
     F: {
       n: 'Полёт',
       i: 'jump',
-      cd: 14,
+      cd: 15,
       w: 0.1,
       act: ['leap', 0.5],
       rng: 8,
@@ -122,7 +122,7 @@ export default {
       act: ['cast', 0.6],
       s: 'fire',
       rng: 0,
-      d: '{dur} с сидишь в яйце феникса: неуязвим, но неподвижен. Вылупляешься со вспышкой: {dmg} урона, оглушение 0,6 с вокруг и +5 HP.',
+      d: '{dur} с сидишь в яйце феникса: неуязвим, но неподвижен. Вылупляешься со вспышкой: {dmg} урона, оглушение 0,6 с вокруг и +3 HP.',
       ai: { k: 'self', r: 6 },
       fn: (w, u) => {
         if (u.own) return;
@@ -146,7 +146,7 @@ export default {
             if (u.eggT <= 0) return;
             u.eggT = 0;
             w.area({ u, x: u.x, z: u.z, r: 3.4, dmg: 2, stun: 0.6, kb: 3, kind: 'fire', c: '#ff9a3c' });
-            w.heal(u, 5);
+            w.heal(u, 3);
             w.fx.burst(u.x, 1.2, u.z, '#ffd76a', 18, { sp: 5, up: 3 });
           },
         });

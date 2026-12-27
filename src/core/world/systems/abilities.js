@@ -86,6 +86,7 @@ export const abilitiesMethods = {
           const d = hyp(t.x - o.x, t.z - o.z);
           h.kb = -Math.min(o.pull, Math.max(0, d - 1)) / KB.base; // притяжение не зависит от HP
         }
+        if (o.dmgFor) h.dmg = o.dmgFor(t);
         if (this.hit(o.u, t, h)) {
           n++;
           o.each?.(t);

@@ -21,9 +21,9 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 3, kb: 0.9 },
-    Q: { dmg: 2, rad: 0.4, kb: 0.8, spd: 8 },
-    E: { dmg: 3, rad: 2.1, dur: 2.4 },
-    F: { dmg: 3, kb: 3, spd: 16 },
+    Q: { dmg: 1, rad: 0.4, kb: 0.8, spd: 8 },
+    E: { dmg: 2, rad: 2.1, dur: 2.4 },
+    F: { dmg: 2, kb: 3, spd: 16 },
     R: { dmg: 5, rad: 1.25 },
   },
   kit: {
@@ -35,14 +35,29 @@ export default {
       act: ['slash', 0.56],
       s: 'swing',
       rng: 3,
-      d: 'Широкий взмах: {dmg} урон, +0,5 HP за каждого задетого.',
+      d: 'Широкий взмах: {dmg} урон, +1 HP за взмах, если задел врага.',
       ai: { k: 'melee' },
-      fn: (w, u, a) => w.cone(u, { ...a, rng: 3, arc: 2.2, dmg: 1, kb: 0.9, each: () => w.heal(u, 0.5) }),
+      fn: (w, u, a) => {
+        let healed = false;
+        w.cone(u, {
+          ...a,
+          rng: 3,
+          arc: 2.2,
+          dmg: 1,
+          kb: 0.9,
+          each: () => {
+            if (!healed) {
+              healed = true;
+              w.heal(u, 1);
+            }
+          },
+        });
+      },
     },
     Q: {
       n: 'Костяной отряд',
       i: 'skull',
-      cd: 9,
+      cd: 10,
       w: 0.22,
       act: ['raise', 0.55],
       s: 'bone',
@@ -63,7 +78,7 @@ export default {
             homing: 1.6,
             r: 0.4,
             rng: 10,
-            dmg: 2,
+            dmg: 1,
             h: { ab: true, slow: [0.6, 1.2], kb: 0.8 },
           });
       },
@@ -71,7 +86,7 @@ export default {
     E: {
       n: 'Костяная клетка',
       i: 'cage',
-      cd: 13,
+      cd: 14,
       w: 0.2,
       act: ['slam', 0.6],
       s: 'bone',
@@ -97,13 +112,13 @@ export default {
             kind: 'hands',
           });
         }
-        w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 3, kind: 'rock', c: '#6dffb4' });
+        w.area({ u, x: a.x, z: a.z, r: 2.1, delay: 0.5, dmg: 2, kind: 'rock', c: '#6dffb4' });
       },
     },
     F: {
       n: 'Таран',
       i: 'dash',
-      cd: 11,
+      cd: 12,
       w: 0.15,
       act: ['thrust', 0.4],
       rng: 6,
@@ -112,7 +127,7 @@ export default {
       d: 'Рывок с мечом наперевес: {dmg} урона и отброс всем на пути.',
       ai: { k: 'gap', line: 1 },
       fn: (w, u, a) =>
-        w.dash(u, { ...toPt(u, a, 16), trail: '#6dffb4', on: t => w.hit(u, t, { dmg: 3, kb: 3, ab: true, dx: a.dx, dz: a.dz }) }),
+        w.dash(u, { ...toPt(u, a, 16), trail: '#6dffb4', on: t => w.hit(u, t, { dmg: 2, kb: 3, ab: true, dx: a.dx, dz: a.dz }) }),
     },
     R: {
       n: 'Казнь',
@@ -123,7 +138,7 @@ export default {
       mv: 0,
       s: 'rock',
       rng: 10,
-      d: 'Рассекает остров: {dmg} урона + 1 за каждые 6 HP, которых врагу не хватает, оглушение 1,2 с. Каждая жертва лечит на 6.',
+      d: 'Рассекает остров: {dmg} урона + 1 за каждые 6 HP, которых врагу не хватает, оглушение 1,2 с. Каждая жертва лечит на 4.',
       ai: { k: 'aim', sp: 60, rng: 9, lead: 0.8 },
       tele: [10, 1.1],
       fn: (w, u, a) => {
@@ -133,7 +148,7 @@ export default {
           each: t => {
             const m = Math.min(5, Math.floor((t.max - t.hp) / 6));
             if (m > 0 && !t.dead) w.hit(u, t, { dmg: m, quiet: 1 });
-            w.heal(u, 6);
+            w.heal(u, 4);
           },
         });
         w.arena.damageLine(u.x + a.dx * 1.6, u.z + a.dz * 1.6, a.dx, a.dz, 9, 0.62, 2);

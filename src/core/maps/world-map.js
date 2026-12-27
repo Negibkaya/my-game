@@ -56,7 +56,7 @@ export const mapMethods = {
       if (!(u.lavaT > 0) && u.invuln <= 0) {
         u.lavaT = 0.5;
         u.burn = Math.max(u.burn, 2);
-        this.envDamage(u, 1.2, 'lava');
+        this.envDamage(u, 1, 'lava');
         this.fx.burst(u.x, 0.3, u.z, '#ff7a2a', 9, { sp: 2, up: 3 });
         this.fx.snd('fire', u.x, u.z);
       }
@@ -189,9 +189,9 @@ export const mapMethods = {
         if (!this.foes(u).some(o => D.hypot(o.x - u.x, o.z - u.z) < 5.5)) u.invis = Math.max(u.invis, 0.12);
       }
     } else if (e.id === 'roots') this.every_(e, dt, 1.0, () => this.rootStrike());
-    else if (e.id === 'icicles') this.every_(e, dt, 0.36, () => this.skyStrike({ kind: 'icicle', r: 1.15, delay: 1, dmg: 3, frost: 2.2, crack: 1 }, 0.45));
-    else if (e.id === 'meteors') this.every_(e, dt, 0.62, () => this.skyStrike({ kind: 'meteor', r: 1.5, delay: 1.3, dmg: 6, kb: 2.2, crack: 1, leave: 'lava' }, 0.45));
-    else if (e.id === 'storm') this.every_(e, dt, 0.55, () => this.skyStrike({ kind: 'bolt', r: 1.2, delay: 0.95, dmg: 4, stun: 0.6 }, 0.55));
+    else if (e.id === 'icicles') this.every_(e, dt, 0.36, () => this.skyStrike({ kind: 'icicle', r: 1.15, delay: 1, dmg: 2, frost: 2.2, crack: 1 }, 0.45));
+    else if (e.id === 'meteors') this.every_(e, dt, 0.62, () => this.skyStrike({ kind: 'meteor', r: 1.5, delay: 1.3, dmg: 4, kb: 2.2, crack: 1, leave: 'lava' }, 0.45));
+    else if (e.id === 'storm') this.every_(e, dt, 0.55, () => this.skyStrike({ kind: 'bolt', r: 1.2, delay: 0.95, dmg: 3, stun: 0.6 }, 0.55));
     else if (e.id === 'eruption') {
       if (e.t > 4.5 && !e.wave2) {
         e.wave2 = 1;
@@ -344,7 +344,7 @@ export const mapMethods = {
         if (d < 1.25 && !(u.lavaT > 0) && u.invuln <= 0) {
           u.lavaT = 0.55;
           u.burn = Math.max(u.burn, 2);
-          this.envDamage(u, 1.6, 'lava');
+          this.envDamage(u, 1, 'lava');
         }
       }
     }

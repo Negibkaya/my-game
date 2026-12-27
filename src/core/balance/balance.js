@@ -11,7 +11,7 @@ import { SPEED } from '../world/constants.js';
 
 export const SLOTS = ['A', 'Q', 'E', 'F', 'R'];
 export const CFG = {
-  arena: { tileHp: 2, shrinkStart: 40, shrinkSpeed: 1, warnDelay: 1.9, ringsAdd: 0, propHp: 3, treeHp: 5, crateHp: 2 },
+  arena: { tileHp: 2, shrinkStart: 30, shrinkSpeed: 1.1, warnDelay: 1.9, ringsAdd: 1, propHp: 3, treeHp: 5, crateHp: 2 },
   runes: { hp: 10, heal: 50, doubleT: 12, first: 35, every: 45 },
   mul: {}, // [heroId][slot] -> {dmg, rad, kb, spd, dur} множители на способность, по умолчанию все 1
 };
@@ -167,7 +167,7 @@ export function balanceToText(balIn) {
     kv = o => Object.keys(o).map(k => `${k}=${num(o[k])}`).join(' ');
   const lines = [
     '# Баланс «Обвал»: отдай этот файл агенту — он перенесёт значения в код.',
-    '# cd обычной атаки (A) уже с учётом общего темпа ×1,9; в файлах героев значение до умножения.',
+    '# cd обычной атаки (A) уже с учётом общего темпа (0,65 + 1,3×кд, потолок 1,48 с); в файлах героев значение до умножения.',
     '# dmg/rad/kb/spd/dur — абсолютные значения; spd прыжков — секунды полёта, не скорость.',
     '',
     `[blink] cd=${num(B.blinkCd)}`,

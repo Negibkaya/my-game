@@ -63,7 +63,7 @@ const kitMasks = {
     lg: 2,
     n: 'Смена лица',
     i: 'ncycle',
-    cd: 8,
+    cd: 9,
     w: 0.06,
     act: ['nMask', 0.5],
     s: 'cast',
@@ -73,12 +73,12 @@ const kitMasks = {
     fn: (w, u) => {
       const m = (u.mood = ((u.mood | 0) + 1) % 4),
         base = { u, x: u.x, z: u.z, boomFx: false, kind: 'nimpulse' };
-      if (m === 0) w.area({ ...base, r: 2.3, dmg: 0.5, kb: 3.5 });
+      if (m === 0) w.area({ ...base, r: 2.3, dmg: 1, kb: 3.5 });
       else if (m === 1) {
         w.haste(u, 1.35, 2);
-        w.heal(u, 2);
-      } else if (m === 2) w.area({ ...base, r: 2.4, dmg: 3, kb: 1 });
-      else w.area({ ...base, r: 2.7, dmg: 0.5, slow: [0.5, 1.6] });
+        w.heal(u, 1);
+      } else if (m === 2) w.area({ ...base, r: 2.4, dmg: 2, kb: 1 });
+      else w.area({ ...base, r: 2.7, dmg: 1, slow: [0.5, 1.6] });
       w.fx.nimMood(u, m);
     },
   },
@@ -86,7 +86,7 @@ const kitMasks = {
     lg: 3,
     n: 'Колыбельная',
     i: 'nlull',
-    cd: 13,
+    cd: 14,
     w: 0.22,
     act: ['nLull', 0.7],
     s: 'slurp',
@@ -114,7 +114,7 @@ const kitMasks = {
   F: {
     n: 'Теневой шаг',
     i: 'nfeint',
-    cd: 12,
+    cd: 13,
     w: 0.15,
     act: ['nFeint', 0.5],
     s: 'blink',
@@ -141,12 +141,12 @@ const kitMasks = {
           done = true;
           z.t = 0;
           const base = { u, x: sx, z: sz, r: z.r, boomFx: false, kind: 'nimpulse' };
-          if (m === 0) w.area({ ...base, dmg: 3, kb: 1.4 });
+          if (m === 0) w.area({ ...base, dmg: 2, kb: 1.4 });
           else if (m === 1) {
             const n = w.foes(u).filter(t => !t.dead && t.y < 1.6 && hyp(t.x - sx, t.z - sz) < z.r + 0.7).length;
-            w.area({ ...base, dmg: 0.5 });
-            if (n) w.heal(u, 2.5);
-          } else if (m === 2) w.area({ ...base, dmg: 5, kb: 2.2 });
+            w.area({ ...base, dmg: 1 });
+            if (n) w.heal(u, 2);
+          } else if (m === 2) w.area({ ...base, dmg: 3, kb: 2.2 });
           else w.area({ ...base, dmg: 1, slow: [0.55, 1.6] });
           w.fx.nimBurst(sx, 0.9, sz, MOODS[m].c, 18, 3.4, 0.13, 0.5);
         },
@@ -193,9 +193,9 @@ export const NIM_HEROES = {
     },
     base: {
       A: { dmg: 1, rad: 0.32, spd: 17 },
-      Q: { dmg: 3, rad: 2.4, kb: 3.5 },
+      Q: { dmg: 2, rad: 2.4, kb: 3.5 },
       E: { dmg: 2, rad: 4.2 },
-      F: { dmg: 3, rad: 0.95, kb: 1.4, spd: 20, dur: 3 },
+      F: { dmg: 2, rad: 0.95, kb: 1.4, spd: 20, dur: 3 },
       R: { dmg: 4, rad: 4.8, dur: 3 },
     },
     kit: kitMasks,

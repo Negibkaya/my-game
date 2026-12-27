@@ -1,7 +1,7 @@
 import { HEROES } from '../../../content/heroes/index.js';
 import { hyp } from '../math.js';
 import { KD } from '../constants.js';
-import { KB, kbDistance } from '../knockback.js';
+import { kbDistance } from '../knockback.js';
 
 /** Статусы, урон, лечение, смерть. Подмешивается в World.prototype. */
 export const statusesMethods = {
@@ -85,9 +85,7 @@ export const statusesMethods = {
       t.lastT = this.time;
     }
     this.apply(t, o, s);
-    // у удара без своего отброса всё равно есть лёгкий толчок: на полном HP почти незаметен, на низком — уже сталкивает с края
-    let kb = o.kb;
-    if (kb == null && d > 0 && !o.dot && !o.pull && !o.quiet && !t.dash && !t.leap) kb = Math.min(KB.nudgeMax, KB.nudge * d);
+    const kb = o.kb;
     if (kb) {
       let dx = o.dx,
         dz = o.dz;

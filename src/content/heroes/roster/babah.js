@@ -20,16 +20,16 @@ export default {
   },
   base: {
     A: { dmg: 1, rad: 0.22, spd: 18 },
-    Q: { dmg: 3, rad: 1.6, kb: 2.6, dur: 0.45 },
-    E: { dmg: 4.5, rad: 1.8, spd: 9 },
-    F: { dmg: 2, rad: 2.1, kb: 4, spd: 0.55 },
-    R: { dmg: 9, rad: 3.8, kb: 5.5 },
+    Q: { dmg: 2, rad: 1.6, kb: 2.6, dur: 0.45 },
+    E: { dmg: 2, rad: 1.8, spd: 9 },
+    F: { dmg: 1, rad: 2.1, kb: 4, spd: 0.55 },
+    R: { dmg: 7, rad: 3.8, kb: 5.5 },
   },
   kit: {
     A: {
       n: 'Картечь',
       i: 'pellets',
-      cd: 0.55,
+      cd: 0.65,
       w: 0.12,
       act: ['aimhold', 0.4],
       s: 'gun',
@@ -37,7 +37,7 @@ export default {
       d: 'Три дробины веером — каждая по {dmg} урона. Короткая дистанция.',
       ai: { k: 'aim', sp: 18, rng: 6 },
       fn: (w, u, a) => {
-        for (const s of [-0.17, 0, 0.17])
+        for (const s of [-0.24, 0, 0.24])
           w.proj({
             u,
             ...rot(a.dx, a.dz, s),
@@ -55,29 +55,43 @@ export default {
     Q: {
       n: 'Три петарды',
       i: 'bomb',
-      cd: 9,
+      cd: 10,
       w: 0.18,
       act: ['throw', 0.5],
       s: 'throw',
       rng: 8,
       pt: 1,
-      d: 'Цепочка из трёх бомб: каждая {dmg} урона и отброс.',
+      d: 'Цепочка из трёх бомб: первая по цели — {dmg} урона, следующие по 1. Отброс.',
       ai: { k: 'area', delay: 0.7 },
       fn: (w, u, a) => {
+        const dealt = new Set();
         for (let i = 0; i < 3; i++) {
           const d = Math.max(1.5, a.d - 1.6 + i * 1.6),
             x = u.x + a.dx * d,
             z = u.z + a.dz * d,
             T = 0.45 + i * 0.14;
           w.fx.lob(u.x, u.z, x, z, T, 'bomb', '#ffb13c');
-          w.area({ u, x, z, r: 1.6, delay: T, dmg: 3, kb: 2.6, tile: i === 1 ? 1 : 0, tr: 0.8, kind: 'fire' });
+          w.area({
+            u,
+            x,
+            z,
+            r: 1.6,
+            delay: T,
+            dmg: 2,
+            dmgFor: t => (dealt.has(t) ? 1 : 2), // первая петарда по цели — 2, следующие по 1
+            kb: 2.6,
+            tile: i === 1 ? 1 : 0,
+            tr: 0.8,
+            kind: 'fire',
+            each: t => dealt.add(t),
+          });
         }
       },
     },
     E: {
       n: 'Ракета-дура',
       i: 'rocket',
-      cd: 12,
+      cd: 13,
       w: 0.22,
       act: ['aimhold', 0.55],
       s: 'rocket',
@@ -95,13 +109,13 @@ export default {
           r: 0.3,
           rng: 13,
           on: () => {},
-          end: p => w.area({ u: p.u, x: p.x, z: p.z, r: 1.8, dmg: 4.5, stun: 0.8, tile: 1, tr: 1.1, kind: 'fire' }),
+          end: p => w.area({ u: p.u, x: p.x, z: p.z, r: 1.8, dmg: 2, stun: 0.8, tile: 1, tr: 1.1, kind: 'fire' }),
         }),
     },
     F: {
       n: 'Ракетный прыжок',
       i: 'jump',
-      cd: 12,
+      cd: 13,
       w: 0.06,
       act: ['leap', 0.5],
       rng: 6.5,
@@ -111,7 +125,7 @@ export default {
       d: 'Взрыв под ногами ({dmg} урона, отброс) швыряет тебя к курсору.',
       ai: { k: 'move', near: 1 },
       fn: (w, u, a) => {
-        w.area({ u, x: u.x, z: u.z, r: 2.1, dmg: 2, kb: 4, tile: 1, tr: 0.9, kind: 'fire' });
+        w.area({ u, x: u.x, z: u.z, r: 2.1, dmg: 1, kb: 4, tile: 1, tr: 0.9, kind: 'fire' });
         w.leap(u, { x: a.x, z: a.z, h: 2.8, d: 0.55 });
       },
     },
@@ -136,7 +150,7 @@ export default {
           z,
           r: 3.8,
           delay: 1.8,
-          dmg: 9,
+          dmg: 7,
           kb: 5.5,
           tile: 2,
           tr: 2.1,
@@ -149,7 +163,7 @@ export default {
                 px = x + D.sin(g) * 4.2,
                 pz = z + D.cos(g) * 4.2;
               w.fx.lob(x, z, px, pz, 0.6, 'bomb', '#ffb13c');
-              w.area({ u, x: px, z: pz, r: 1.4, delay: 0.6, dmg: 2, kb: 2, tile: 1, tr: 0.8, kind: 'fire' });
+              w.area({ u, x: px, z: pz, r: 1.4, delay: 0.6, dmg: 1, kb: 2, tile: 1, tr: 0.8, kind: 'fire' });
             }
           },
         });
