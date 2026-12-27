@@ -9,6 +9,8 @@ import {
   pmBase,
   LEAPDUR,
   spellDesc,
+  balanceToText,
+  balanceFromText,
 } from '../../../core/balance/balance.js';
 import { esc } from '../dom.js';
 
@@ -52,14 +54,14 @@ export const adminMethods = {
       );
     }).join('');
     const c = this
-      .open(`<div class="adm-head"><div><h2>Админ-панель</h2><p class="adm-sub">Баланс, который кнопка «Сохранить» сделает базовым для следующих игр (в онлайне — для всех игроков). У каждой способности показаны только параметры, которые на неё реально влияют, а описание под ней живёт от значений полей.</p></div><button class="adm-x closeadm" aria-label="Закрыть">✕</button></div>
+      .open(`<div class="adm-head"><div><h2>Админ-панель</h2><p class="adm-sub">Правки применяются только у тебя до перезапуска игры; в онлайне не применяются и никому не рассылаются. Нужен постоянный результат — скачай .txt и отдай агенту в код. У каждой способности показаны только параметры, которые на неё реально влияют, а описание под ней живёт от значений полей.</p></div><button class="adm-x closeadm" aria-label="Закрыть">✕</button></div>
       <label class="adm-find"><input id="admfind" type="search" placeholder="Найти героя или способность…" autocomplete="off"></label>
       <div class="adm-scroll">
       <section class="adm-card"><h3 class="adm-sec">Поле</h3><div class="adm-grid">${F('arena.ringsAdd', 'Круги: ± к базе', B.arena.ringsAdd, 1)}${F('arena.shrinkSpeed', 'Скорость распада ×', B.arena.shrinkSpeed)}${F('arena.shrinkStart', 'Распад через (с)', B.arena.shrinkStart)}${F('arena.warnDelay', 'Задержка обрушения плитки (с)', B.arena.warnDelay)}${F('arena.tileHp', 'HP плитки', B.arena.tileHp, 1)}${F('arena.propHp', 'HP декора / пропсов', B.arena.propHp, 1)}${F('arena.treeHp', 'HP дерева', B.arena.treeHp, 1)}${F('arena.crateHp', 'HP ящика (атак)', B.arena.crateHp, 1)}</div></section>
       <section class="adm-card"><h3 class="adm-sec">Руны в центре поля</h3><div class="adm-grid">${F('runes.hp', 'HP руны', B.runes.hp, 1)}${F('runes.heal', 'Лечение руны (+HP)', B.runes.heal, 1)}${F('runes.doubleT', 'Двойной урон руны (с)', B.runes.doubleT)}${F('runes.first', 'Первая руна через (с)', B.runes.first, 1)}${F('runes.every', 'Руны каждые (с)', B.runes.every, 1)}${F('blinkCd', 'Скачок (B): КД (с)', B.blinkCd)}</div></section>
       <h3 class="adm-sec adm-heroes">Персонажи</h3>${heroHtml}
       </div>
-      <div class="adm-foot"><div id="admstat"></div><div class="adm-foot-btns"><button class="sec reset">Сбросить к исходному</button><button class="sec closeadm">Закрыть</button><button class="go save">Сохранить</button></div></div>`);
+      <div class="adm-foot"><div id="admstat"></div><div class="adm-foot-btns"><button class="sec export">Скачать .txt</button><button class="sec import">Загрузить .txt</button><input type="file" class="importfile" accept=".txt" hidden><button class="sec reset">Сбросить к исходному</button><button class="sec closeadm">Закрыть</button><button class="go save">Сохранить</button></div></div>`);
     c.querySelector('.box').classList.add('wide');
     const stat = c.querySelector('#admstat');
     const collect = () => {
@@ -78,8 +80,10 @@ export const adminMethods = {
       return sanitizeBalance(o);
     };
     c.querySelector('.save').onclick = () => {
-      this.on.saveBalance?.(collect());
-      stat.textContent = 'Сохранено как базовый баланс — применится со следующего раунда (в онлайне разошлётся всем игрокам).';
+      stat.textContent =
+        this.on.saveBalance?.(collect()) === false
+          ? 'В онлайне правки не применяются: там баланс только из кода.'
+          : 'Применено локально до перезапуска игры. Экспорт .txt — для постоянного переноса в код.';
     };
     c.addEventListener('input', () => {
       const d = collect();
@@ -90,6 +94,22 @@ export const adminMethods = {
     }); // описание спелла живёт за значениями полей
     c.querySelector('.reset').onclick = () => {
       this.admin(defaultBalance());
+    };
+    c.querySelector('.export').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([balanceToText(collect())], { type: 'text/plain' }));
+      a.download = 'balance.txt';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+    const impFile = c.querySelector('.importfile');
+    c.querySelector('.import').onclick = () => impFile.click();
+    impFile.onchange = async () => {
+      try {
+        this.admin(balanceFromText(await impFile.files[0].text()));
+      } catch {
+        stat.textContent = 'Не удалось прочитать файл баланса.';
+      }
     };
     c.querySelectorAll('.closeadm').forEach(b => (b.onclick = () => this.close()));
     const find = c.querySelector('#admfind');

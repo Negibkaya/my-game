@@ -1,11 +1,13 @@
-// Базовый баланс игры: то, что правит админ-панель (ник Negibkiy) и что кнопка
-// «Сохранить» делает базовым для всех следующих игр. Применяется к HEROES/BLINK
-// (hp, скорость, кд/замах/дальность способностей) и к CFG (поле, руны, множители на способность).
-// Цифры внутри fn способностей в heroes.js не трогаем: урон/радиус/отброс/скорость/
+// Баланс игры: код — единственный источник правды (дефолты при старте). Админ-панель
+// правит живой баланс сеанса до перезапуска; постоянного сохранения кнопкой «Сохранить» больше нет —
+// правки уезжают в код через экспорт .txt (balanceToText/balanceFromText ниже).
+// Применяется к HEROES/BLINK (hp, скорость, кд/замах/дальность) и к CFG (поле, руны, множители на слот).
+// Цифры внутри fn способностей не трогаем из админки: урон/радиус/отброс/скорость/
 // длительность правятся множителями на слот (CFG.mul) — world.js применяет их в примитивах.
 // ВНИМАНИЕ: этот модуль импортируется из цикла heroes<->world, поэтому HEROES
 // здесь нельзя читать на верхнем уровне — только лениво, после загрузки модулей.
 import { HEROES, HERO_IDS, BLINK } from '../../content/heroes/index.js';
+import { SPEED } from '../world/constants.js';
 
 export const SLOTS = ['A', 'Q', 'E', 'F', 'R'];
 export const CFG = {
@@ -156,4 +158,86 @@ export function applyBalance(inp) {
   Object.assign(CFG.runes, b.runes);
   CFG.mul = clone(Object.fromEntries(HERO_IDS.map(id => [id, b.heroes[id].mul])));
   return b;
+}
+
+// Экспорт/импорт баланса текстом: файл отдают агенту, он переносит значения в код; код — источник правды.
+export function balanceToText(balIn) {
+  const B = sanitizeBalance(balIn),
+    num = v => +(+v).toFixed(3),
+    kv = o => Object.keys(o).map(k => `${k}=${num(o[k])}`).join(' ');
+  const lines = [
+    '# Баланс «Обвал»: отдай этот файл агенту — он перенесёт значения в код.',
+    '# cd обычной атаки (A) уже с учётом общего темпа ×1,9; в файлах героев значение до умножения.',
+    '# dmg/rad/kb/spd/dur — абсолютные значения; spd прыжков — секунды полёта, не скорость.',
+    '',
+    `[blink] cd=${num(B.blinkCd)}`,
+    '',
+    '[arena]',
+    kv(B.arena),
+    '',
+    '[runes]',
+    kv(B.runes),
+    '',
+  ];
+  for (const id of HERO_IDS) {
+    const s = B.heroes[id];
+    lines.push(`[${id}] hp=${num(s.hp)} speed=${num(SPEED * s.speed)}`);
+    for (const k of SLOTS) {
+      const p = [`${k} cd=${num(s.cd[k])} w=${num(s.w[k])}`];
+      if (HEROES[id].kit[k].pt) p.push(`rng=${num(s.rng[k])}`);
+      for (const mk of pmRelevant(id, k)) {
+        const bs = pmBase(id, k, mk),
+          leap = mk === 'spd' && LEAPDUR.has(id + '.' + k);
+        p.push(`${mk}=${num(leap ? bs / s.mul[k][mk] : bs * s.mul[k][mk])}`);
+      }
+      lines.push(p.join(' '));
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+export function balanceFromText(text) {
+  const o = { heroes: {} };
+  let sec = null,
+    hero = null;
+  const kv = line => Object.fromEntries([...line.matchAll(/(\w+)=(-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const head = line.match(/^\[(\w+)\]/);
+    if (head) {
+      sec = head[1];
+      hero = null;
+      if (!['blink', 'arena', 'runes'].includes(sec)) {
+        hero = o.heroes[sec] ??= { mul: {}, cd: {}, w: {}, rng: {} };
+        const v = kv(line.slice(head[0].length));
+        if (v.hp != null) hero.hp = v.hp;
+        if (v.speed != null) hero.speed = v.speed / SPEED;
+        continue;
+      }
+      // у blink/arena/runes значения могут стоять на той же строке, что и заголовок — обрабатываем ниже
+    }
+    const v = kv(line);
+    if (sec === 'blink') o.blinkCd = v.cd;
+    else if (sec === 'arena' || sec === 'runes') o[sec] = { ...o[sec], ...v };
+    else if (hero) {
+      if (v.hp != null || v.speed != null) {
+        if (v.hp != null) hero.hp = v.hp;
+        if (v.speed != null) hero.speed = v.speed / SPEED;
+        continue;
+      }
+      const k = line[0];
+      if (!SLOTS.includes(k)) continue;
+      hero.cd[k] = v.cd;
+      hero.w[k] = v.w;
+      if (v.rng != null) hero.rng[k] = v.rng;
+      for (const mk of ['dmg', 'rad', 'kb', 'spd', 'dur']) {
+        if (v[mk] == null) continue;
+        const bs = pmBase(sec, k, mk),
+          leap = mk === 'spd' && LEAPDUR.has(sec + '.' + k);
+        (hero.mul[k] ??= {})[mk] = leap ? bs / v[mk] : v[mk] / bs;
+      }
+    }
+  }
+  return sanitizeBalance(o);
 }

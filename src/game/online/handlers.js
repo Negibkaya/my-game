@@ -6,7 +6,7 @@ import { set, toast, getState } from '../../services/store/ui-store.js';
 import { leaveOnline, enterOnline, lobbyBackdrop } from './connection.js';
 import { snd } from '../../engine/audio/audio.js';
 import { unpack } from '../../shared/protocol.js';
-import { S, applyPendingBalance, balStore } from '../config/settings.js';
+import { S, applyPendingBalance } from '../config/settings.js';
 import { show, showcase } from '../scenes/showcase.js';
 import { startRound } from '../match/round.js';
 import { applyBalance, sanitizeBalance } from '../../core/balance/balance.js';
@@ -116,9 +116,10 @@ net.onMsg = m => {
   }
 };
 ui.on.saveBalance = bal => {
-  const b = applyBalance(sanitizeBalance(bal));
-  balStore.set(b);
+  // Админка — локальный тест владельца: в онлайне не применяем и не рассылаем (в матче у всех только кодовые дефолты с сервера, иначе lockstep разойдётся)
+  if (net.online) return false;
+  applyBalance(sanitizeBalance(bal));
   session.pendingBalance = null;
-  if (net.online) net.send({ t: 'setBalance', balance: b });
   snd('go');
+  return true;
 };

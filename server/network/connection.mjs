@@ -3,12 +3,10 @@ import { clients, rooms, queueOf } from '../state/registry.mjs';
 import { send, wss } from './transport.mjs';
 import { HERO_IDS } from '../../src/content/heroes/index.js';
 import { PROTO } from '../../src/shared/protocol.js';
-import { sanitizeBalance } from '../../src/core/balance/balance.js';
 import { MODES, cleanScoring, cleanSettings, startProblem } from '../../src/shared/modes.js';
 import { RESULT_MS } from '../config.mjs';
 import { state } from '../state/mutable.mjs';
-import { saveBalanceFile } from '../state/balance-store.mjs';
-import { isAdminName, cleanName } from '../utils.mjs';
+import { cleanName } from '../utils.mjs';
 import { broadcastRoom, makeRoom, addMember, seatAction, changeSettings, leaveRoom } from '../rooms/room.mjs';
 import { heroLocked, allReady, turnColor, advanceDraft, beginPick, endPick } from '../rooms/draft.mjs';
 import { onInput, flush, checkHash } from '../match/match-clock.mjs';
@@ -157,14 +155,7 @@ wss.on('connection', ws => {
       } else if (m.t === 'leave') {
         leaveRoom(c);
       } else if (m.t === 'setBalance') {
-        // админ-панель: тот же гейт, что и в клиенте, — ник Negibkiy
-        if (!isAdminName(c.name)) {
-          send(c, { t: 'error', msg: 'Админ-панель доступна только для ника Negibkiy.' });
-          return;
-        }
-        state.serverBalance = sanitizeBalance(m.balance);
-        saveBalanceFile();
-        for (const x of clients.values()) send(x, { t: 'balance', balance: state.serverBalance });
+        // баланс из админки не принимается и не рассылается: в онлайне у всех только кодовые дефолты (welcome/draft)
       }
     } catch (e) {
       console.error('handler error', e);
