@@ -38,14 +38,15 @@ export const shapesMethods = {
       m.material.uniforms.k.value = k;
     });
   },
-  ring(x, z, r, c, d = 0.4, from = 0.2, y = 0.12, geo = G.thick) {
-    const m = new THREE.Mesh(geo, glow(c, 1.5));
+  ring(x, z, r, c, d = 0.4, from = 0.2, y = 0.12) {
+    // рваная энергетическая кромка вместо сплошного плоского бублика
+    const m = new THREE.Mesh(G.quad, waveMat(c));
     m.position.set(x, y, z);
+    m.scale.set(r * 1.1, 1, r * 1.1);
+    m.rotation.y = R() * TAU;
+    m.renderOrder = 3;
     this.tw(m, d, k => {
-      const e = 1 - (1 - k) ** 3,
-        s = r * (from + (1 - from) * e);
-      m.scale.set(s, 1, s);
-      m.material.opacity = (1 - k) * 0.75;
+      m.material.uniforms.k.value = from * 0.5 + k * (1 - from * 0.5);
     });
   },
   pillar(x, z, r, c, d = 0.4, h = 7) {

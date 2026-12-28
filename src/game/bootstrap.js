@@ -1,6 +1,7 @@
 import '../content/heroes/index.js';
 import '../engine/fx/nimba-fx.js';
 import '../engine/fx/tide-fx.js'; // зоны, взрывы и опоры героев «Прилива»
+import '../engine/fx/signature-fx.js'; // почерк героев: удары, попадания, касты, взрывы
 import './match/round.js'; // подписки fx.on.*
 import './input/controls.js'; // подписки ввода и HUD
 import './online/handlers.js'; // обработчики сети

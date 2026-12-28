@@ -909,8 +909,10 @@ export function shader(frag, uniforms = {}, o = {}) {
 export const waveMat = c =>
   shader(
     `vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.y,p.x); float e=1.-pow(1.-k,3.);
-  float n=fbm(vec3(cos(a)*5.,sin(a)*5.,k*3.)); float d=e*.92-r+(n-.5)*.14; float w=smoothstep(-.035,.0,d)*smoothstep(.32*(1.-k)+.05,.0,d);
-  float inner=smoothstep(e*.9,0.,r)*.12*(1.-k)*step(r,e); float al=(w*(.6+n*.8)+inner)*(1.-k); gl_FragColor=vec4(mix(c,vec3(1.4),w*w*w*(1.-k)*.5),al*.9);`,
+  float n=fbm(vec3(cos(a)*7.,sin(a)*7.,k*3.)); float d=e*.92-r+(n-.5)*.055;
+  float rim=smoothstep(-.012,.0,d)*smoothstep(.05*(1.-k)+.012,.0,d);
+  float tail=smoothstep(.0,.02,d)*smoothstep(.26*(1.-k)+.03,.02,d)*smoothstep(.45,.75,fbm(vec3(a*14.,r*3.,k*2.)));
+  float al=(rim*(.45+n*.75)+tail*.5)*(1.-k*k); gl_FragColor=vec4(mix(c,vec3(1.5),rim*(1.-k)*.6),al);`,
     { c: col(c, 1) },
   );
 // огненный шар с растворением

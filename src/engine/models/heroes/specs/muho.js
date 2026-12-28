@@ -1,7 +1,7 @@
 /** 3D-модель героя «muho»: круглолицый знахарь в огромной красной шляпке-мухоморе. */
 import { PI, range, LR, ball, lathe, cap, cyl, spike, torus, hoop, fist, bracer, armSeg, skirt, beadEyes } from '../../kit/hero-kit.js';
 import { legs } from '../parts.js';
-import { STAFF } from './tide-holds.js';
+import { STAFF } from './holds.js';
 
 // ================= МУХОМОР =================
 export default () => ({

@@ -1,7 +1,7 @@
 /** 3D-модель героя «nerea»: парящая владычица приливов с трезубцем и водяными шарами на орбите. */
 import { PI, range, LR, GOLD, gold, ball, gem, lathe, cyl, spike, torus, hoop, beadEyes, fist, armSeg, skirt, capeSeg } from '../../kit/hero-kit.js';
 import { pad } from '../parts.js';
-import { STAFF } from './tide-holds.js';
+import { STAFF } from './holds.js';
 
 // ================= НЕРЕЯ =================
 export default () => ({

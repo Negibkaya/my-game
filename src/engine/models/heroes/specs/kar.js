@@ -1,7 +1,7 @@
 /** 3D-модель героя «kar»: пугало с тыквой вместо головы, косой и двумя воронами на орбите. */
 import { PI, range, LR, GOLD, gold, ball, rbox, lathe, cap, cyl, spike, torus, tube, hoop, fist, glowEyes } from '../../kit/hero-kit.js';
 import { legs } from '../parts.js';
-import { BIG } from './tide-holds.js';
+import { SCYTHE } from './holds.js';
 
 // ================= КАР =================
 export default () => ({
@@ -117,6 +117,6 @@ export default () => ({
       { g: 1.4 },
     ),
   ],
-  hold: BIG,
+  hold: SCYTHE,
   rest: { alz: 0.2, ell: -0.5 },
 });

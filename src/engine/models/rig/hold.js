@@ -2,6 +2,7 @@
 // Поэтому кисти всегда лежат на рукояти — в покое, на бегу и во время ударов.
 import * as THREE from 'three';
 import { bake, inst, cyl } from '../kit/model-kit.js';
+import { timeline } from '../anim/timeline.js';
 
 const V = () => new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0),
@@ -18,9 +19,6 @@ const S = V(),
 const M4 = new THREE.Matrix4(),
   QU = new THREE.Quaternion(),
   QF = new THREE.Quaternion();
-const outCubic = k => 1 - (1 - k) ** 3;
-const outBack = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const stringCache = {};
 
 // ориентация кости: -Y вдоль dir, локальная X остаётся «вбок», чтобы наплечники не проворачивались
@@ -42,6 +40,8 @@ export class Hold {
     this.weapon.rotation.order = 'YXZ';
     this.weapon.scale.setScalar(s.weaponScale || 1);
     this.cur = [...h.idle];
+    this.goal = [...h.idle];
+    this.base = [...h.idle];
     if (s.string) {
       const key = rig.id;
       stringCache[key] ??= bake([cyl(s.string.color, [0, 0, 0], [0, 1, 0], 0.006, 0.006, { g: 1.4, seg: 4 })]);
@@ -61,36 +61,55 @@ export class Hold {
   // целевая поза для текущего состояния
   target(st) {
     const h = this.h,
-      idle = h.idle,
-      a = st.act;
+      a = st.act,
+      run = this.rig.run,
+      out = this.goal,
+      base = this.base;
+    // стойка ↔ бег
+    for (let i = 0; i < 8; i++) base[i] = h.idle[i] + ((h.run || h.idle)[i] - h.idle[i]) * run;
     this.draw = 0;
-    if (st.dead) return mix(idle, [idle[0] - 0.05, idle[1] - 0.06, idle[2], 0.5, idle[4], idle[5], 1, 0], 1);
-    if (st.fall || st.lift) return h.fall || [-0.48, 0.5, 0.1, -1.3, -0.4, 0.2, 1, 0];
-    if (st.win) return h.win || [-0.46, 0.56 + Math.abs(Math.sin(this.rig.t * 5)) * 0.06, 0.14, -1.45, 0, 0, 1, 0];
+    this.phase = null;
+    const fixed = p => {
+      for (let i = 0; i < 8; i++) out[i] = p[i];
+      return out;
+    };
+    if (st.dead) return fixed([h.idle[0] - 0.05, h.idle[1] - 0.08, h.idle[2], 0.6, h.idle[4], h.idle[5], 1, 0]);
+    if (st.fall || st.lift) return fixed(h.fall || [-0.52, 0.5, 0.1, -1.3, -0.4, 0.2, 1, 0]);
+    if (st.win) return fixed(h.win || [-0.5, 0.64 + Math.abs(Math.sin(this.rig.t * 5)) * 0.06, 0.16, -1.5, 0, 0, 1, 0]);
     const A = a && h.acts[a.n];
-    if (!A) return idle;
-    const k = a.w > 0 ? outCubic(Math.min(1, a.t / a.w)) : 1,
-      s = a.t < a.w ? 0 : Math.min(1, (a.t - a.w) / Math.max(0.01, a.d - a.w));
-    const hit = s <= 0 ? 0 : outBack(Math.min(1, s / 0.3)),
-      back = s < 0.55 ? 0 : (s - 0.55) / 0.45,
-      sm = back * back * (3 - 2 * back);
-    const out = mix(mix(mix(idle, A[0], k), A[1], hit), idle, sm);
-    if (a.n === 'bow') this.draw = s <= 0 ? k : 0;
+    if (!A) {
+      // общие действия без своих ключей: вращение — оружие вытянуто в сторону
+      if (a && a.n === 'spin') return fixed([-0.56, 0.32, 0.14, 0.05, -1.5, -1.5, 1, 0]);
+      return fixed(base);
+    }
+    const W = timeline(a),
+      [p0, p1] = A,
+      p2 = A[2];
+    this.phase = W.phase;
+    for (let i = 0; i < 8; i++) {
+      const c = p2 ? p2[i] : p1[i] + (p1[i] - p0[i]) * (i < 6 ? 0.14 : 0);
+      out[i] = base[i] * W.i + p0[i] * W.a + p1[i] * W.b + c * W.c;
+    }
+    // дуга удара: рука не должна срезать путь сквозь торс и голову
+    const bow = W.phase === 'strike' || W.phase === 'follow' ? Math.sin(W.k * Math.PI) : 0;
+    out[2] += bow * 0.07;
+    if (a.n === 'bow') this.draw = W.phase === 'windup' || W.phase === 'strike' ? Math.min(1, a.t / Math.max(0.01, a.w)) : 0;
     return out;
   }
   update(dt, st) {
     const rig = this.rig,
-      J = rig.J,
       goal = this.target(st),
       c = this.cur;
-    const f = 1 - Math.exp(-dt * (st.act ? 30 : 12));
+    // во время удара следуем кривой почти без инерции, иначе смягчаем переходы
+    const f = 1 - Math.exp(-dt * (this.phase ? (this.phase === 'windup' || this.phase === 'recover' ? 26 : 70) : 13));
     for (let i = 0; i < 8; i++) c[i] += (goal[i] - c[i]) * f;
     // покачивание в такт шагам и дыханию
     const run = rig.run,
-      bob = Math.sin(rig.ph * 2) * 0.022 * run + Math.sin(rig.t * 2.1) * 0.008;
+      bob = Math.cos(rig.ph * 2) * 0.026 * run + Math.sin(rig.t * 2.1) * 0.01 * (1 - run);
     const w = this.weapon;
-    w.position.set(c[0], c[1] + bob, c[2] + Math.sin(rig.ph) * 0.025 * run);
-    w.rotation.set(c[3] + Math.sin(rig.ph * 2) * 0.05 * run, c[4], c[5]);
+    const lz = rig.J.bz;
+    w.position.set(c[0], c[1] + bob, c[2] + Math.sin(rig.ph) * 0.06 * run + lz * 0.15);
+    w.rotation.set(c[3] + Math.sin(rig.ph * 2) * 0.05 * run + Math.sin(rig.t * 2.1 + 0.6) * 0.018, c[4] + Math.sin(rig.ph) * 0.09 * run, c[5]);
     if (this.strings) this.updateString(st);
     w.updateMatrix();
     const sp = rig.spec,
@@ -99,7 +118,7 @@ export class Hold {
     const clamp = v => Math.max(0, Math.min(1, v));
     if (this.h.R) this.reach(rig.armR, rig.elR, rig.handR, this.grip(this.h.R, this.draw), clamp(c[6]), -1, al, fl);
     else this.restore(rig.elR, rig.handR, al, fl);
-    if (this.h.L) this.reach(rig.armL, rig.elL, rig.handL, this.grip(this.h.L), clamp(c[7]), 1, al, fl);
+    if (this.h.L && c[7] > 0.01) this.reach(rig.armL, rig.elL, rig.handL, this.grip(this.h.L), clamp(c[7]), 1, al, fl);
     else this.restore(rig.elL, rig.handL, al, fl);
     // правая рука тянет тетиву: у лука нет постоянной точки хвата
     if (!this.h.R && this.strings && c[6] > 0.01)

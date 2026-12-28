@@ -42,6 +42,39 @@ F.nimCubes = function (n, dur, color, step) {
     m.opacity = Math.min(1, (1 - k) * 2.5);
   });
 };
+// буква Z сна: фиолетовая, с тонкой чёрной обводкой (текстура одна на всех, рисуется лениво)
+let zTex;
+F.zzz = function (u) {
+  if (this.quiet || !u) return;
+  zTex ??= (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.font = '900 196px "Dela Gothic One", system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#0b0b12';
+    g.lineWidth = 13;
+    g.strokeText('Z', 128, 138);
+    const gr = g.createLinearGradient(0, 40, 0, 220);
+    gr.addColorStop(0, '#c9a7ff');
+    gr.addColorStop(1, '#7a4bff');
+    g.fillStyle = gr;
+    g.fillText('Z', 128, 138);
+    return new THREE.CanvasTexture(c);
+  })();
+  const m = new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, opacity: 0 });
+  const sp = new THREE.Sprite(m);
+  sp.renderOrder = 6;
+  this.tw(sp, 1.1, k => {
+    sp.position.set(u.x + 0.35 + k * 0.55, u.y + 2.05 + k * 1.15, u.z);
+    const s = (0.4 + k * 0.45) * 0.9;
+    sp.scale.set(s, s, 1);
+    m.rotation = -0.12 + k * 0.18;
+    m.opacity = Math.sin(Math.min(1, k * 1.15) * PI);
+  });
+};
 F.nimBurst = function (x, y, z, c, n = 14, sp = 3, size = 0.13, dur = 0.7) {
   this.nimCubes(n, dur, c, (i, k, p, [a, b, d]) => {
     const an = a * TAU,

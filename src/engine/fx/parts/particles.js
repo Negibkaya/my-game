@@ -38,8 +38,9 @@ export const particlesMethods = {
   flash(x, y, z, c, sz = 1.6, l = 0.16) {
     if (this.quiet) return;
     const q = Math.min(sz, 3.2);
-    this.p(x, y, z, { c, k: 1, tex: T.glow, sz: q, l, a: 0.6 });
-    this.p(x, y, z, { c: '#ffffff', k: 1.15, tex: T.star, sz: q * 0.62, l: l * 1.2, rot: R() * TAU });
+    // мягкое свечение и короткое белое ядро: без одинаковой «звёздочки» на каждом событии
+    this.p(x, y, z, { c, k: 1, tex: T.glow, sz: q, l, a: 0.55 });
+    this.p(x, y, z, { c: '#ffffff', k: 1.1, tex: T.glow, sz: q * 0.34, l: l * 0.6 });
   },
   themed(hero, x, y, z, n = 8, o = {}) {
     const th = THEME[hero];

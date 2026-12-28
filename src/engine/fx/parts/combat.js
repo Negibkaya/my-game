@@ -99,13 +99,13 @@ export const combatMethods = {
     );
     const rune = new THREE.Mesh(
       G.quad,
-      new THREE.MeshBasicMaterial({
-        map: runeTex(th.sides, th.glyph, th.star),
-        color: C(foe ? '#ff6a4a' : c, 1),
-        transparent: true,
-        depthWrite: false,
-        opacity: 0,
-      }),
+      shader(
+        `vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.y,p.x)/6.28318; if(r>1.||r<.84) discard;
+         float seg=step(.5,fract(a*sides*3.-t*.5)); float tick=step(.9,fract(a*sides*12.))*smoothstep(.84,.9,r);
+         float al=(seg*smoothstep(.9,.93,r)*smoothstep(.97,.95,r)+tick*.7)*o; gl_FragColor=vec4(c,al);`,
+        { c: C(foe ? '#ff6a4a' : c, 1.1), sides: th.sides },
+        { add: !foe },
+      ),
     );
     rim.scale.set(r, 1, r);
     base.scale.set(r, 1, r);
@@ -117,8 +117,8 @@ export const combatMethods = {
     return this.tw(g, Tm + 0.02, (k, q, dt) => {
       fill.material.uniforms.k.value = k;
       fill.material.uniforms.t.value += dt || 0;
-      rune.material.opacity = Math.min(1, k * 4) * (0.45 + k * 0.5);
-      rune.rotation.y += (dt || 0) * (1 + k * 3);
+      rune.material.uniforms.o.value = Math.min(1, k * 4) * (0.45 + k * 0.5);
+      rune.material.uniforms.t.value += dt || 0;
       if (R() < 0.5 && !this.quiet) {
         const a = R() * TAU;
         this.p(x + Math.cos(a) * r, 0.15, z + Math.sin(a) * r, { c: cc, tex: T.dot, sz: 0.2, l: 0.5, vy: 1.5 + R() * 2 });

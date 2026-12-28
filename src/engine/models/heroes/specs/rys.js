@@ -1,7 +1,7 @@
 /** 3D-модель героя «rys»: охотница-рысь в капюшоне с кисточками на ушах и арбалетом. */
 import { PI, range, LR, ball, rbox, lathe, cap, cyl, spike, torus, tube, hoop, fist, bracer, armSeg, glowEyes, hood, capeSeg } from '../../kit/hero-kit.js';
 import { legs, pad } from '../parts.js';
-import { STAFF } from './tide-holds.js';
+import { CROSSBOW } from './holds.js';
 
 // ================= РЫСЬ =================
 export default () => ({
@@ -107,6 +107,6 @@ export default () => ({
     spike('#cfd6e4', [0, 0.045, 0.18], [0, 0.045, 0.62], 0.025, { m: 1 }),
     ball('#9fe05a', [0, 0.06, 0.05], 0.03, { g: 1.3 }),
   ],
-  hold: STAFF,
+  hold: CROSSBOW,
   rest: { alz: 0.3, ell: -0.4 },
 });

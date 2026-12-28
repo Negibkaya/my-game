@@ -28,7 +28,7 @@ export default function MainMenu() {
               <FaGraduationCap className="text-[18px] text-mist" /> Тренировочное лобби
             </button>
             <button className={ghost} data-a="patch" onClick={() => api.openPatch()}>
-              <FaScroll className="text-[18px] text-gold" /> Патчноут 1.2
+              <FaScroll className="text-[18px] text-gold" /> Патчноут 1.3
               <span className="ml-auto rounded bg-ember px-1.5 py-0.5 text-[10px] font-bold text-white">NEW</span>
             </button>
             {admin && (

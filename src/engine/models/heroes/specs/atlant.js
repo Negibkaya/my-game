@@ -1,7 +1,7 @@
 /** 3D-модель героя «atlant»: бронзовый титан с молотом, синим ядром и каменными наплечниками. */
 import { PI, range, LR, GOLD, gold, ball, gem, rbox, lathe, cap, cyl, torus, hoop, fist, bracer, skirt, spike, rock, glowEyes } from '../../kit/hero-kit.js';
 import { legs } from '../parts.js';
-import { BIG } from './tide-holds.js';
+import { GREAT } from './holds.js';
 
 // ================= АТЛАНТ =================
 export default () => ({
@@ -70,6 +70,6 @@ export default () => ({
     ...LR.map(s => rbox('#e0a43c', 0.08, 0.38, 0.38, [s * 0.3, 0, 1.05], { round: 0.03, m: 1 })),
     gem('#8ec5ff', [0, 0.18, 1.05], [0.07, 0.04, 0.12], { g: 1.4 }),
   ],
-  hold: BIG,
+  hold: GREAT,
   rest: { alz: 0.2, ell: -0.5 },
 });

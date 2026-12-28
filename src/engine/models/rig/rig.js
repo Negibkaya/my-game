@@ -4,11 +4,11 @@ import { bake, inst, makeMats } from '../kit/model-kit.js';
 import { SPEC } from '../heroes/index.js';
 import { Hold } from './hold.js';
 import { Life } from './life.js';
+import { timeline } from '../anim/timeline.js';
 
 const PI = Math.PI;
-const outCubic = k => 1 - (1 - k) ** 3;
-const outBack = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
-const smooth = k => k * k * (3 - 2 * k);
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const BOOT = 0.31; // подошва ниже колена
 
 const cache = {};
 function baked(id) {
@@ -78,8 +78,10 @@ export class Rig {
     else if (b.weapon) this.handR.add(inst(b.weapon, M));
     if (b.off) this.handL.add(inst(b.off, M));
     if (b.thigh) {
+      this.hips = pivot(this.root, 0, 0, 0);
+      this.tl = tl;
       const leg = (i, side) => {
-        const a = pivot(this.root, side * hx, hip - 0.02, 0, inst(b.thigh[i], M));
+        const a = pivot(this.hips, side * hx, hip - 0.02, 0, inst(b.thigh[i], M));
         return [a, pivot(a, 0, -tl, 0, inst(b.shin[i], M))];
       };
       [this.legR, this.knR] = leg(0, -1);
@@ -155,7 +157,14 @@ export class Rig {
       spin: 0,
       rx: 0,
       rz: 0,
+      bz: 0,
+      lry: 0,
     };
+    this.legYaw = 0;
+    this.dirSign = 1;
+    this.lastSpeed = 0;
+    this.accel = 0;
+    this.combo = 0;
     this.t = Math.random() * 9;
     this.run = 0;
     this.ph = 0;
@@ -169,25 +178,43 @@ export class Rig {
     this.lift = 0;
     this.life = new Life(id);
   }
-  // st: {face, speed, act:{n,t,w,d,alt}, stun, fall, air, dash, frozen, dead, win, lift, hurt}
+  // st: {face, speed, mdir, act:{n,t,w,d,alt}, stun, fall, air, dash, frozen, dead, win, lift, hurt}
   pose(dt, st = {}) {
     const J = this.J,
       R = this.spec.rest || {};
     this.t += dt;
     const t = this.t;
     if (st.frozen) return;
-    const sp = st.speed || 0;
-    this.run += ((sp > 0.4 ? 1 : 0) - this.run) * Math.min(1, dt * 10);
+    const sp = st.speed || 0,
+      big = this.spec.big,
+      float = this.spec.kind === 'float',
+      step = Math.min(dt, 0.033);
+    this.run += ((sp > 0.4 ? 1 : 0) - this.run) * Math.min(1, dt * 9);
     const run = this.run,
-      big = this.spec.big;
-    this.ph += dt * (big ? 9.5 : 12) * Math.min(1.5, sp / 5.5);
+      idle = 1 - run;
+    // ускорение: на старте корпус «ныряет» вперёд, на остановке откидывается назад
+    const acc = dt > 0 ? (sp - this.lastSpeed) / dt : 0;
+    this.lastSpeed = sp;
+    this.accel += (Math.max(-30, Math.min(30, acc)) - this.accel) * Math.min(1, dt * 7);
+    // направление движения относительно взгляда: стрейф разворачивает таз, отход назад крутит цикл в обратную сторону
+    const face = st.face ?? 0;
+    let yaw = 0;
+    if (sp > 0.4 && st.mdir != null) {
+      yaw = wrap(st.mdir - face);
+      const back = Math.abs(yaw) > (this.dirSign < 0 ? 1.65 : 2.05);
+      this.dirSign = back ? -1 : 1;
+      if (back) yaw = wrap(yaw - PI);
+      yaw = Math.max(-1.2, Math.min(1.2, yaw));
+    }
+    this.legYaw += (yaw - this.legYaw) * Math.min(1, dt * 11);
+    this.ph += dt * this.dirSign * (big ? 10 : 13) * Math.min(1.45, sp / 5.5);
     const P = {
       tx: 0,
       ty: 0,
       tz: 0,
       hx: 0,
-      hy: Math.sin(t * 0.7) * 0.13 * (1 - run),
-      hz: Math.sin(t * 0.43) * 0.04 * (1 - run),
+      hy: Math.sin(t * 0.7) * 0.11 * idle,
+      hz: Math.sin(t * 0.43) * 0.03 * idle,
       arx: 0,
       ary: 0,
       arz: 0,
@@ -206,84 +233,132 @@ export class Rig {
       spin: 0,
       rx: 0,
       rz: 0,
+      bz: 0,
+      lry: 0,
     };
     for (const k in R) P[k] += R[k];
     const br = Math.sin(t * 2.1),
-      sw = Math.sin(this.ph),
-      am = big ? 0.58 : 0.85,
-      idle = 1 - run;
-    // дыхание и перенос веса
-    P.by += br * 0.012 + run * Math.abs(Math.cos(this.ph)) * (big ? 0.06 : 0.09);
-    P.arx += br * 0.045;
-    P.alx -= br * 0.045;
-    P.arz -= br * 0.03;
-    P.alz += br * 0.03;
-    P.hx += br * 0.03;
-    P.tz += Math.sin(t * 0.9) * 0.028 * idle;
-    P.ty += Math.sin(t * 0.6) * 0.05 * idle;
-    P.lrx = -sw * am * run;
-    P.llx = sw * am * run;
-    P.kr = Math.max(0, Math.sin(this.ph - 1.3)) * 1.35 * run;
-    P.kl = Math.max(0, -Math.sin(this.ph - 1.3)) * 1.35 * run;
-    P.arx += sw * 0.62 * run;
-    P.alx -= sw * 0.62 * run;
-    P.elr -= 0.25 * run;
-    P.tx += 0.22 * run;
-    P.ty += sw * 0.17 * run;
-    P.tz += (big ? 0.1 : 0.045) * sw * run;
-    P.hx -= 0.12 * run;
-    if (this.spec.kind === 'float') {
+      sn = Math.sin(this.ph),
+      cs = Math.cos(this.ph);
+    // --- боевая стойка: колени согнуты, левая нога впереди, вес переминается ---
+    const shift = Math.sin(t * 1.15);
+    P.lrx += 0.06 * idle;
+    P.llx += -0.36 * idle;
+    P.kr += (0.2 + shift * 0.05) * idle;
+    P.kl += (0.38 - shift * 0.05) * idle;
+    P.tz += shift * 0.035 * idle;
+    P.ty += (-0.14 + Math.sin(t * 0.6) * 0.04) * idle;
+    P.hy += 0.1 * idle;
+    P.tx += 0.07 * idle;
+    P.by += br * 0.016 * idle;
+    P.arx += br * 0.05 * idle;
+    P.alx -= br * 0.04 * idle;
+    P.arz -= (0.1 + br * 0.03) * idle;
+    P.alz += (0.1 + br * 0.03) * idle;
+    P.elr -= 0.2 * idle;
+    P.ell -= 0.2 * idle;
+    // --- бег: вынос бедра, захлёст голени, противоход плеч и таза, фаза полёта ---
+    const amp = big ? 0.66 : 0.92,
+      knee = big ? 1.2 : 1.7;
+    P.lrx += (-sn * amp - 0.14) * run;
+    P.llx += (sn * amp - 0.14) * run;
+    P.kr += (0.22 + knee * Math.max(0, cs) ** 1.4 + 0.3 * Math.max(0, -sn)) * run;
+    P.kl += (0.22 + knee * Math.max(0, -cs) ** 1.4 + 0.3 * Math.max(0, sn)) * run;
+    P.by += (big ? 0.05 : 0.085) * (cs * cs - 0.3) * run;
+    P.arx += sn * (big ? 0.7 : 1.05) * run;
+    P.alx -= sn * (big ? 0.7 : 1.05) * run;
+    P.arz -= 0.16 * run;
+    P.alz += 0.16 * run;
+    P.elr += (-0.95 + sn * 0.35) * run;
+    P.ell += (-0.95 - sn * 0.35) * run;
+    P.tx += (big ? 0.2 : 0.3) * run * this.dirSign;
+    P.ty += -sn * (big ? 0.16 : 0.26) * run;
+    P.tz += (big ? 0.11 : 0.05) * cs * run;
+    P.hx -= 0.13 * run * this.dirSign;
+    P.tx += this.accel * 0.006;
+    // таз повёрнут по ходу движения, плечи довёрнуты обратно к цели
+    P.lry = this.legYaw * run;
+    P.ty += this.legYaw * 0.3 * run;
+    P.rz += this.legYaw * 0.07 * run;
+    if (float) {
+      // парящие: полёт с наклоном, руки плавно отстают
       P.by += Math.sin(t * 2.3) * 0.07;
-      P.tx += run * 0.25;
+      P.tx += run * 0.2;
+      P.arx += run * 0.7 - sn * 1.05 * run;
+      P.alx += run * 0.7 + sn * 1.05 * run;
+      P.arz -= 0.25 * run;
+      P.alz += 0.25 * run;
     }
     // наклон в поворот
-    const face = st.face ?? 0;
     if (this.lastFace != null && dt > 0) {
-      let d = face - this.lastFace;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const d = wrap(face - this.lastFace);
       this.turn += (Math.max(-9, Math.min(9, d / dt)) - this.turn) * Math.min(1, dt * 8);
     }
     this.lastFace = face;
-    P.rz -= this.turn * 0.022 * run;
+    P.rz -= this.turn * 0.024 * run;
+    P.hy += Math.max(-0.5, Math.min(0.5, this.turn * 0.04));
+
+    // --- действие: замах → удар → проводка → возврат ---
     const a = st.act;
-    let fast = 16;
+    let fast = 15;
     if (a && ACTS[a.n]) {
       const A = ACTS[a.n],
-        k = a.w > 0 ? outCubic(Math.min(1, a.t / a.w)) : 1,
-        s = a.t < a.w ? 0 : Math.min(1, (a.t - a.w) / Math.max(0.01, a.d - a.w));
-      const hit = s <= 0 ? 0 : outBack(Math.min(1, s / 0.3)),
-        rec = s < 0.55 ? 0 : (s - 0.55) / 0.45,
-        sm = smooth(rec),
-        alt = a.alt ? -1 : 1;
-      for (const j in A) {
-        const [w, h] = A[j];
-        let key = j;
-        if (alt < 0 && a.n === 'punch') key = { arx: 'alx', alx: 'arx', elr: 'ell', ell: 'elr', arz: 'alz' }[j] || j;
-        let val = (w * k * (1 - hit) + h * hit) * (1 - sm);
-        if (alt < 0 && (j === 'ty' || j === 'arz')) val = -val;
-        if (key === 'spin') P.spin = s > 0 ? h * Math.min(1, s * 1.35) : w * k;
-        else P[key] = P[key] * (j[0] === 'a' || j[0] === 'e' ? sm : 1) + val;
+        W = timeline(a);
+      if (a !== this.lastAct) {
+        // новый объект действия того же замаха приходит каждый кадр при канале — сравниваем по началу
+        if (!this.lastAct || a.t < this.lastAct.t || a.n !== this.lastAct.n) this.combo++;
+        this.lastAct = a;
       }
-      fast = 30;
-    }
+      // кулачные удары чередуют руки
+      const mirror = a.n === 'punch' && (a.alt || this.combo % 2 === 0);
+      const hasLegs = 1 - run * 0.82;
+      for (const j in A) {
+        const [wu, hit, fol] = A[j];
+        const key = mirror ? MIRROR[j] || j : j;
+        const flip = mirror && (j === 'ty' || j === 'tz' || j === 'hy' || j === 'arz' || j === 'alz') ? -1 : 1;
+        const val = (wu * W.a + hit * W.b + fol * W.c) * flip;
+        if (j === 'spin') {
+          // полные обороты назад не раскручиваются
+          P.spin = W.phase === 'recover' ? fol : val;
+        } else if (LEG[j]) {
+          P[key] = P[key] * (1 - (1 - W.i) * hasLegs) + val * hasLegs;
+        } else if (ARM[j]) {
+          P[key] = P[key] * W.i + val;
+        } else P[key] += val;
+      }
+      fast = W.phase === 'windup' || W.phase === 'recover' ? 28 : 70;
+    } else this.lastAct = null;
     if (st.dash) {
-      P.tx += 0.55;
-      P.arx = 0.9;
-      P.alx = 0.9;
-      P.elr = -0.3;
-      P.ell = -0.3;
-      P.lrx = -0.7;
-      P.llx = 0.8;
-      P.kr = 0.9;
-      P.kl = 0.3;
+      P.tx += a ? 0.1 : 0.45; // выпад уже наклоняет корпус сам
+      P.bz += 0.08;
+      if (!a) {
+        P.arx = 1.0;
+        P.alx = 1.0;
+        P.elr = -0.35;
+        P.ell = -0.35;
+      }
+      P.lrx = -1.0;
+      P.llx = 0.75;
+      P.kr = 1.1;
+      P.kl = 0.45;
+      P.hx -= 0.3;
+    }
+    if (st.air && !st.fall) {
+      P.kr += 0.5;
+      P.kl += 0.9;
+      P.lrx -= 0.45;
+      P.llx += 0.15;
     }
     if (st.stun) {
-      P.hz = Math.sin(t * 9) * 0.3;
-      P.hx = 0.3;
+      P.hz = Math.sin(t * 7) * 0.26;
+      P.hx = 0.3 + Math.sin(t * 3.5) * 0.08;
       P.tx = 0.22;
-      P.tz = Math.sin(t * 4.5) * 0.1;
+      P.tz = Math.sin(t * 3.5) * 0.14;
       P.arx = P.alx = 0.1;
       P.elr = P.ell = -0.2;
+      P.lrx = -0.1;
+      P.llx = 0.05;
+      P.kr = P.kl = 0.42 + Math.sin(t * 7) * 0.08;
     }
     if (st.lift) {
       P.arx = P.alx = -2;
@@ -317,24 +392,36 @@ export class Rig {
     }
     if (st.dead) {
       this.deadT += dt;
-      P.rx = -1.5;
-      P.arx = P.alx = -1.2;
+      const k = Math.min(1, this.deadT * 3.2);
+      // оседание на колени, затем падение на спину
+      P.rx = -1.5 * k * k;
+      P.tx = 0.45 * (1 - k);
+      P.hx = 0.5 * (1 - k) - 0.25 * k;
+      P.arx = P.alx = -1.2 * k;
       P.arz = -0.9;
       P.alz = 0.9;
-      P.by = -this.hipY * 0.55 * Math.min(1, this.deadT * 4);
-      fast = 10;
+      P.lrx = -0.5 * (1 - k);
+      P.llx = 0.2;
+      P.kr = 1.4 * (1 - k) + 0.2;
+      P.kl = 0.9 * (1 - k) + 0.4;
+      P.by = -this.hipY * 0.55 * k;
+      fast = 14;
     }
     // отдача от урона
     if (st.hurt && !this.wasHurt) {
       this.hurt = 1;
-      this.sqv -= 1.4;
+      this.hurtSide = Math.random() < 0.5 ? -1 : 1;
+      this.sqv -= 0.9;
     }
     this.wasHurt = !!st.hurt;
-    this.hurt = Math.max(0, this.hurt - dt * 5);
-    P.tx -= this.hurt * 0.3;
-    P.hx -= this.hurt * 0.25;
-    P.arz -= this.hurt * 0.35;
-    P.alz += this.hurt * 0.35;
+    this.hurt = Math.max(0, this.hurt - dt * 4.5);
+    const hk = this.hurt * this.hurt;
+    P.tx -= hk * 0.42;
+    P.hx -= hk * 0.36;
+    P.ty += hk * 0.3 * (this.hurtSide || 1);
+    P.bz -= hk * 0.09;
+    P.arz -= hk * 0.4;
+    P.alz += hk * 0.4;
     this.life.update(this, P, st, dt);
     const f = 1 - Math.exp(-dt * fast);
     for (const k in P)
@@ -344,8 +431,7 @@ export class Rig {
     if (this.wasAir && !st.air) this.sqv -= 3.2;
     if (!this.wasAir && st.air) this.sqv += 2.4;
     this.wasAir = !!st.air;
-    const step = Math.min(dt, 0.033);
-    this.sqv += (-this.sq * 210 - this.sqv * 14) * step;
+    this.sqv += (-this.sq * 210 - this.sqv * 16) * step;
     this.sq += this.sqv * step;
     this.apply(st, dt);
     this.hold?.update(dt, st);
@@ -354,12 +440,19 @@ export class Rig {
     const J = this.J,
       t = this.t,
       sc = this.scale,
-      sq = Math.max(-0.25, Math.min(0.25, this.sq));
+      sq = Math.max(-0.18, Math.min(0.18, this.sq * 0.7));
     this.root.rotation.set(J.rx, (st.face ?? 0) + J.spin, J.rz, 'YXZ');
     this.root.scale.set(sc * (1 - sq * 0.55), sc * (1 + sq), sc * (1 - sq * 0.55));
-    this.body.position.y = this.hipY + J.by;
+    // опора на землю: таз опускается ровно настолько, чтобы нижняя нога касалась пола
+    let drop = 0;
+    if (this.legR && !st.air && !st.fall && !st.lift && !st.dead) {
+      const ext = (l, k) => this.tl * Math.cos(l) + BOOT * Math.cos(l + k);
+      drop = Math.max(0, this.tl + BOOT - Math.max(ext(J.lrx, J.kr), ext(J.llx, J.kl)));
+    }
+    const hop = this.legR ? Math.max(0, J.by) : 0;
+    this.body.position.set(0, this.hipY + J.by - drop, J.bz);
     this.body.rotation.set(J.tx, J.ty, J.tz);
-    this.head.rotation.set(J.hx - J.tx * 0.7, J.hy - J.ty * 0.6, J.hz);
+    this.head.rotation.set(J.hx - J.tx * 0.7, J.hy - J.ty * 0.75, J.hz - J.tz * 0.5);
     this.armR.rotation.set(J.arx, J.ary, J.arz);
     this.elR.rotation.set(J.elr, 0, 0);
     this.handR.rotation.set(J.wr, 0, 0);
@@ -367,19 +460,21 @@ export class Rig {
     this.elL.rotation.set(J.ell, 0, 0);
     this.handL.rotation.set(J.wl, 0, 0);
     if (this.legR) {
-      this.legR.rotation.x = J.lrx;
-      this.legL.rotation.x = J.llx;
+      this.hips.rotation.y = J.lry;
+      this.hips.position.set(0, hop * 0.8 - drop, J.bz * 0.45);
+      this.legR.rotation.set(J.lrx, 0, -0.07);
+      this.legL.rotation.set(J.llx, 0, 0.07);
       this.knR.rotation.x = J.kr;
       this.knL.rotation.x = J.kl;
-      this.legR.position.y = this.legL.position.y = this.hipY - 0.02 + J.by * 0.6;
     }
     if (this.legs)
       for (const p of this.legs) {
         const w = this.ph * 1.2 + p.userData.ph;
         p.rotation.x = -Math.max(0, Math.sin(w)) * 0.42 * this.run;
-        p.rotation.y = Math.cos(w) * 0.3 * this.run;
+        p.rotation.y = Math.cos(w) * 0.34 * this.run;
         if (st.fall) p.rotation.x = Math.sin(t * 20 + p.userData.ph) * 0.5;
-        else if (!this.run) p.rotation.x = -Math.max(0, Math.sin(t * 1.7 + p.userData.ph * 1.7) - 0.9) * 2;
+        else if (st.act && st.act.t < st.act.w + 0.12) p.rotation.x = -0.22;
+        else if (this.run < 0.05) p.rotation.x = -Math.max(0, Math.sin(t * 1.7 + p.userData.ph * 1.7) - 0.9) * 2;
       }
     // моргание
     this.blink -= dt;
@@ -465,147 +560,208 @@ export class Rig {
   }
 }
 
-// Позы действий: сустав: [замах, удар]
+// Позы действий: сустав: [замах, контакт, проводка]. Ноги: отрицательный угол бедра — шаг вперёд.
 const ACTS = {
   slash: {
-    ty: [1.15, -1.15],
-    arx: [-1.8, -1.2],
-    arz: [-1.3, 0.75],
-    elr: [-0.7, -0.1],
-    wr: [-0.2, 1.3],
-    tx: [-0.08, 0.3],
-    lrx: [0.2, -0.5],
-    llx: [-0.3, 0.5],
-    alx: [-0.4, 0.8],
-    alz: [0.3, 0.6],
-    by: [0.04, -0.08],
+    ty: [-1.0, 0.3, 1.05],
+    tx: [-0.1, 0.22, 0.3],
+    tz: [0.12, -0.08, -0.16],
+    bz: [-0.08, 0.16, 0.18],
+    arx: [-1.6, -1.45, -0.7],
+    arz: [-1.35, -0.3, 0.85],
+    elr: [-1.0, -0.1, -0.35],
+    wr: [-0.3, 1.2, 1.4],
+    alx: [-0.95, 0.35, 0.75],
+    alz: [0.55, 0.75, 0.6],
+    ell: [-1.2, -0.7, -0.6],
+    lrx: [0.15, 0.45, 0.5],
+    llx: [-0.2, -0.75, -0.8],
+    kr: [0.55, 0.35, 0.35],
+    kl: [0.55, 0.75, 0.85],
+    by: [0.02, -0.04, -0.05],
   },
   thrust: {
-    ty: [0.75, -0.65],
-    arx: [0.7, -1.6],
-    elr: [-1.7, 0],
-    wr: [1, 1.5],
-    tx: [-0.12, 0.34],
-    alx: [-0.9, 0.5],
-    lrx: [0.3, -0.65],
-    llx: [-0.3, 0.55],
-    by: [0.02, -0.07],
+    ty: [-0.8, 0.45, 0.55],
+    tx: [-0.14, 0.34, 0.36],
+    bz: [-0.14, 0.24, 0.26],
+    arx: [0.75, -1.6, -1.6],
+    elr: [-1.8, 0, 0],
+    wr: [1, 1.5, 1.5],
+    alx: [-1.2, 0.65, 0.75],
+    ell: [-0.9, -0.3, -0.3],
+    lrx: [-0.15, 0.7, 0.72],
+    llx: [-0.35, -0.95, -0.98],
+    kr: [0.8, 0.25, 0.25],
+    kl: [0.5, 1.0, 1.05],
   },
   shoot: {
-    ty: [0.55, -0.35],
-    arx: [-1, -1.55],
-    elr: [-1.4, 0],
-    wr: [1.4, 1.5],
-    alx: [-0.9, -0.2],
-    ell: [-0.8, -0.4],
-    tx: [-0.14, 0.15],
-    by: [-0.02, 0],
+    ty: [-0.45, 0.12, 0],
+    tx: [0.06, -0.2, -0.05],
+    bz: [0.02, -0.13, -0.05],
+    arx: [-1.45, -1.8, -1.5],
+    elr: [-0.25, -0.35, -0.15],
+    wr: [1.45, 1.2, 1.45],
+    alx: [-1.2, -1.45, -1.2],
+    ell: [-0.6, -0.8, -0.6],
+    lrx: [0.3, 0.4, 0.35],
+    llx: [-0.45, -0.35, -0.4],
+    kr: [0.35, 0.55, 0.4],
+    kl: [0.55, 0.35, 0.45],
   },
   punch: {
-    ty: [1, -1],
-    arx: [0.6, -1.65],
-    elr: [-2, 0],
-    alx: [-0.9, 0.25],
-    ell: [-1.6, -1.8],
-    tx: [-0.05, 0.34],
-    lrx: [0.3, -0.65],
-    llx: [-0.4, 0.55],
-    by: [-0.03, -0.06],
+    ty: [-0.85, 0.75, 0.9],
+    tx: [-0.08, 0.3, 0.34],
+    bz: [-0.08, 0.22, 0.2],
+    arx: [0.55, -1.65, -1.55],
+    arz: [-0.35, 0.1, 0.2],
+    elr: [-2.1, 0, -0.15],
+    alx: [-1.0, 0.45, 0.6],
+    ell: [-1.7, -2.0, -2.0],
+    lrx: [0.1, 0.5, 0.5],
+    llx: [-0.25, -0.75, -0.75],
+    kr: [0.6, 0.3, 0.3],
+    kl: [0.6, 0.85, 0.85],
+    hx: [0.05, 0.1, 0.05],
   },
   throw: {
-    ty: [0.95, -0.8],
-    arx: [-3, -0.9],
-    arz: [-0.4, 0.25],
-    elr: [-1.4, -0.05],
-    wr: [0, 1.1],
-    alx: [-1.2, 0.5],
-    tx: [-0.32, 0.46],
-    lrx: [0.3, -0.55],
-    llx: [-0.3, 0.45],
-    by: [0.06, -0.08],
+    ty: [-0.95, 0.45, 0.85],
+    tx: [-0.38, 0.32, 0.55],
+    bz: [-0.14, 0.14, 0.2],
+    arx: [-3.0, -1.7, -0.4],
+    arz: [-0.5, -0.1, 0.45],
+    elr: [-1.7, -0.15, -0.1],
+    wr: [-0.3, 1.0, 1.4],
+    alx: [-1.7, 0.2, 0.7],
+    alz: [0.2, 0.4, 0.5],
+    lrx: [0.1, 0.4, 0.55],
+    llx: [-0.6, -0.7, -0.75],
+    kr: [0.75, 0.3, 0.45],
+    kl: [0.2, 0.7, 0.85],
+    by: [0.03, 0, -0.04],
   },
   cast: {
-    arx: [-0.6, -1.7],
-    alx: [-0.6, -1.7],
-    arz: [-0.75, 0.12],
-    alz: [0.75, -0.12],
-    elr: [-1.7, 0],
-    ell: [-1.7, 0],
-    tx: [-0.24, 0.28],
-    wr: [0.5, 0.4],
-    by: [-0.09, 0.06],
+    tx: [-0.26, 0.26, 0.32],
+    ty: [-0.45, 0.2, 0.28],
+    bz: [-0.1, 0.13, 0.15],
+    arx: [0.35, -1.7, -1.8],
+    alx: [-0.5, -1.55, -1.65],
+    arz: [-0.95, 0.05, 0.18],
+    alz: [0.95, -0.05, -0.18],
+    elr: [-1.6, -0.05, -0.2],
+    ell: [-1.7, -0.1, -0.25],
+    wr: [0.5, 0.4, 0.2],
+    hx: [0.12, -0.08, -0.05],
+    lrx: [0.25, 0.4, 0.4],
+    llx: [-0.3, -0.6, -0.6],
+    kr: [0.85, 0.3, 0.3],
+    kl: [0.85, 0.65, 0.65],
   },
   slam: {
-    arx: [-3.05, -0.6],
-    alx: [-3.05, -0.6],
-    arz: [-0.25, 0.12],
-    alz: [0.25, -0.12],
-    elr: [-0.55, 0],
-    ell: [-0.55, 0],
-    tx: [-0.4, 0.85],
-    wr: [0, 0.9],
-    by: [0.16, -0.17],
-    hx: [-0.3, 0.22],
-    kr: [0, 0.5],
-    kl: [0, 0.5],
+    arx: [-3.05, -1.25, -0.45],
+    alx: [-3.05, -1.25, -0.45],
+    arz: [-0.35, 0.05, 0.14],
+    alz: [0.35, -0.05, -0.14],
+    elr: [-0.85, -0.1, -0.05],
+    ell: [-0.85, -0.1, -0.05],
+    tx: [-0.42, 0.34, 0.58],
+    wr: [-0.3, 0.7, 1.0],
+    by: [0.16, -0.03, -0.1],
+    bz: [-0.08, 0.16, 0.18],
+    hx: [-0.25, 0.08, 0.14],
+    lrx: [0.1, 0.1, 0.15],
+    llx: [-0.25, -0.95, -1.15],
+    kr: [0.2, 0.9, 1.35],
+    kl: [0.25, 1.0, 1.4],
   },
   raise: {
-    arx: [-0.3, -2.85],
-    alx: [-0.3, -2.85],
-    arz: [-0.55, -0.48],
-    alz: [0.55, 0.48],
-    elr: [-1.45, -0.12],
-    ell: [-1.45, -0.12],
-    tx: [0.3, -0.2],
-    by: [-0.14, 0.13],
-    hx: [0.24, -0.34],
-    kr: [0.45, 0],
-    kl: [0.45, 0],
+    arx: [0.3, -2.95, -3.05],
+    alx: [0.3, -2.95, -3.05],
+    arz: [-0.7, -0.5, -0.62],
+    alz: [0.7, 0.5, 0.62],
+    elr: [-1.55, -0.12, -0.05],
+    ell: [-1.55, -0.12, -0.05],
+    tx: [0.36, -0.24, -0.3],
+    by: [-0.04, 0.12, 0.1],
+    hx: [0.28, -0.36, -0.42],
+    lrx: [-0.5, 0.1, 0.1],
+    llx: [-0.75, -0.2, -0.2],
+    kr: [1.15, 0.1, 0.1],
+    kl: [1.25, 0.2, 0.2],
   },
   spin: {
-    spin: [-0.7, 12.566],
-    arz: [-0.6, -1.55],
-    alz: [0.6, 1.55],
-    arx: [0, 0],
-    alx: [0, 0],
-    elr: [-1, 0],
-    ell: [-1, 0],
-    wr: [0, 1.57],
-    by: [-0.1, 0.08],
+    spin: [-0.9, 4.4, 12.566],
+    ty: [-0.6, 0.3, 0.2],
+    arz: [-0.6, -1.55, -1.45],
+    alz: [0.6, 1.55, 1.45],
+    arx: [0.3, -0.2, -0.2],
+    alx: [-0.3, 0.2, 0.2],
+    elr: [-1.2, -0.05, -0.1],
+    ell: [-1.2, -0.05, -0.1],
+    wr: [0, 1.57, 1.57],
+    tx: [0.2, 0.12, 0.1],
+    lrx: [-0.3, -0.35, -0.3],
+    llx: [-0.3, 0.45, 0.3],
+    kr: [0.95, 0.45, 0.6],
+    kl: [0.95, 0.4, 0.55],
   },
-  bow: { ty: [-0.36, -0.36], arx: [-1.5, -1], arz: [-0.3, -0.8], elr: [-1.9, -0.9], hy: [0.3, 0.3], tx: [-0.04, 0.03] },
+  bow: {
+    ty: [-0.6, -0.55, -0.4],
+    arx: [-1.55, -1.1, -0.9],
+    arz: [-0.35, -0.95, -1.1],
+    elr: [-2.0, -1.0, -0.8],
+    hy: [0.3, 0.3, 0.25],
+    tx: [-0.06, -0.14, -0.08],
+    bz: [0, -0.1, -0.08],
+    lrx: [0.35, 0.4, 0.38],
+    llx: [-0.5, -0.45, -0.45],
+    kr: [0.35, 0.45, 0.4],
+    kl: [0.55, 0.45, 0.45],
+  },
   leap: {
-    tx: [0.55, -0.12],
-    arx: [0.9, -2.25],
-    alx: [0.9, -2.25],
-    arz: [-0.3, -0.55],
-    alz: [0.3, 0.55],
-    elr: [-0.4, -0.4],
-    ell: [-0.4, -0.4],
-    by: [-0.22, 0.06],
-    kr: [1.1, 0.45],
-    kl: [1.1, 0.45],
-    lrx: [-0.7, -0.3],
-    llx: [-0.7, -0.3],
+    tx: [0.55, -0.22, 0.45],
+    arx: [1.0, -2.6, -0.9],
+    alx: [1.0, -2.6, -0.9],
+    arz: [-0.3, -0.55, -0.2],
+    alz: [0.3, 0.55, 0.2],
+    elr: [-0.4, -0.5, -0.2],
+    ell: [-0.4, -0.5, -0.2],
+    by: [-0.04, 0.05, -0.1],
+    kr: [1.5, 1.2, 1.2],
+    kl: [1.5, 0.7, 1.0],
+    lrx: [-0.9, -0.7, -0.6],
+    llx: [-0.9, 0.2, -0.9],
+    hx: [0.2, -0.2, 0.1],
   },
   chan: {
-    arx: [-1.6, -2.4],
-    alx: [-1.6, -2.4],
-    arz: [-0.4, -0.6],
-    alz: [0.4, 0.6],
-    elr: [-0.5, -0.3],
-    ell: [-0.5, -0.3],
-    hx: [-0.2, -0.35],
-    tx: [0, -0.12],
-    by: [0.05, 0.1],
+    arx: [-1.2, -2.35, -2.45],
+    alx: [-1.2, -2.35, -2.45],
+    arz: [-0.6, -0.65, -0.7],
+    alz: [0.6, 0.65, 0.7],
+    elr: [-0.9, -0.3, -0.25],
+    ell: [-0.9, -0.3, -0.25],
+    hx: [-0.1, -0.35, -0.38],
+    tx: [0.15, -0.14, -0.16],
+    by: [0, 0.08, 0.1],
+    lrx: [0.1, 0.15, 0.15],
+    llx: [-0.45, -0.45, -0.45],
+    kr: [0.6, 0.35, 0.35],
+    kl: [0.6, 0.5, 0.5],
   },
   aimhold: {
-    arx: [-1.3, -1.45],
-    elr: [-0.3, 0],
-    wr: [1.3, 1.45],
-    alx: [-1, -1.1],
-    ell: [-0.5, -0.4],
-    alz: [-0.2, -0.3],
-    tx: [0.12, -0.14],
+    arx: [-1.3, -1.45, -1.4],
+    elr: [-0.3, 0, -0.1],
+    wr: [1.3, 1.45, 1.4],
+    alx: [-1, -1.1, -1.05],
+    ell: [-0.5, -0.4, -0.45],
+    alz: [-0.2, -0.3, -0.25],
+    tx: [0.14, -0.2, -0.08],
+    bz: [0.04, -0.14, -0.06],
+    lrx: [0.35, 0.45, 0.4],
+    llx: [-0.55, -0.4, -0.45],
+    kr: [0.55, 0.75, 0.65],
+    kl: [0.75, 0.55, 0.65],
   },
 };
+const MIRROR = { arx: 'alx', alx: 'arx', elr: 'ell', ell: 'elr', arz: 'alz', alz: 'arz', lrx: 'llx', llx: 'lrx', kr: 'kl', kl: 'kr' };
+const LEG = { lrx: 1, llx: 1, kr: 1, kl: 1 };
+const ARM = { arx: 1, alx: 1, arz: 1, alz: 1, elr: 1, ell: 1, wr: 1 };

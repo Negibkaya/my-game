@@ -1,3 +1,4 @@
+import { WeaponTrail } from '../../engine/fx/signature-fx.js';
 import * as THREE from 'three';
 import { HERO_IDS, HEROES } from '../../content/heroes/index.js';
 import { Rig } from '../../engine/models/index.js';
@@ -95,6 +96,8 @@ export function showcase() {
 export function setHero(id) {
   if (!show) return;
   show.rig?.dispose();
+  show.wt?.dispose();
+  show.wt = null;
   show.hero = id;
   show.rig = new Rig(id);
   show.g.add(show.rig.root);
@@ -113,6 +116,7 @@ export function demo(k) {
 export function endShow() {
   if (!show) return;
   show.rig?.dispose();
+  show.wt?.dispose();
   show.g.removeFromParent();
   fx.reset();
   show = null;
@@ -143,6 +147,14 @@ export function stepShow(dt) {
   }
   r.pose(dt, { face: yaw, speed: 0, act: s.act });
   aura(fx, r, s.hero, dt);
+  // след клинка в превью героя
+  const hold = r.hold,
+    trail = hold?.h.trail;
+  if (trail && dt > 0) {
+    const on = s.act && ['strike', 'impact', 'follow'].includes(hold.phase);
+    if (on) (s.wt ??= new WeaponTrail(scene, trail.color)).step(dt, hold.point(trail.tip, new THREE.Vector3()), hold.point(trail.base, new THREE.Vector3()));
+    else s.wt?.step(dt, null);
+  }
   for (const o of s.bits) {
     const w = (s.t * 0.33 + o.userData.s * 0.37) % 5,
       f = o.userData.d === 3 && w > 3.6 ? (w - 3.6) / 1.4 : 0;

@@ -7,6 +7,8 @@ import { R, V, ringG, ringT, arrow, pm } from './shared.js';
 import { aura } from './hero-aura.js';
 import { MAKE } from './status-effects.js';
 import { tideParticles } from './tide-status.js';
+import { WeaponTrail } from '../fx/signature-fx.js';
+import { dashFlair } from '../fx/dash-fx.js';
 
 export class UnitView {
   constructor(u, scene, color, me) {
@@ -79,6 +81,7 @@ export class UnitView {
       ...nim,
       face: u.face,
       speed: u.falling ? 0 : mv,
+      mdir: Math.atan2(u.mvx, u.mvz),
       act,
       stun: u.stun > 0 && !u.lift,
       lift: u.lift > 0,
@@ -149,6 +152,7 @@ export class UnitView {
     if (u.flash > this.flashWas + 0.02 && !u.dead) fx.impact(u.x, 1 + u.y, u.z, u.lastBy?.hero || u.hero, false);
     this.flashWas = u.flash;
     this.trail(dt, fx, alive);
+    this.swing(dt, alive);
     if (alive && !eggOn && dt > 0 && !u.falling) {
       if (this.a > 0.8) aura(fx, rig, u.hero, dt, { x: u.x, y: u.y, z: u.z });
       this.statuses(dt, fx, mv);
@@ -182,28 +186,27 @@ export class UnitView {
       if (i) p.y += 0.45;
       t.step(dt, fx.cam, moving ? p : null);
     });
-    if (moving && dt > 0) fx.themed(u.hero, u.x, u.y + 0.7, u.z, 1, { sp: 1, l: 0.5 });
+    if (moving && dt > 0) dashFlair(this, fx, dt);
+  }
+  // след клинка: только пока идёт разгон и проводка удара
+  swing(dt, alive) {
+    const hold = this.rig.hold,
+      cfg = hold?.h.trail;
+    if (!cfg || dt <= 0) return;
+    const on = alive && (hold.phase === 'strike' || hold.phase === 'impact' || hold.phase === 'follow');
+    if (!this.wt) {
+      if (!on) return;
+      this.wt = new WeaponTrail(this.scene, cfg.color);
+    }
+    if (on) this.wt.step(dt, hold.point(cfg.tip, (this.tipV ??= V())), hold.point(cfg.base, (this.buttV ??= V())));
+    else this.wt.step(dt, null);
   }
   statuses(dt, fx, mv) {
     const u = this.u,
       roll = rate => R() < dt * rate,
       near = (r, h) => [u.x + (R() - 0.5) * r, u.y + h + R() * 0.8, u.z + (R() - 0.5) * r];
     tideParticles(u, fx, roll, near);
-    if (u.sleep > 0 && roll(5))
-      fx.nimCubes(7, 1.1, '#8fb4ff', (i, k, pp) => {
-        const [a, b] = [
-            [-1, 1],
-            [0, 1],
-            [1, 1],
-            [0, 0],
-            [-1, -1],
-            [0, -1],
-            [1, -1],
-          ][i],
-          s = 0.06 + k * 0.05;
-        pp.set(u.x + 0.3 + k * 0.6 + a * s, u.y + 2 + k * 0.9 + b * s, u.z);
-        return s * (1 - k * k);
-      });
+    if (u.sleep > 0 && roll(5)) fx.zzz(u); // летящие фиолетовые Z с тонкой чёрной обводкой
     if (u.confuse > 0 && roll(14)) {
       const a = fx.rt * 7;
       fx.p(u.x + Math.cos(a) * 0.55, u.y + 2.15, u.z + Math.sin(a) * 0.55, {
@@ -219,11 +222,6 @@ export class UnitView {
       fx.p(u.x + (R() - 0.5) * 0.7, u.y + 0.1, u.z + (R() - 0.5) * 0.7, { c: '#c98bff', tex: T.chip, sz: 0.2, l: 0.35, vy: -1.5, k: 1.5 });
     if (u.burn > 0 && roll(30))
       fx.p(...near(0.9, 0.2), { c: R() < 0.5 ? '#ff6a1a' : '#ffc04a', tex: T.flame, sz: 0.55, l: 0.4, vy: 1.8, rot: 0 });
-    if (u.shock > 0 && roll(9)) {
-      const a = near(1, 0.2),
-        b = near(1, 0.2);
-      fx.arc(V().set(...a), V().set(...b), '#ffe27a', 0.03, 0.1, { depth: 3, branch: 0, amp: 0.4 });
-    }
     if (u.frost > 0 && roll(16)) fx.p(...near(0.9, 0.2), { c: '#cfefff', tex: T.snow, sz: 0.24, l: 0.7, vy: -0.5, spin: 3 });
     if (u.rotT > 0 && roll(12)) fx.p(...near(0.8, 0.3), { c: '#b8ff5a', tex: T.bubble, sz: 0.2, l: 0.8, vy: 1 });
     if (u.hasteT > 0 && mv > 3 && roll(24))
@@ -248,6 +246,7 @@ export class UnitView {
     if (mv > 4.5 && !u.leap && this.rig.spec.kind !== 'float' && roll(6)) fx.dust(u.x, u.z, 1);
   }
   dispose() {
+    this.wt?.dispose();
     this.rig.dispose();
     this.ringM.dispose();
     for (const e of Object.values(this.fxo)) {
