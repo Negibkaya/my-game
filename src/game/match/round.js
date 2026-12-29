@@ -10,6 +10,7 @@ import { THEMES } from '../../content/themes.js';
 import { UnitView } from '../../engine/view/unit-view.js';
 import { COLORS } from '../../shared/modes.js';
 import { makeRound, randomHeroes, rngFromSeed, scoreKill } from '../../core/match/match.js';
+import { skinKey } from '../../content/skins.js';
 import { S, applyPendingBalance } from '../config/settings.js';
 import { canvas, scene } from '../render/stage.js';
 import { theme, cen, setTheme, endShow } from '../scenes/showcase.js';
@@ -52,6 +53,7 @@ export function startRound(netp = null) {
       color: q.color,
       team: q.team,
       tm: !!q.tm,
+      skin: q.skin || null,
     }));
     seed = netp.seed >>> 0;
     thIdx = netp.theme;
@@ -79,6 +81,9 @@ export function startRound(netp = null) {
   setTheme(THEMES[thIdx]);
   applyPendingBalance(); // баланс с сервера применяется только между раундами, иначе клиенты разойдутся
   session.w = makeRound(session.M.players, { fx, rnd, level: S.level, theme });
+  // скин — чисто визуальная пометка на юните: симуляция её не читает
+  if (!netp) for (const p of session.M.players) p.skin = p.bot ? null : S.skins[p.hero] || null;
+  for (const p of session.M.players) p.u.skin = p.skin;
   session.mp = netp ? session.M.players[NET.mySlot] : session.M.players.find(p => p.me);
   session.me = session.mp.u;
   fx.me = session.me;
@@ -177,6 +182,7 @@ fx.on.mapEvent = (phase, ev) => {
 export function onKill(u, by, cause) {
   scoreKill(session.M.players, u, by, session.M.scoring);
   botReact(u, by);
+  if (by && by !== u && by.skin === 'abyss') fx.abyssKill(u.x, u.z); // фирменное добивание арканы
   ui.kill(u, by, cause);
   if (by === session.me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900);
   const a = session.w.alive(),
@@ -240,7 +246,7 @@ export function showResult() {
     players: session.M.players.map(p => ({
       name: p.name,
       me: p === session.mp,
-      hero: p.hero,
+      hero: skinKey(p.hero, p.skin),
       score: p.score,
       add: p.score - p.prev,
       kills: p.u.kills,

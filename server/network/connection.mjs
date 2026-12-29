@@ -3,6 +3,7 @@ import { clients, rooms, queueOf } from '../state/registry.mjs';
 import { send, wss } from './transport.mjs';
 import { HERO_IDS } from '../../src/content/heroes/index.js';
 import { PROTO } from '../../src/shared/protocol.js';
+import { cleanSkins } from '../../src/content/skins.js';
 import { MODES, cleanScoring, cleanSettings, startProblem } from '../../src/shared/modes.js';
 import { RESULT_MS } from '../config.mjs';
 import { state } from '../state/mutable.mjs';
@@ -106,6 +107,10 @@ wss.on('connection', ws => {
         if (heroLocked(room, m.hero, slot.color)) return;
         room.picks[slot.color] = m.hero;
         broadcastRoom(room);
+      } else if (m.t === 'skins') {
+        // косметика: принимаем только известные пары герой/скин, менять можно в любой момент до старта раунда
+        c.skins = cleanSkins(m.skins);
+        if (c.room?.phase === 'pick') broadcastRoom(c.room);
       } else if (m.t === 'ready') {
         // «Готов»: пик закреплён. FFA стартует когда готовы все; драфт — ход переходит дальше
         const room = c.room;

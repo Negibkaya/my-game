@@ -365,6 +365,35 @@
   background: var(--hc);
   color: var(--ink);
 }
+.lab-skins {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.lab-skins .sk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid #ffffff22;
+  border-radius: 9px;
+  background: #221d30cc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lab-skins .sk img {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.lab-skins .sk.on {
+  border-color: var(--sc);
+  box-shadow:
+    0 0 0 1px var(--sc),
+    0 0 14px var(--sc)55;
+}
 @keyframes labhit {
   0% {
     background: var(--hc);

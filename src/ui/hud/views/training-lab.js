@@ -1,4 +1,5 @@
 import { HEROES, HERO_IDS } from '../../../content/heroes/index.js';
+import { skinsOf, skinKey } from '../../../content/skins.js';
 import { SCHEMES } from '../../../engine/input/input.js';
 import { icon } from '../icons.js';
 import { spellDesc } from '../../../core/balance/balance.js';
@@ -21,7 +22,9 @@ export const trainingLabMethods = {
       <button class="tg labprev ${state.auto ? 'on' : ''}" title="Предпоказ: герой сам показывает способности. Выключи — и играй как в бою: WASD, мышь, клавиши">Предпоказ: ${state.auto ? 'вкл' : 'выкл'}</button>
       <div class="lab-heroes">${HERO_IDS.map(id => `<button class="hc ${id === hero ? 'on' : ''}" data-h="${id}" style="--hc:${HEROES[id].c}" title="${HEROES[id].n}"><img alt="" src="${this.img[id]}">${HEROES[id].isNew ? '<i class="new">NEW</i>' : ''}<b>${HEROES[id].n}</b></button>`).join('')}</div>
       <div class="lab-opts">${tg('slow', 'Замедление')}${tg('close', 'Крупный план')}${tg('shoot', 'Обстрел')}<button class="tg exit">← Выйти</button></div>
-      <div class="lab-info"><h2>${h.n}</h2><div class="ttl">${h.t}</div><div class="role">${h.role} · ${h.hp || 54} HP · ${['', 'легко освоить', 'средняя сложность', 'сложный'][h.hard]}</div>${[
+      <div class="lab-info"><h2>${h.n}</h2><div class="ttl">${h.t}</div><div class="role">${h.role} · ${h.hp || 54} HP · ${['', 'легко освоить', 'средняя сложность', 'сложный'][h.hard]}</div>${skinsOf(hero).length > 1 ? `<div class="lab-skins">${skinsOf(hero)
+        .map(s => `<button class="sk ${s.id === (this.S.skins[hero] || '') ? 'on' : ''}" data-sk="${s.id}" style="--sc:${s.c}" title="${s.rarity}"><img alt="" src="${this.img[skinKey(hero, s.id)]}"><span>${s.n}</span></button>`)
+        .join('')}</div>` : ''}${[
         'A',
         'Q',
         'E',
@@ -52,6 +55,13 @@ export const trainingLabMethods = {
       prev.textContent = `Предпоказ: ${on2 ? 'вкл' : 'выкл'}`;
     };
     l.querySelector('.lab-info').onclick = e => {
+      const sk = e.target.closest('.sk');
+      if (sk) {
+        l.querySelectorAll('.lab-skins .sk').forEach(x => x.classList.toggle('on', x === sk));
+        on.skin(sk.dataset.sk);
+        sk.blur();
+        return;
+      }
       const b = e.target.closest('.ab');
       if (b) {
         on.cast(b.dataset.k);

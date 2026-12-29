@@ -34,6 +34,7 @@ net.onMsg = m => {
   }
   if (m.t === 'welcome') {
     NET.myId = m.id;
+    net.send({ t: 'skins', skins: S.skins }); // сервер хранит выбор на соединении и раздаёт его остальным
     if (m.balance) session.pendingBalance = m.balance;
     return;
   }

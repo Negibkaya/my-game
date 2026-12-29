@@ -6,6 +6,8 @@ import { spellDesc } from '../../../core/balance/balance.js';
 import { SCHEMES } from '../../../engine/input/input.js';
 import { COLORS, TEAM_NAMES } from '../../../shared/modes.js';
 import { api, fmtTime, Logo, useGame } from '../components/kit';
+import { findSkin, hasSkins, skinKey, skinsOf } from '../../../content/skins.js';
+import SkinPicker from '../components/SkinPicker';
 import type { PickPlayer } from '../types';
 
 interface Ability {
@@ -27,7 +29,7 @@ function Player({ p, img, scores }: { p: PickPlayer; img: Record<string, string>
       <div className="h-[3px]" style={{ background: COLORS[p.color] }} />
       <div className="relative mx-auto h-[52px]">
         {p.hero && img[p.hero] ? (
-          <img src={img[p.hero]} alt="" className={`mx-auto size-[52px] object-cover ${p.gone ? 'opacity-40 grayscale' : ''}`} />
+          <img src={img[skinKey(p.hero, p.skin)] ?? img[p.hero]} alt="" className={`mx-auto size-[52px] object-cover ${p.gone ? 'opacity-40 grayscale' : ''}`} />
         ) : (
           <span className="grid h-full place-items-center font-display text-[22px] text-white/25">?</span>
         )}
@@ -37,6 +39,11 @@ function Player({ p, img, scores }: { p: PickPlayer; img: Record<string, string>
             title="Вышел из матча"
           >
             ✕
+          </span>
+        )}
+        {p.hero && findSkin(p.hero, p.skin) && (
+          <span className="absolute left-0.5 top-0.5 text-[11px] drop-shadow-[0_1px_2px_#000]" style={{ color: findSkin(p.hero, p.skin)!.c }} title="Аркана">
+            ✦
           </span>
         )}
         {p.ready && !p.gone && (
@@ -67,6 +74,9 @@ export default function HeroSelect() {
   const shown: string = view ?? S.hero;
   const h = HEROES[shown],
     labels = (SCHEMES as { wasd: { lab: Record<string, string>; help: string } }).wasd;
+  const skinId = S.skins[shown] ?? '';
+  const skin = findSkin(shown, skinId);
+  const accent = skin?.c ?? h.c;
   const me = v.players.find(p => p.me),
     myTeam = me?.team ?? 0;
   const roster = v.team ? [v.players.filter(p => p.team === myTeam), v.players.filter(p => p.team !== myTeam)] : [v.players];
@@ -139,7 +149,7 @@ export default function HeroSelect() {
       </header>
 
       <div className="glass pointer-events-auto flex min-h-0 flex-col p-2.5">
-        <div className="scroll grid min-h-0 grid-cols-3 content-start gap-1.5 overflow-auto">
+        <div className="scroll grid min-h-0 auto-rows-max grid-cols-3 content-start gap-1.5 overflow-auto">
           {(HERO_IDS as string[]).map(id => {
             const x = HEROES[id],
               on = id === shown;
@@ -149,11 +159,22 @@ export default function HeroSelect() {
                 data-h={id}
                 onClick={() => (canPick && available(id) ? api.pickHero(id) : api.previewHero(id))}
                 title={available(id) ? x.n : `${x.n} — занят (можно посмотреть)`}
-                className={`hc group relative aspect-square cursor-pointer overflow-hidden rounded-lg border transition ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'} ${available(id) ? '' : 'opacity-50 grayscale'}`}
+                className={`hc group relative aspect-square w-full shrink-0 cursor-pointer overflow-hidden rounded-lg border transition ${on ? '!border-white ring-2 ring-ember' : 'border-white/10 hover:border-white/40'} ${available(id) ? '' : 'opacity-50 grayscale'}`}
                 style={{ background: `linear-gradient(180deg, ${x.c}${on ? '88' : '2e'}, #221d30)` }}
               >
-                <img src={img[id]} alt="" className="absolute inset-x-0 -top-1 w-full transition group-hover:scale-110" />
-                {!!x.isNew && <i className="absolute right-1 top-1 rounded bg-gold px-1 text-[8px] font-bold not-italic text-ink">NEW</i>}
+                <img src={img[skinKey(id, S.skins[id])]} alt="" className="absolute inset-x-0 -top-1 w-full transition group-hover:scale-110" />
+                {!!x.isNew && !hasSkins(id) && (
+                  <i className="absolute right-1 top-1 rounded bg-gold px-1 text-[8px] font-bold not-italic text-ink">NEW</i>
+                )}
+                {hasSkins(id) && (
+                  <i
+                    className="absolute right-1 top-1 rounded px-1 text-[8px] font-bold not-italic text-ink"
+                    style={{ background: skinsOf(id)[1].c }}
+                    title="Есть облики"
+                  >
+                    ✦ {skinsOf(id).length}
+                  </i>
+                )}
                 <b className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171320] to-transparent pb-1 pt-3 text-[11.5px] font-semibold">
                   {x.n}
                 </b>
@@ -163,25 +184,38 @@ export default function HeroSelect() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col items-center justify-end pb-1 text-center max-md:hidden">
-        <div
-          className="font-display text-[clamp(28px,4vw,48px)] leading-none drop-shadow-[0_4px_0_rgba(20,14,34,.5)]"
-          style={{ color: h.c }}
-        >
-          {h.n}
+      <div className="flex min-h-0 min-w-0 flex-col items-center justify-between gap-2 text-center max-md:hidden">
+        <div>
+          <div
+            className="font-display text-[clamp(22px,2.4vw,32px)] leading-none drop-shadow-[0_4px_0_rgba(20,14,34,.5)]"
+            style={{ color: accent }}
+          >
+            {h.n}
+          </div>
+          <div className="mt-1 text-[12.5px] font-semibold drop-shadow-[0_1px_4px_#000]">{skin ? skin.n : h.t}</div>
+          {skin && (
+            <span className="mt-1 inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-[.18em] text-ink" style={{ background: skin.c }}>
+              ✦ {skin.rarity}
+            </span>
+          )}
         </div>
-        <div className="mt-1.5 text-[14px] font-semibold drop-shadow-[0_1px_4px_#000]">{h.t}</div>
+        <SkinPicker hero={shown} name={h.n} selected={skinId} img={img} />
       </div>
 
       <div className="glass scroll pointer-events-auto min-h-0 overflow-auto p-4">
-        <h2 className="text-[20px] font-bold" style={{ color: h.c }}>
+        <div className="mb-3 md:hidden">
+          <SkinPicker hero={shown} name={h.n} selected={skinId} img={img} />
+        </div>
+        <h2 className="text-[20px] font-bold" style={{ color: accent }}>
           {h.n}
         </h2>
         <p className="mb-3 text-[11.5px] text-mist">
           {h.role} · {h.hp || 54} HP · {HARD[h.hard]}
         </p>
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-[.14em] text-mist">Способности · нажми, чтобы посмотреть</p>
         {['A', 'Q', 'E', 'F', 'R'].map(k => {
           const a = h.kit[k];
+          const look = (skin as { slots?: Record<string, { n: string; d: string }> } | null)?.slots?.[k];
           return (
             <button
               key={k}
@@ -190,7 +224,7 @@ export default function HeroSelect() {
             >
               <span
                 className="size-[38px] rounded-lg p-2 transition [&>svg]:size-full"
-                style={k === 'R' ? { background: h.c, color: '#1c1828' } : { background: '#ffffff12', color: h.c }}
+                style={k === 'R' ? { background: accent, color: '#1c1828' } : { background: '#ffffff12', color: accent }}
                 dangerouslySetInnerHTML={{ __html: icon(a.i) }}
               />
               <span>
@@ -202,6 +236,11 @@ export default function HeroSelect() {
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-[#c9c3d8] group-hover:text-white">
                   {spellDesc(shown, k) as string}
                 </span>
+                {look && (
+                  <span className="mt-1 block border-l-2 pl-2 text-[11px] leading-snug text-[#e4dcf5]" style={{ borderColor: accent }}>
+                    <b style={{ color: accent }}>✦ {look.n}.</b> {look.d}
+                  </span>
+                )}
               </span>
             </button>
           );

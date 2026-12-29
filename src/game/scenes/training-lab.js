@@ -67,6 +67,7 @@ export function startLab(hero = S.hero, from = 'menu') {
     u.face = Math.atan2(homes[i ? 0 : 2].x - u.x, homes[i ? 0 : 2].z - u.z);
     u.ax = homes[2].x;
     u.az = homes[2].z;
+    u.skin = i === 0 ? S.skins[u.p?.hero || u.hero] || null : null;
     views.set(u, new UnitView(u, scene, COLORS[i], i === 0));
   });
   for (const v of views.values()) {
@@ -91,6 +92,7 @@ export function startLab(hero = S.hero, from = 'menu') {
   ui.hud.classList.add('labhud'); // боевой HUD: плашки юнитов + док с HPNow игрока; лишнее (счёт/часы) прячет CSS
   ui.lab(hero, LB, {
     hero: h => startLab(h, labFrom),
+    skin: sid => labSetSkin(sid),
     cast: k => {
       LB.manual = 0;
       labCast(k);
@@ -100,6 +102,15 @@ export function startLab(hero = S.hero, from = 'menu') {
       LB[k] = !LB[k];
     },
   });
+}
+// смена облика в самой лабе: запоминаем как обычный выбор и переодеваем живой риг, сцену не перезапускаем
+export function labSetSkin(sid) {
+  const u = session.me;
+  if (!u) return;
+  if (sid) S.skins[u.hero] = sid;
+  else delete S.skins[u.hero];
+  store.set(S);
+  views.get(u)?.setSkin(sid || null);
 }
 export function exitLab() {
   if (labFrom === 'lobby' && labPrevM) {

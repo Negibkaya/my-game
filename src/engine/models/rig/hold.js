@@ -76,7 +76,7 @@ export class Hold {
     if (st.dead) return fixed([h.idle[0] - 0.05, h.idle[1] - 0.08, h.idle[2], 0.6, h.idle[4], h.idle[5], 1, 0]);
     if (st.fall || st.lift) return fixed(h.fall || [-0.52, 0.5, 0.1, -1.3, -0.4, 0.2, 1, 0]);
     if (st.win) return fixed(h.win || [-0.5, 0.64 + Math.abs(Math.sin(this.rig.t * 5)) * 0.06, 0.16, -1.5, 0, 0, 1, 0]);
-    const A = a && h.acts[a.n];
+    const A = a && h.acts[this.rig.actKey ?? a.n];
     if (!A) {
       // общие действия без своих ключей: вращение — оружие вытянуто в сторону
       if (a && a.n === 'spin') return fixed([-0.56, 0.32, 0.14, 0.05, -1.5, -1.5, 1, 0]);

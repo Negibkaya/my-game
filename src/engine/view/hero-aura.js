@@ -22,6 +22,13 @@ export function aura(fx, rig, hero, dt, s = {}) {
     return [x + Math.cos(a) * r, y + h0 + R() * (h1 - h0), z + Math.sin(a) * r];
   };
   switch (rig.spec.aura) {
+    case 'abyss': {
+      // аркана Нереи: всплывающие биолюминесцентные споры и чернильная дымка под щупальцами
+      if (every(1, 0.14)) fx.p(...around(0.6, 0.05, 1.6), { c: R() < 0.6 ? '#ff5ad9' : '#5dffe0', tex: T.dot, sz: 0.09, l: 1.3, vy: 0.55, a: 0.9 });
+      if (every(2, 0.16)) fx.p(...around(0.45, 0.05, 0.25), { c: '#2a0f52', k: 1, tex: T.smoke, sz: 0.55, l: 0.9, grow: 1, a: 0.55 }, true);
+      if (every(3, 0.7)) fx.p(...around(0.2, 0.03, 0.08), { c: '#c93fff', k: 1, tex: T.ring, sz: 0.7, l: 0.9, grow: 1.6, a: 0.45 }, true);
+      break;
+    }
     case 'tide': {
       // Нерея: пузырьки и круги на воде под ногами
       if (every(1, 0.18)) fx.p(...around(0.5, 0.1, 1.9), { c: '#bff6ff', tex: T.bubble, sz: 0.16, l: 1.1, vy: 0.7, grow: 0.4, a: 0.8 });

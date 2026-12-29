@@ -11,6 +11,7 @@ import { propMesh } from '../../engine/models/props.js';
 import { S } from '../config/settings.js';
 import { getState } from '../../services/store/ui-store.js';
 import { aura } from '../../engine/view/hero-aura.js';
+import { SKINS, skinKey } from '../../content/skins.js';
 
 // ---------- портреты: рендер каждой модели в маленький кадр
 export function portraits() {
@@ -21,8 +22,10 @@ export function portraits() {
     l = new THREE.DirectionalLight('#fff', 2.3);
   l.position.set(2, 3, 4);
   s.add(l, new THREE.HemisphereLight('#fff', '#9a8ab0', 1.7));
-  for (const id of HERO_IDS) {
-    const g = new Rig(id);
+  // базовые портреты плюс по одному на каждый скин (ключ `герой@скин`)
+  const list = HERO_IDS.flatMap(id => [[id, ''], ...(SKINS[id] || []).map(s => [id, s.id])]);
+  for (const [id, skin] of list) {
+    const g = new Rig(id, skin);
     g.pose(0.3, { face: 0.5 });
     g.pose(0.3, { face: 0.5 });
     s.add(g.root);
@@ -31,7 +34,7 @@ export function portraits() {
     c.position.set(0, y + 0.55, 4.1);
     c.lookAt(0, y, 0);
     r.render(s, c);
-    ui.img[id] = r.domElement.toDataURL();
+    ui.img[skinKey(id, skin)] = r.domElement.toDataURL();
     g.dispose();
   }
   r.dispose();
@@ -93,13 +96,15 @@ export function showcase() {
   show = { g, bits, rig: null, hero: S.hero, act: null, t: 0, next: 1.2 };
   setHero(getState().heroView || S.hero);
 }
-export function setHero(id) {
+export function setHero(id, skin = S.skins[id]) {
   if (!show) return;
+  clearPreview();
   show.rig?.dispose();
   show.wt?.dispose();
   show.wt = null;
   show.hero = id;
-  show.rig = new Rig(id);
+  show.skin = skin || null;
+  show.rig = new Rig(id, show.skin);
   show.g.add(show.rig.root);
   show.act = null;
   demo('A');
@@ -108,18 +113,59 @@ export function demo(k) {
   if (!show) return;
   const ab = HEROES[show.hero].kit[k],
     [n, d] = ab.act || ['cast', 0.5];
-  show.act = { n, t: 0, w: Math.max(0.3, ab.w || 0.15), d: Math.max(0.9, d * 1.5) };
+  clearPreview();
+  show.act = { n, k, t: 0, w: Math.max(0.3, ab.w || 0.15), d: Math.max(0.9, d * 1.5) };
   show.k = k;
   show.fired = false;
   show.next = 2.6;
 }
 export function endShow() {
   if (!show) return;
+  clearPreview();
   show.rig?.dispose();
   show.wt?.dispose();
   show.g.removeFromParent();
   fx.reset();
   show = null;
+}
+// ---------- витрина Нереи: кроме позы показываем сам эффект (снаряд, змея, омут, цунами)
+function clearPreview() {
+  const p = show?.preview;
+  if (!p) return;
+  show.preview = null;
+  p.v.end(false);
+}
+function preview(u, k) {
+  const x = Math.sin(u.face),
+    z = Math.cos(u.face);
+  fx.cast(u, k);
+  if (k === 'A' || k === 'Q') {
+    const p = { own: u, look: k === 'Q' ? 'icewave' : 'orb', c: '#3fc8ff', x: x * 0.8, z: z * 0.8, y: k === 'Q' ? 0.5 : 1.1, dx: x, dz: z, r: k === 'Q' ? 0.95 : 0.3 };
+    show.preview = { v: fx.proj(p), p, t: k === 'Q' ? 0.5 : 0.3, sp: k === 'Q' ? 7 : 9, hit: true };
+  } else if (k === 'E') {
+    const o = { own: u, u, kind: 'tide', x: 0, z: 0, r: 2.4, t: 2.2 };
+    show.preview = { v: fx.zone(o), o, t: 2.2 };
+  } else if (k === 'R') {
+    fx.tele(0, 0, 4, 1, '#3fc8ff', u);
+    fx.after(1, () => show && fx.boom(0, 0, 4, '#3fc8ff', 'water', 'nerea', u));
+  }
+}
+function stepPreview(dt) {
+  const s = show.preview;
+  if (!s) return;
+  s.t -= dt;
+  if (s.p) {
+    s.p.x += s.p.dx * s.sp * dt;
+    s.p.z += s.p.dz * s.sp * dt;
+    s.v.update(dt);
+  } else {
+    s.o.t = s.t;
+    s.v.update(dt, s.o);
+  }
+  if (s.t <= 0) {
+    show.preview = null;
+    s.v.end(s.hit);
+  }
 }
 export function stepShow(dt) {
   const s = show,
@@ -127,17 +173,20 @@ export function stepShow(dt) {
   s.t += dt;
   s.next -= dt;
   if (s.next <= 0) demo('AQEFR'[Math.floor(Math.random() * 5)]);
+  stepPreview(dt);
   const yaw = 0.35 + Math.sin(s.t * 0.35) * 0.25,
-    u = { hero: s.hero, x: 0, y: 0, z: 0, face: yaw };
+    u = (s.unit ??= { x: 0, y: 0, z: 0 });
+  Object.assign(u, { hero: s.hero, skin: s.skin, face: yaw });
   if (s.act) {
     s.act.t += dt;
     if (!s.fired && s.act.t > s.act.w) {
       s.fired = true;
       const c = HEROES[s.hero].c,
         n = s.act.n;
-      if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash(u, yaw, 1.9, n === 'spin' ? 6.28 : 2, c);
+      if (s.hero === 'nerea') preview(u, s.k);
+      else if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash(u, yaw, 1.9, n === 'spin' ? 6.28 : 2, c);
       else fx.cast(u, s.k);
-      if (s.k === 'R') {
+      if (s.k === 'R' && s.hero !== 'nerea') {
         fx.pillar(0, 0, 1, c, 0.7, 7);
         fx.wave(0, 0, 2.6, c, 0.6);
         fx.themed(s.hero, 0, 1, 0, 30, { sp: 5, up: 2, l: 1 });
@@ -161,8 +210,9 @@ export function stepShow(dt) {
     o.position.y = -0.2 + Math.sin(s.t * 1.1 + o.userData.s) * 0.05 * (o.userData.d - 1) - f * f * 24;
   }
   const wide = W > 1060;
-  cam.position.set(0, 4.7, 15.5);
+  // герой крупнее и выше центра: снизу по центру лежат карточки обликов
+  cam.position.set(0, 4.8, 16.4);
   cam.lookAt(0, 0.75, 0);
-  cam.setViewOffset(W, H, 0, wide ? -H * 0.02 : H * 0.12, W, H);
+  cam.setViewOffset(W, H, 0, wide ? H * 0.075 : H * 0.14, W, H);
   fx.time = 0;
 }

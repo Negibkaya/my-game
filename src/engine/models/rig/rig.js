@@ -49,8 +49,8 @@ const pivot = (parent, x, y, z, o) => {
 };
 
 export class Rig {
-  constructor(id) {
-    const b = baked(id),
+  constructor(id, model = id) {
+    const b = baked(model),
       s = b.s,
       M = (this.mats = makeMats());
     this.id = id;
@@ -177,6 +177,7 @@ export class Rig {
     this.turn = 0;
     this.lift = 0;
     this.life = new Life(id);
+    this.swings = 0; // счётчик тычек: скины чередуют анимации атаки
   }
   // st: {face, speed, mdir, act:{n,t,w,d,alt}, stun, fall, air, dash, frozen, dead, win, lift, hurt}
   pose(dt, st = {}) {
@@ -301,30 +302,37 @@ export class Rig {
     // --- действие: замах → удар → проводка → возврат ---
     const a = st.act;
     let fast = 15;
-    if (a && ACTS[a.n]) {
-      const A = ACTS[a.n],
-        W = timeline(a);
-      if (a !== this.lastAct) {
-        // новый объект действия того же замаха приходит каждый кадр при канале — сравниваем по началу
-        if (!this.lastAct || a.t < this.lastAct.t || a.n !== this.lastAct.n) this.combo++;
-        this.lastAct = a;
+    if (a && a !== this.lastAct) {
+      // новый объект действия того же замаха приходит каждый кадр при канале — сравниваем по началу
+      if (!this.lastAct || a.t < this.lastAct.t || a.n !== this.lastAct.n) {
+        this.combo++;
+        if (a.k === 'A') this.swings++;
       }
+    }
+    // скин может подменить анимацию слота своей (spec.slotActs → spec.acts и hold.acts)
+    const own = a?.k && this.spec.slotActs?.[a.k],
+      key = own ? (Array.isArray(own) ? own[this.swings % own.length] : own) : a?.n;
+    this.actKey = a ? key : null;
+    const A = a && (this.spec.acts?.[key] || ACTS[key]);
+    if (A) {
+      const W = timeline(a);
+      this.lastAct = a;
       // кулачные удары чередуют руки
       const mirror = a.n === 'punch' && (a.alt || this.combo % 2 === 0);
       const hasLegs = 1 - run * 0.82;
       for (const j in A) {
         const [wu, hit, fol] = A[j];
-        const key = mirror ? MIRROR[j] || j : j;
+        const joint = mirror ? MIRROR[j] || j : j;
         const flip = mirror && (j === 'ty' || j === 'tz' || j === 'hy' || j === 'arz' || j === 'alz') ? -1 : 1;
         const val = (wu * W.a + hit * W.b + fol * W.c) * flip;
         if (j === 'spin') {
           // полные обороты назад не раскручиваются
           P.spin = W.phase === 'recover' ? fol : val;
         } else if (LEG[j]) {
-          P[key] = P[key] * (1 - (1 - W.i) * hasLegs) + val * hasLegs;
+          P[joint] = P[joint] * (1 - (1 - W.i) * hasLegs) + val * hasLegs;
         } else if (ARM[j]) {
-          P[key] = P[key] * W.i + val;
-        } else P[key] += val;
+          P[joint] = P[joint] * W.i + val;
+        } else P[joint] += val;
       }
       fast = W.phase === 'windup' || W.phase === 'recover' ? 28 : 70;
     } else this.lastAct = null;

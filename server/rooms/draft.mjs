@@ -139,6 +139,7 @@ export function endPick(room) {
       name: s.name,
       bot: s.bot,
       hero: s.hero,
+      skin: memberById(room, s.id)?.skins?.[s.hero] || null,
       level: s.level,
       color: s.color,
       team: s.team,

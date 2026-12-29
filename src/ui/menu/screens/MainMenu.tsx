@@ -1,3 +1,4 @@
+import { skinKey } from '../../../content/skins.js';
 import { FaChevronDown, FaChevronRight, FaCog, FaScroll, FaGraduationCap, FaRobot, FaSearch, FaShieldAlt, FaUsers } from 'react-icons/fa';
 import { api, Dropdown, Item, Logo, useGame } from '../components/kit';
 
@@ -28,7 +29,7 @@ export default function MainMenu() {
               <FaGraduationCap className="text-[18px] text-mist" /> Тренировочное лобби
             </button>
             <button className={ghost} data-a="patch" onClick={() => api.openPatch()}>
-              <FaScroll className="text-[18px] text-gold" /> Патчноут 1.3
+              <FaScroll className="text-[18px] text-gold" /> Патчноут 1.5
               <span className="ml-auto rounded bg-ember px-1.5 py-0.5 text-[10px] font-bold text-white">NEW</span>
             </button>
             {admin && (
@@ -57,7 +58,7 @@ export default function MainMenu() {
           trigger={(open, toggle) => (
             <button onClick={toggle} aria-label="Профиль" className="flex cursor-pointer items-center gap-2 text-mist hover:text-white">
               <span className="size-11 overflow-hidden rounded-full border-2 border-white/25 bg-[#2a2439]">
-                <img src={img[S.hero]} alt="" className="size-full scale-125 object-cover" />
+                <img src={img[skinKey(S.hero, S.skins[S.hero])]} alt="" className="size-full scale-125 object-cover" />
               </span>
               <FaChevronDown className={`text-[11px] transition ${open ? 'rotate-180' : ''}`} />
             </button>

@@ -1,4 +1,5 @@
 import { HEROES } from '../../content/heroes/index.js';
+import { cleanSkins } from '../../content/skins.js';
 import { SCHEMES, setBinds, getBinds, cloneBinds } from '../../engine/input/input.js';
 import { MODES } from '../../shared/modes.js';
 import { applyBalance, defaultBalance } from '../../core/balance/balance.js';
@@ -33,8 +34,10 @@ export const S = {
   mode: '2v2',
   scoring: null,
   binds: null,
+  skins: {}, // {герой: id скина}
   ...store.get(),
 };
+S.skins = cleanSkins(S.skins);
 if (!['auto', 'high', 'low'].includes(S.gfx)) S.gfx = 'auto';
 if (!HEROES[S.hero]) S.hero = 'volta';
 if (!SCHEMES[S.scheme]) S.scheme = 'wasd';

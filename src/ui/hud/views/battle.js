@@ -1,3 +1,4 @@
+import { skinKey } from '../../../content/skins.js';
 import { HEROES, BLINK } from '../../../content/heroes/index.js';
 import { statusLabel } from '../status-label.js';
 import { SCHEMES } from '../../../engine/input/input.js';
@@ -22,7 +23,7 @@ export const battleMethods = {
       L = SCHEMES[this.S.scheme].lab;
     this.hud =
       $(`<div id="hud" style="--hc:${h.c}"><div class="veil"></div><div class="plates"></div><div class="chips"></div><div class="clock"></div><div class="goal"></div><div class="mapinfo" hidden></div><div class="mapev" hidden><i>➤</i><span></span><u></u></div><div class="feed"></div><div class="ban dg" hidden></div><div class="tip" hidden></div>
-      <div class="dock"><div class="me-p"><img alt="" src="${this.img[me.hero]}"></div><div class="mid"><div class="hp"><u></u><i></i><b></b><span class="kbx" title="Чем меньше HP, тем сильнее тебя отталкивает" hidden></span></div><div class="slots">${SL.map(k => `<button class="sl ${k}" data-k="${k}">${icon(k === 'B' ? BLINK.i : h.kit[k].i)}<kbd>${L[k]}</kbd><em></em>${k === 'A' ? '<span class="pips"><i></i><i></i><i></i><i></i></span>' : ''}</button>`).join('')}</div></div></div></div>`);
+      <div class="dock"><div class="me-p"><img alt="" src="${this.img[skinKey(me.hero, me.skin || this.M.players.find(p => p.u === me)?.skin)]}"></div><div class="mid"><div class="hp"><u></u><i></i><b></b><span class="kbx" title="Чем меньше HP, тем сильнее тебя отталкивает" hidden></span></div><div class="slots">${SL.map(k => `<button class="sl ${k}" data-k="${k}">${icon(k === 'B' ? BLINK.i : h.kit[k].i)}<kbd>${L[k]}</kbd><em></em>${k === 'A' ? '<span class="pips"><i></i><i></i><i></i><i></i></span>' : ''}</button>`).join('')}</div></div></div></div>`);
     this.r.append(this.hud);
     const q = s => this.hud.querySelector(s);
     this.e = {
@@ -118,7 +119,7 @@ export const battleMethods = {
     }
   },
   chip(p) {
-    return `<div class="pc ${this.mine(p) ? 'me' : ''} ${p.u?.dead ? 'dead' : ''} ${p.gone ? 'gone' : ''}" style="--pc:${COLORS[p.color]}" title="${esc(p.name)}${p.gone ? ' — вышел из матча' : ''}"><img alt="" src="${this.img[p.hero]}">${p.gone ? '<i class="gone-x">✕</i>' : ''}${p.tm ? '' : `<b>${p.score}</b>`}</div>`;
+    return `<div class="pc ${this.mine(p) ? 'me' : ''} ${p.u?.dead ? 'dead' : ''} ${p.gone ? 'gone' : ''}" style="--pc:${COLORS[p.color]}" title="${esc(p.name)}${p.gone ? ' — вышел из матча' : ''}"><img alt="" src="${this.img[skinKey(p.hero, p.skin)]}">${p.gone ? '<i class="gone-x">✕</i>' : ''}${p.tm ? '' : `<b>${p.score}</b>`}</div>`;
   },
   chips() {
     const P = this.M.players,

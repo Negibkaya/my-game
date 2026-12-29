@@ -47,6 +47,7 @@ export interface PickPlayer {
   gone?: boolean;
   ready?: boolean;
   turn?: boolean;
+  skin?: string | null;
 }
 export interface HeroView {
   online: boolean;
@@ -95,6 +96,7 @@ export interface Prefs {
   mode: ModeId;
   scoring: Scoring;
   binds: Binds;
+  skins: Record<string, string>;
 }
 export interface GameState {
   ready: boolean;
@@ -127,6 +129,7 @@ export interface Api {
   leaveLobby(): void;
   previewHero(h: string | null): void;
   pickHero(h: string): void;
+  pickSkin(hero: string, skin: string): void;
   ready(): void;
   demo(k: string): void;
   fight(): void;

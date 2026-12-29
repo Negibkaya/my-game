@@ -15,7 +15,7 @@ export class UnitView {
     this.u = u;
     this.me = me;
     this.scene = scene;
-    this.rig = new Rig(u.hero);
+    this.rig = new Rig(u.hero, u.skin);
     this.g = new THREE.Group();
     this.g.add(this.rig.root);
     scene.add(this.g);
@@ -158,7 +158,7 @@ export class UnitView {
       this.released = u.rel;
       if (u.rel && alive) fx.cast(u, u.rel.k);
     }
-    if (u.flash > this.flashWas + 0.02 && !u.dead) fx.impact(u.x, 1 + u.y, u.z, u.lastBy?.hero || u.hero, false);
+    if (u.flash > this.flashWas + 0.02 && !u.dead) fx.impact(u.x, 1 + u.y, u.z, u.lastBy?.hero || u.hero, false, u.lastBy);
     this.flashWas = u.flash;
     this.trail(dt, fx, alive);
     this.swing(dt, alive);
@@ -254,6 +254,15 @@ export class UnitView {
       fx.p(u.x + (R() - 0.5) * 1.2, 0.1, u.z + (R() - 0.5) * 1.2, { c: '#c48cff', tex: T.streak, sz: 0.15, l: 0.5, vy: 4, stretch: 0.2 });
     if (u.own && roll(20)) fx.p(...near(0.8, 0.1), { c: '#ff8a2a', tex: T.flame, sz: 0.5, l: 0.35, vy: 1.6, rot: 0 });
     if (mv > 4.5 && !u.leap && this.rig.spec.kind !== 'float' && roll(6)) fx.dust(u.x, u.z, 1);
+  }
+  // смена облика на лету (тренировочное лобби): новый риг того же героя, кольцо/эффекты статусов остаются
+  setSkin(skin) {
+    this.u.skin = skin || null;
+    this.wt?.dispose(); // шлейф оружия привязан к хвату старого рига
+    this.wt = null;
+    this.rig.dispose();
+    this.rig = new Rig(this.u.hero, this.u.skin);
+    this.g.add(this.rig.root);
   }
   dispose() {
     this.wt?.dispose();

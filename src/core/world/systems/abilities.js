@@ -77,7 +77,7 @@ export const abilitiesMethods = {
     return o;
   },
   boom(o) {
-    if (o.boomFx !== false) this.fx.boom(o.x, o.z, o.r, o.c, o.kind, o.own?.hero);
+    if (o.boomFx !== false) this.fx.boom(o.x, o.z, o.r, o.c, o.kind, o.own?.hero, o.own); // o.own — только для скинов, на симуляцию не влияет
     if (o.tile) this.arena.damage(o.x, o.z, o.tr ?? o.r * 0.85, o.tile);
     let n = 0;
     for (const t of this.foes(o.u))

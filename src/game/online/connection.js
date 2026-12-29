@@ -64,6 +64,7 @@ export function netNext(final) {
       name: p.name,
       bot: !!p.bot,
       hero: p.hero,
+      skin: p.skin,
       score: p.score,
       color: p.color,
       team: p.team,

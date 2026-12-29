@@ -25,6 +25,7 @@ export function roomStateFor(room, forClient) {
           ready: room.readyColors.has(s.color),
           turn: !!room.draft && room.draftOrder[room.turnIdx] === s.color,
           hero: room.picks[s.color] || null,
+          skin: memberById(room, s.id)?.skins?.[room.picks[s.color]] || null,
           score: s.score,
           color: s.color,
           team: s.team,

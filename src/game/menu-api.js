@@ -128,6 +128,17 @@ Object.assign(api, {
       ui.lobby(session.M);
     }
   },
+  // скин — косметика: менять можно до самого старта раунда, даже после «Готов»
+  pickSkin(hero, skin) {
+    click();
+    if (skin) S.skins[hero] = skin;
+    else delete S.skins[hero];
+    store.set(S);
+    setHero(hero, skin || null);
+    ui.refresh();
+    if (NET.mode === 'online') net.send({ t: 'skins', skins: S.skins });
+    else if (session.M) ui.lobby(session.M);
+  },
   ready() {
     click();
     if (NET.mode === 'online') net.send({ t: 'ready' });

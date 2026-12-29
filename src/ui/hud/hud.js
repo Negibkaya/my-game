@@ -35,6 +35,7 @@ export class UI {
         players: match.players.map(p => ({
           name: p.name,
           hero: p.me ? this.S.hero : match.round ? p.hero : null,
+          skin: p.me ? this.S.skins[this.S.hero] || null : match.round ? p.skin : null,
           score: p.score,
           bot: !!p.bot,
           me: !!p.me,

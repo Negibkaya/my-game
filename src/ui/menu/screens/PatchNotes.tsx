@@ -4,6 +4,7 @@ import { HEROES } from '../../../content/heroes/index.js';
 import { icon } from '../../hud/icons.js';
 import { api, CloseButton, Dropdown, Item, Overlay, useGame } from '../components/kit';
 import Patch13 from './Patch13';
+import Patch15 from './Patch15';
 import { HERO_PATCH, HERO_PATCH_11, HERO_PATCH_12, type HeroPatch, type Tag } from '../patch/data';
 import forestOld from '../../../assets/patch/forest_old.jpg';
 import forestNew from '../../../assets/patch/forest_new.jpg';
@@ -37,7 +38,7 @@ const TAGS: Record<Tag, [string, string]> = {
   new: ['Новый герой', 'bg-[#e08a2d]'],
 };
 
-const VER = { '1.3': 'Живая сталь', '1.2': 'Прилив', '1.1': 'Долгий бой', '1.0': 'Без швов' } as const;
+const VER = { '1.5': 'Облики', '1.3': 'Живая сталь', '1.2': 'Прилив', '1.1': 'Долгий бой', '1.0': 'Без швов' } as const;
 type Ver = keyof typeof VER;
 const VERS = Object.keys(VER) as Ver[]; // новый патч — первым в списке
 const SECTIONS = [
@@ -236,7 +237,7 @@ export default function PatchNotes() {
               )}
             </Dropdown>
           </div>
-          {SECTIONS.map(([id, name, Icon]) => (
+          {SECTIONS.filter(([id]) => ver !== '1.5' || id === 'main' || id === 'anim').map(([id, name, Icon]) => (
             <button key={id} onClick={() => go(id)} data-tab={id} className={`btn tab !justify-start px-3 py-2 text-[13px] ${tab === id ? 'on' : ''}`}>
               <Icon /> {ver === '1.3' && id === 'items' ? 'Эффекты' : ver === '1.3' && id === 'heroes' ? 'Модели' : name}
             </button>
@@ -248,6 +249,7 @@ export default function PatchNotes() {
             <CloseButton onClick={() => api.closeModal()} />
           </div>
           <div ref={body} className="scroll min-h-0 flex-1 overflow-auto p-4">
+            {ver === '1.5' && <Patch15 tab={tab} />}
             {ver === '1.3' && <Patch13 tab={tab} />}
             {ver === '1.0' && tab === 'main' && (
               <>

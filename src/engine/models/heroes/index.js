@@ -17,6 +17,7 @@ import mortis from './specs/mortis.js';
 import klats from './specs/klats.js';
 import oro from './specs/oro.js';
 import nerea from './specs/nerea.js';
+import nereaAbyss from './specs/nerea-abyss.js';
 import atlant from './specs/atlant.js';
 import rys from './specs/rys.js';
 import kar from './specs/kar.js';
@@ -43,6 +44,7 @@ export const SPEC = {
   klats,
   oro,
   nerea,
+  'nerea@abyss': nereaAbyss, // скины лежат под ключом `герой@скин` (content/skins.js)
   atlant,
   rys,
   kar,
