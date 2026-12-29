@@ -29,6 +29,22 @@ export function aura(fx, rig, hero, dt, s = {}) {
       if (every(3, 0.7)) fx.p(...around(0.2, 0.03, 0.08), { c: '#c93fff', k: 1, tex: T.ring, sz: 0.7, l: 0.9, grow: 1.6, a: 0.45 }, true);
       break;
     }
+    case 'stars': {
+      // аркана Бабаха: звезда в рюкзаке за спиной пульсирует и искрит, дуло пушки светится
+      rig.body.updateWorldMatrix(true, false);
+      pa.set(0, 0.3, -0.47).applyMatrix4(rig.body.matrixWorld);
+      fx.p(pa.x, pa.y, pa.z, { c: '#ffe9a0', tex: T.glow, sz: 0.65 + Math.sin(rig.auraT * 9) * 0.12, l: 0.04, a: 0.65 });
+      if (every(1, 0.14)) fx.p(...around(0.55, 0.1, 1.7), { c: R() < 0.6 ? '#ffe08a' : '#a8dcff', tex: T.star, sz: 0.1 + R() * 0.07, l: 1.2, vy: 0.5, k: 1.5 });
+      if (every(2, 0.24)) {
+        const a = R() * TAU;
+        fx.p(pa.x + Math.cos(a) * 0.24, pa.y + (R() - 0.4) * 0.24, pa.z + Math.sin(a) * 0.24, { c: '#fff6d8', tex: T.dot, sz: 0.07, l: 0.3, k: 1.8 });
+      }
+      if (every(3, 1.1)) fx.p(x, y + 0.04, z, { c: '#ffd76a', k: 1, tex: T.ring, sz: 0.7, l: 1.1, grow: 1.5, a: 0.32 }, true);
+      rig.hold.point(0.55, pb);
+      fx.p(pb.x, pb.y, pb.z, { c: '#ffcf5c', tex: T.glow, sz: 0.55 + Math.sin(rig.auraT * 11) * 0.1, l: 0.05, a: 0.5 });
+      if (every(4, 0.35)) fx.p(pb.x, pb.y, pb.z, { c: '#ffe9a0', tex: T.star, sz: 0.22, l: 0.3, k: 1.6, spin: 5 });
+      break;
+    }
     case 'tide': {
       // Нерея: пузырьки и круги на воде под ногами
       if (every(1, 0.18)) fx.p(...around(0.5, 0.1, 1.9), { c: '#bff6ff', tex: T.bubble, sz: 0.16, l: 1.1, vy: 0.7, grow: 0.4, a: 0.8 });

@@ -27,16 +27,19 @@ try {
   await wait(200);
   b.send({ t: 'join', v: PROTO, name: 'B', code: a.last('room').code });
   await wait(200);
-  b.send({ t: 'skins', skins: { nerea: '<script>', volta: 'abyss' } });
+  b.send({ t: 'skins', skins: { nerea: '<script>', volta: 'abyss', babah: 'nope' } });
   a.send({ t: 'startMatch' });
   await wait(200);
   a.send({ t: 'pick', hero: 'nerea' });
-  b.send({ t: 'pick', hero: 'volta' });
+  b.send({ t: 'pick', hero: 'babah' });
+  b.send({ t: 'skins', skins: { babah: 'stars' } }); // вторая аркана — «Звёздный канонир»
   a.send({ t: 'skins', skins: { nerea: 'abyss' } });
   await wait(250);
   const seen = b.last('room').players;
   check(seen.find(p => p.hero === 'nerea')?.skin === 'abyss', 'соперник видит скин в окне выбора');
-  check(seen.find(p => p.hero === 'volta')?.skin === null, 'неизвестный скин отброшен');
+  check(seen.find(p => p.hero === 'babah')?.skin === 'stars', 'аркана Бабаха тоже видна сопернику');
+  check(a.last('room').players.find(p => p.hero === 'babah' && p.name === 'B')?.skin === 'stars', 'хозяин видит свою аркану Бабаха');
+  check(!JSON.stringify(a.last('room').players).includes('nope'), 'неизвестный скин отброшен');
   a.send({ t: 'ready' });
   a.send({ t: 'skins', skins: {} });
   a.send({ t: 'skins', skins: { nerea: 'abyss' } }); // после «Готов» менять скин можно
@@ -44,6 +47,7 @@ try {
   await wait(400);
   const start = b.last('roundStart');
   check(start?.players.find(p => p.hero === 'nerea')?.skin === 'abyss', 'скин приходит в roundStart');
+  check(start?.players.find(p => p.hero === 'babah')?.skin === 'stars', 'аркана Бабаха приходит в roundStart');
   a.close();
   b.close();
 } finally {

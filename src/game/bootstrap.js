@@ -5,6 +5,7 @@ import '../engine/fx/signature-fx.js'; // почерк героев: удары,
 import '../engine/fx/nerea-fx.js'; // вода Нереи — после общего «почерка», чтобы перекрыть его
 import '../engine/fx/nerea-abyss-fx.js'; // аркана: перехватывает только юнитов со скином, поэтому после базовой воды
 import '../engine/fx/kar-fx.js'; // воронья стая Кара
+import '../engine/fx/babah-stars-fx.js'; // аркана Бабаха: перехватывает только юнитов со скином, поэтому после общего «почерка»
 import './match/round.js'; // подписки fx.on.*
 import './input/controls.js'; // подписки ввода и HUD
 import './online/handlers.js'; // обработчики сети

@@ -183,6 +183,7 @@ export function onKill(u, by, cause) {
   scoreKill(session.M.players, u, by, session.M.scoring);
   botReact(u, by);
   if (by && by !== u && by.skin === 'abyss') fx.abyssKill(u.x, u.z); // фирменное добивание арканы
+  if (by && by !== u && by.hero === 'babah' && by.skin === 'stars') fx.starsKill(u.x, u.z); // аркана Бабаха: в небо падающей звездой
   ui.kill(u, by, cause);
   if (by === session.me) ui.ban(cause === 'fall' ? 'В пропасть!' : 'Повержен!', '', 900);
   const a = session.w.alive(),

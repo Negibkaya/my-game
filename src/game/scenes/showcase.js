@@ -13,6 +13,8 @@ import { getState } from '../../services/store/ui-store.js';
 import { aura } from '../../engine/view/hero-aura.js';
 import { SKINS, skinKey } from '../../content/skins.js';
 
+const stars = u => u.hero === 'babah' && u.skin === 'stars';
+
 // ---------- портреты: рендер каждой модели в маленький кадр
 export function portraits() {
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -129,6 +131,7 @@ export function endShow() {
   show = null;
 }
 // ---------- витрина Нереи: кроме позы показываем сам эффект (снаряд, змея, омут, цунами)
+// (а ниже — витрина арканы Бабаха «Звёздный канонир»)
 function clearPreview() {
   const p = show?.preview;
   if (!p) return;
@@ -150,6 +153,34 @@ function preview(u, k) {
     fx.after(1, () => show && fx.boom(0, 0, 4, '#3fc8ff', 'water', 'nerea', u));
   }
 }
+// звёздная картечь, залп комет, комета-выпад, старт прыжка и сверхновая.
+// В витрине камера стоит перед героем, поэтому эффекты уходят вправо от него, а не в объектив
+function previewStars(u, k) {
+  const c = '#ffd76a',
+    boom = (x, z, r) => fx.boom(x, z, r, c, 'fire', 'babah', u);
+  fx.cast(u, k);
+  if (k === 'A') {
+    const p = { own: u, look: 'pellet', c, x: 0.9, z: 0.3, y: 1.3, dx: 1, dz: 0.25, r: 0.3 };
+    show.preview = { v: fx.proj(p), p, t: 0.3, sp: 9, hit: true };
+  } else if (k === 'Q') {
+    for (let i = 0; i < 3; i++) {
+      const tx = 1.5 + i * 0.85,
+        tz = 0.8 - i * 0.35,
+        wait = 0.75 + i * 0.22;
+      fx.tele(tx, tz, 1.3, wait, c, u);
+      fx.after(0.14 * i, () => show && fx.lob(0, 0, tx, tz, wait, 'rocket', c, u));
+      fx.after(wait, () => show && boom(tx, tz, 1.4));
+    }
+  } else if (k === 'E') {
+    const p = { own: u, look: 'rocket', c, x: 0.9, z: 0.3, y: 1.2, dx: 1, dz: 0.25, r: 0.5 };
+    show.preview = { v: fx.proj(p), p, t: 0.34, sp: 9, hit: true, boom: 1.6 };
+  } else if (k === 'F') fx.after(0.55, () => show && boom(1.9, 0.5, 1.8));
+  else if (k === 'R') {
+    fx.tele(2.7, 0.6, 3.2, 1.9, c, u);
+    fx.after(0.6, () => show && fx.megaBomb(2.7, 0.6, 1.2, u));
+    fx.after(2.4, () => show && boom(2.7, 0.6, 3.8));
+  }
+}
 function stepPreview(dt) {
   const s = show.preview;
   if (!s) return;
@@ -165,6 +196,7 @@ function stepPreview(dt) {
   if (s.t <= 0) {
     show.preview = null;
     s.v.end(s.hit);
+    if (s.boom) fx.boom(s.p.x, s.p.z, s.boom, '#ffd76a', 'fire', 'babah', s.p.own); // комета арканы Бабаха: звезда на месте попадания
   }
 }
 export function stepShow(dt) {
@@ -184,9 +216,10 @@ export function stepShow(dt) {
       const c = HEROES[s.hero].c,
         n = s.act.n;
       if (s.hero === 'nerea') preview(u, s.k);
+      else if (stars(u)) previewStars(u, s.k);
       else if (n === 'slash' || n === 'punch' || n === 'spin') fx.slash(u, yaw, 1.9, n === 'spin' ? 6.28 : 2, c);
       else fx.cast(u, s.k);
-      if (s.k === 'R' && s.hero !== 'nerea') {
+      if (s.k === 'R' && s.hero !== 'nerea' && !stars(u)) {
         fx.pillar(0, 0, 1, c, 0.7, 7);
         fx.wave(0, 0, 2.6, c, 0.6);
         fx.themed(s.hero, 0, 1, 0, 30, { sp: 5, up: 2, l: 1 });

@@ -23,11 +23,15 @@ const STEP = {
     fx.p(u.x + Math.cos(a) * 0.5, 0.9, u.z + Math.sin(a) * 0.5, { c: '#c48cff', tex: T.star, sz: 0.3, l: 0.4 });
   },
 };
+const STAR_STEP = (fx, u) => {
+  for (let i = 0; i < 2; i++)
+    fx.p(jit(u.x, 0.5), jit(0.5, 0.6), jit(u.z, 0.5), { c: R() < 0.6 ? '#ffd76a' : '#a8dcff', k: 1.6, tex: R() < 0.3 ? T.star : T.dot, sz: 0.12, l: 0.45, vy: -0.5, g: 2 });
+};
 const RATE = { ineya: 16, volta: 24, eon: 16 };
 
 export function dashFlair(view, fx, dt) {
   const u = view.u,
-    fn = STEP[u.hero];
+    fn = u.hero === 'babah' && u.skin === 'stars' ? STAR_STEP : STEP[u.hero]; // аркана Бабаха — звёздная пыль вместо огня
   view.flair = (view.flair || 0) - dt;
   if (view.flair > 0) return;
   view.flair = 1 / (RATE[u.hero] || 34);

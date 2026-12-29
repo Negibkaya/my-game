@@ -187,7 +187,7 @@ export class UnitView {
     }
     if (!this.tr) {
       if (!moving) return;
-      const th = THEME[u.hero];
+      const th = u.hero === 'babah' && u.skin === 'stars' ? { c: '#ffd76a', c2: '#a8dcff' } : THEME[u.hero]; // аркана Бабаха — золото и звёздный свет
       this.tr = [new Trail(th.c, 0.55, { life: 0.22, k: 1.1 }), new Trail(th.c2, 0.12, { life: 0.3, k: 1.6 })];
       for (const t of this.tr) this.scene.add(t.mesh);
     }

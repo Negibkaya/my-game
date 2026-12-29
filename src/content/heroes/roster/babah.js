@@ -70,7 +70,7 @@ export default {
             x = u.x + a.dx * d,
             z = u.z + a.dz * d,
             T = 0.45 + i * 0.14;
-          w.fx.lob(u.x, u.z, x, z, T, 'bomb', '#ffb13c');
+          w.fx.lob(u.x, u.z, x, z, T, 'bomb', '#ffb13c', u); // u — владельец для скина, на симуляцию не влияет
           w.area({
             u,
             x,
@@ -142,8 +142,8 @@ export default {
       ai: { k: 'area', delay: 1.8 },
       fn: (w, u, a) => {
         const { x, z } = a;
-        w.fx.lob(u.x, u.z, x, z, 0.6, 'bomb', '#ffb13c');
-        w.delay(0.6, () => w.fx.megaBomb(x, z, 1.2));
+        w.fx.lob(u.x, u.z, x, z, 0.6, 'bomb', '#ffb13c', u);
+        w.delay(0.6, () => w.fx.megaBomb(x, z, 1.2, u));
         w.area({
           u,
           x,
@@ -162,7 +162,7 @@ export default {
               const g = off + i * 1.2566,
                 px = x + D.sin(g) * 4.2,
                 pz = z + D.cos(g) * 4.2;
-              w.fx.lob(x, z, px, pz, 0.6, 'bomb', '#ffb13c');
+              w.fx.lob(x, z, px, pz, 0.6, 'bomb', '#ffb13c', u);
               w.area({ u, x: px, z: pz, r: 1.4, delay: 0.6, dmg: 1, kb: 2, tile: 1, tr: 0.8, kind: 'fire' });
             }
           },

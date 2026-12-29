@@ -9,6 +9,7 @@ import kvaks from './specs/kvaks.js';
 import ineya from './specs/ineya.js';
 import kitsu from './specs/kitsu.js';
 import babah from './specs/babah.js';
+import babahStars from './specs/babah-stars.js';
 import noks from './specs/noks.js';
 import silfa from './specs/silfa.js';
 import icarus from './specs/icarus.js';
@@ -36,6 +37,7 @@ export const SPEC = {
   ineya,
   kitsu,
   babah,
+  'babah@stars': babahStars, // аркана «Звёздный канонир»
   noks,
   silfa,
   icarus,
