@@ -80,7 +80,7 @@ export function Result() {
                     <img src={img[p.hero]} alt="" className="size-9 shrink-0 object-cover" />
                     <span className="min-w-0">
                       <b className="block truncate text-[13px]">{p.me ? 'Ты' : p.name}</b>
-                      <small className="block text-[11px] text-mist">{HEROES[p.hero].n}</small>
+                      <small className="block text-[11px] text-mist">{HEROES[p.hero.split('@')[0]].n}</small>
                     </span>
                   </span>
                   <span className="text-center text-[13px] tabular-nums">{p.kills}</span>
