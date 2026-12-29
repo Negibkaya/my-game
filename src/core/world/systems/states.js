@@ -33,7 +33,7 @@ export const statesMethods = {
   /** Щит: прибавка n, потолок cap, держится dur секунд. */
   addShield(u, n, dur, cap = 99) {
     u = u.own || u;
-    u.shield = Math.min(cap, u.shield + n);
+    u.shield = Math.max(u.shield, Math.min(cap, u.shield + n)); // щиты только складываются: маленький потолок не срезает уже накопленное
     u.shieldT = Math.max(u.shieldT, dur);
     this.fx.burst(u.x, 1.2 + u.y, u.z, '#8ec5ff', 8, { sp: 2.5, up: 2 });
   },

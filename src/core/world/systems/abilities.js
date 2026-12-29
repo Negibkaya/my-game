@@ -24,6 +24,7 @@ export const abilitiesMethods = {
   proj(o) {
     const src = o.u.own || o.u;
     o.atk ??= this.atk;
+    o.k ??= this.slot;
     o._pmul ??= src._pmul;
     o.dmgMul ??= src._dmgMul;
     const pm = o._pmul;
@@ -218,7 +219,7 @@ export const abilitiesMethods = {
     const pm = o._pmul;
     if (pm) d *= pm.dur;
     u.channel = { t: 0, d, mv: 0, ...o };
-    u.act = { n: o.act || 'chan', t: 0, w: d * 0.15, d: d * 1.15 };
+    u.act = { n: o.act || 'chan', k: u.act?.k, t: 0, w: d * 0.15, d: d * 1.15 };
     if (o.inv) u.invuln = d + 0.05;
   },
   teleport(u, x, z) {

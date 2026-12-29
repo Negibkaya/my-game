@@ -4,6 +4,9 @@ import { toPt } from '../ability-helpers.js';
 
 // Атлант — держатель острова. Его состояния: «Щит» (u.shield — поглощает урон, но не отброс) и «Стойкость» (u.anchor —
 // нельзя отбросить, оглушить, усыпить, напугать). Остров он ещё и чинит: arena.mend затягивает трещины и 8 с не даёт плиткам рушиться от ударов.
+// общий потолок щита: все источники (удар, таран, стойка, опора, ульта) складываются до него
+const SHIELD_MAX = 10;
+
 export default {
   n: 'Атлант',
   t: 'Держатель острова',
@@ -37,11 +40,11 @@ export default {
       act: ['slam', 0.55],
       s: 'swing',
       rng: 2.8,
-      d: 'Удар молотом: {dmg} урон и отброс. Каждое попадание даёт +1 к щиту (до 6, держится 6 с).',
+      d: 'Удар молотом: {dmg} урон и отброс. Каждое попадание даёт +1 к щиту (щиты складываются, максимум 10; держатся 6 с).',
       ai: { k: 'melee' },
       fn: (w, u, a) => {
         const n = w.cone(u, { ...a, rng: 2.8, arc: 1.9, dmg: 1, kb: 1.1 });
-        if (n > 0) w.addShield(u, 1, 6, 6);
+        if (n > 0) w.addShield(u, 1, 6, SHIELD_MAX);
       },
     },
     Q: {
@@ -60,7 +63,7 @@ export default {
           ...toPt(u, a, 15),
           trail: '#e0a43c',
           on: t => {
-            if (w.hit(u, t, { dmg: 2, kb: 3.4, ab: true, dx: a.dx, dz: a.dz })) w.addShield(u, 2, 6, 10);
+            if (w.hit(u, t, { dmg: 2, kb: 3.4, ab: true, dx: a.dx, dz: a.dz })) w.addShield(u, 2, 6, SHIELD_MAX);
           },
         }),
     },
@@ -74,7 +77,7 @@ export default {
       d: 'Встаёшь как скала: +8 щита на 6 с и {dur} с «Стойкости» — тебя нельзя отбросить, оглушить, усыпить, напугать или замедлить.',
       ai: { k: 'self', r: 3.4, def: 1 },
       fn: (w, u) => {
-        w.addShield(u, 8, 6, 10);
+        w.addShield(u, 8, 6, SHIELD_MAX);
         u.anchor = Math.max(u.anchor, 3 * (u._pmul?.dur ?? 1));
         w.fx.guard(u.x, u.z, 1.7, '#e0a43c');
       },
@@ -94,7 +97,7 @@ export default {
         w.arena.mend(a.x, a.z, 3.2, 8);
         w.fx.mend(a.x, a.z, 3.2, '#e0a43c');
         w.area({ u, x: a.x, z: a.z, r: 2.3, delay: 0.45, dmg: 2, kb: 2, kind: 'rock', c: '#e0a43c' });
-        if (D.hypot(u.x - a.x, u.z - a.z) < 3.4) w.addShield(u, 3, 6, 10);
+        if (D.hypot(u.x - a.x, u.z - a.z) < 3.4) w.addShield(u, 3, 6, SHIELD_MAX);
       },
     },
     R: {
@@ -104,10 +107,10 @@ export default {
       w: 0.5,
       act: ['slam', 1],
       s: 'rock',
-      d: 'Принимаешь остров на плечи на {dur} с: +15 щита, «Стойкость», земля вокруг укрепляется. Врагов в радиусе {rad} тянет к тебе, замедляет и жалит по 1 урона раз в 0,7 с. В конце — удар {dmg} урона с огромным отбросом.',
+      d: 'Принимаешь остров на плечи на {dur} с: щит до максимума (10), «Стойкость», земля вокруг укрепляется. Врагов в радиусе {rad} тянет к тебе, замедляет и жалит по 1 урона раз в 0,7 с. В конце — удар {dmg} урона с огромным отбросом.',
       ai: { k: 'self', r: 5 },
       fn: (w, u) => {
-        w.addShield(u, 15, 5, 15);
+        w.addShield(u, SHIELD_MAX, 5, SHIELD_MAX);
         u.anchor = Math.max(u.anchor, 3.5 * (u._pmul?.dur ?? 1));
         w.arena.mend(u.x, u.z, 4.5, 8);
         w.fx.mend(u.x, u.z, 4.5, '#e0a43c');

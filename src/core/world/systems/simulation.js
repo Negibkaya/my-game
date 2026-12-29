@@ -153,6 +153,7 @@ export const simulationMethods = {
       'fear',
       'blind',
       'shieldT',
+      'flock',
       'anchor',
       'vuln',
       'toxinT',
@@ -185,7 +186,8 @@ export const simulationMethods = {
       }
       return;
     }
-    this.terrainStep(u, dt);
+    if (u.flock > 0) u.hz = null; // стая летит: лава, вода и каток не действуют
+    else this.terrainStep(u, dt);
     if (u.dead) return;
     this.statesStep(u, dt);
     if (u.dead) return;
@@ -294,9 +296,10 @@ export const simulationMethods = {
         d = D.atan2(D.sin(d), D.cos(d));
         u.face += d * (1 - D.exp(-dt * 14));
       }
-      this.collide(u);
+      if (!(u.flock > 0)) this.collide(u);
     }
-    if (!this.arena.footing(u.x, u.z)) {
+    if (u.flock > 0) u.coy = 0;
+    else if (!this.arena.footing(u.x, u.z)) {
       if ((u.coy += dt) > (HEROES[u.hero].hover || 0.07)) {
         u.falling = true;
         u.vy = -1;

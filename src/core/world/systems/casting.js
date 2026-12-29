@@ -62,7 +62,7 @@ export const castingMethods = {
       [n, d] = ab.act || ['cast', 0.45],
       w = ab.w ?? 0.12;
     u.face = D.atan2(a.dx, a.dz);
-    u.act = { n, t: 0, w, d, alt: (u.alt = !u.alt) };
+    u.act = { n, k, t: 0, w, d, alt: (u.alt = !u.alt) }; // k — настоящий слот способности: визуал его не угадывает
     u.casting = { k, ab, x, z, t: w, mv: ab.mv ?? (k === 'A' ? 0.7 : 0.4) };
     if (w > 0.3) this.fx.charge(u, w);
     if (ab.tele) this.fx.teleLine(u, ab.tele[0], ab.tele[1], w);
@@ -79,8 +79,12 @@ export const castingMethods = {
     u._dmgMul = pm.dmg;
     // номер взмаха обычной атаки: ящики ломаются только ими, и один взмах (даже из трёх дробин) — один урон
     this.atk = c.k === 'A' ? ++this.atkSeq : 0;
+    this.slot = c.k; // снаряды этого каста помечаются слотом (p.k)
     c.ab.fn(this, u, a);
+    this.slot = null;
     this.atk = 0;
+    // событие castRelease: вид сравнивает объект по ссылке, поэтому эффект выпуска играет ровно один раз (и только если способность не прервали)
+    if ((c.ab.w ?? 0.12) > 0) u.rel = { k: c.k };
     if (c.k !== 'A') u.charged = true;
   },
 };

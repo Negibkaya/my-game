@@ -422,12 +422,6 @@ const HIT = {
     }
     fx.after(0.1, () => cut(fx, x, y, z, '#ff8a5c', 0.8, PI / 4));
   },
-  nerea(fx, x, y, z) {
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      fx.p(x, y - 0.2, z, { c: i % 2 ? '#dffcff' : '#3fc8ff', tex: T.dot, sz: 0.18, l: 0.45, vx: Math.cos(a) * 2.6, vz: Math.sin(a) * 2.6, vy: 2.8, g: 13 });
-    }
-  },
   muho(fx, x, y, z) {
     fx.puffs(x, y, z, '#ff8a96', 6, { sp: 1.8, sz: 0.55, l: 0.6, a: 0.6 });
     fx.spray(x, y, z, 6, { c: '#fff0d8', tex: T.dot, sz: 0.11, sp: 2.5, g: -1, l: 0.7 });
@@ -498,10 +492,6 @@ const CAST = {
       fx.p(x + Math.cos(a) * q, yy, z + Math.sin(a) * q, { c: i % 3 ? '#c48cff' : '#ff8a5c', tex: T.star, sz: 0.22, l: 0.22, vx: -Math.cos(a) * q * 4.5, vz: -Math.sin(a) * q * 4.5, vy: (y - yy) * 4.5 });
     }
     if (big) fx.decal(u.x, u.z, 1.3, runeTex(9, 9, 1), '#a86cff', 0.6, { add: 1, spin: 4, grow: 1 });
-  },
-  nerea(fx, u, x, y, z, big) {
-    helix(fx, u.x, 0.1, u.z, '#6fe0ff', { n: big ? 3 : 1, r: 0.75, h: big ? 1.7 : 1, turns: 1.1 });
-    fx.spray(x, y, z, big ? 8 : 4, { c: '#dffcff', tex: T.bubble, sz: 0.2, sp: 2, up: 1, l: 0.5 });
   },
   muho(fx, u, x, y, z, big) {
     fx.puffs(x, y, z, '#ff8a96', big ? 7 : 3, { sp: 1.6, sz: 0.55, l: 0.7, a: 0.55 });
@@ -732,22 +722,6 @@ const ORB = {
         const a = t * 11 + (i / 3) * TAU;
         m.position.set(Math.cos(a) * s * 1.6, Math.sin(a * 0.7 + i) * s * 0.8, Math.sin(a) * s * 1.6);
       });
-  },
-  // Нерея: дрожащий водяной пузырь
-  nerea(g, s) {
-    const shell = new THREE.Mesh(
-      G.sph,
-      shader(
-        `float fr=pow(1.-abs(dot(vN,vV)),2.); float w=smoothstep(.55,.75,fbm(vP*3.+vec3(0.,t*4.,0.)));
-         gl_FragColor=vec4(mix(c,vec3(1.4),fr+w*.6),fr*.9+w*.45+.12);`,
-        { c: C('#3fc8ff', 1) },
-      ),
-    );
-    g.add(shell);
-    return (t, dt) => {
-      shell.material.uniforms.t.value += dt;
-      shell.scale.set(s * (1.25 + Math.sin(t * 21) * 0.14), s * (1.25 - Math.sin(t * 21) * 0.14), s * 1.35);
-    };
   },
 };
 const proj0 = F.proj;

@@ -98,7 +98,6 @@ export default {
       fn: (w, u, a) => {
         w.dash(u, {
           ...toPt(u, a, 19),
-          trail: '#3fc8ff',
           step: () => {
             const t = w.arena.tileAt(u.x, u.z);
             if (t && t.state === 'solid' && !t.ice && t.hz !== 'water') w.arena.setHazard(t, 'water', 5);

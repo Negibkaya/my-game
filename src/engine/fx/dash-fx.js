@@ -14,7 +14,6 @@ const STEP = {
   },
   atlant: (fx, u) => fx.dust(u.x, u.z, 6),
   noks: (fx, u) => fx.puffs(u.x, jit(0.8, 0.6), u.z, '#24123e', 2, { sp: 0.4, sz: 0.85, a: 0.6, l: 0.4 }),
-  nerea: (fx, u) => fx.spray(u.x, 0.4, u.z, 3, { c: '#8fe4ff', tex: T.bubble, sz: 0.24, sp: 1.6, up: 1, g: 4, l: 0.5 }),
   eon: (fx, u) => fx.p(u.x, 0.9, u.z, { c: '#ffc65c', tex: T.ring, sz: 1.1, l: 0.3, grow: -0.6, a: 0.7 }),
   icarus: (fx, u) => fx.p(jit(u.x, 0.6), jit(1, 0.6), jit(u.z, 0.6), { c: '#ffd09a', tex: T.feather, sz: 0.34, l: 0.7, vy: 0.3, g: 2, spin: 6 }),
   kar: (fx, u) => fx.p(jit(u.x, 0.6), jit(0.9, 0.6), jit(u.z, 0.6), { c: '#1a0d26', k: 1, tex: T.feather, sz: 0.36, l: 0.6, g: 2, spin: 7 }, true),

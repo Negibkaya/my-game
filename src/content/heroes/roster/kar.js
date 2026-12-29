@@ -26,7 +26,7 @@ export default {
     Q: { dmg: 1, rad: 0.38, spd: 11 },
     E: { rad: 3.4, dur: 5 },
     F: { dmg: 1, kb: 1.2, spd: 17 },
-    R: { dmg: 2, rad: 7, dur: 0.8 },
+    R: { dmg: 1, rad: 2.6, dur: 5 },
   },
   kit: {
     A: {
@@ -118,39 +118,39 @@ export default {
         }),
     },
     R: {
-      n: 'Жатва ужаса',
+      n: 'Воронья стая',
       i: 'terror',
       cd: 36,
-      w: 0.6,
-      act: ['raise', 1],
+      w: 0.45,
+      act: ['raise', 0.7],
       s: 'cast',
-      rng: 6,
-      d: 'Через {dur} с вороньё накрывает остров: всех врагов в радиусе {rad} — {dmg} урона, «Страх» на 3 с (бегут прочь от тебя) и «Слепота» на 4 с. Земля вокруг идёт трещинами.',
-      ai: { k: 'self', r: 5.6 },
+      d: 'Рассыпаешься стаей ворон на {dur} с: ты неуязвим, свободно летаешь и не падаешь в пропасть. Стая клюёт врагов в радиусе {rad}: {dmg} урона раз в 0,8 с, и каждый такой клевок лечит тебя на 1 HP. Атаковать и применять способности в этом облике нельзя; если облик кончится над пропастью — упадёшь.',
+      ai: { k: 'self', r: 3 },
       fn: (w, u) => {
-        const x = u.x,
-          z = u.z;
-        w.area({
-          u,
-          x,
-          z,
-          r: 7,
-          delay: 0.8,
-          dmg: 2,
-          fear: 3,
-          blind: 4,
-          kind: 'void',
-          c: '#8a5bd6',
-          done: () => {
-            w.arena.damage(x, z, 4.8, 1);
-            w.fx.shake(0.8, x, z);
+        const pm = u._pmul,
+          dur = 5 * (pm?.dur ?? 1),
+          r = 2.6 * (pm?.rad ?? 1),
+          dmgMul = u._dmgMul;
+        let q = 0.45;
+        u.flock = dur;
+        u.fear = u.root = u.stun = u.sleep = 0;
+        u.vx = u.vz = 0;
+        const stop = () => {
+          u.flock = 0;
+        };
+        w.channel(u, 5, {
+          mv: 1.3,
+          inv: 1,
+          tick: dt => {
+            q += dt;
+            if (q < 0.8) return;
+            q -= 0.8;
+            let bit = false;
+            for (const t of w.foes(u)) if (!t.falling && t.y < 1.6 && D.hypot(t.x - u.x, t.z - u.z) < r + t.r) if (w.hit(u, t, { dmg: 1, dmgMul, ab: true, quiet: 1 })) bit = true;
+            if (bit) w.heal(u, 1);
           },
-        });
-        w.delay(0.1, () => {
-          for (let i = 0; i < 6; i++) {
-            const g = i * 1.0472 + w.rnd() * 0.6;
-            w.fx.burst(x + D.sin(g) * 3, 1.5, z + D.cos(g) * 3, '#3b2a4a', 5, { sp: 2, up: 2 });
-          }
+          end: stop,
+          stop,
         });
       },
     },

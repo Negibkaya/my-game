@@ -47,33 +47,6 @@ function pool(g, c1, c2, opt = {}) {
 const ang = i => (i / 7) * TAU + i * 0.9;
 
 const ZONES = {
-  // Омут Нереи: вода закручивается к центру
-  tide(o) {
-    const fx = this;
-    return makeZone(fx, o, g => {
-      const p = pool(g, '#0a3a6a', '#8ff0ff', { sp: 2.4, tw: 6, base: 0.5 });
-      let acc = 0;
-      return (dt, o, k) => {
-        p(dt, o, k);
-        acc += dt;
-        while (acc > 0.03) {
-          acc -= 0.03;
-          const a = R() * TAU,
-            q = Math.sqrt(R()) * o.r;
-          fx.p(o.x + Math.cos(a) * q, 0.15, o.z + Math.sin(a) * q, {
-            c: R() < 0.5 ? '#bff6ff' : '#5fd0ff',
-            tex: T.bubble,
-            sz: 0.14 + R() * 0.2,
-            l: 0.8,
-            vx: -Math.sin(a) * 2.2,
-            vz: Math.cos(a) * 2.2,
-            vy: 0.8 + R(),
-            grow: 0.5,
-          });
-        }
-      };
-    });
-  },
   // Свод небес Атланта: золотой купол над героем
   dome(o) {
     const fx = this;

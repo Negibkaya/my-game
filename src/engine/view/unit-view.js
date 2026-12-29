@@ -40,7 +40,8 @@ export class UnitView {
     this.px = u.x;
     this.pz = u.z;
     this.dead = 0;
-    this.casted = null;
+    this.started = u.act;
+    this.released = u.rel;
     this.flashWas = 0;
   }
   // эффект создаётся при первом включении и плавно появляется
@@ -118,7 +119,13 @@ export class UnitView {
     if (this.arr) this.arr.position.y = 0.1 - u.y;
     const alive = !u.dead && this.a > 0.3,
       eggOn = u.eggT > 0 && !u.dead;
-    rig.root.visible = !eggOn && this.a > 0.01;
+    const flock = alive && u.flock > 0;
+    rig.root.visible = !eggOn && !flock && this.a > 0.01;
+    if (!!this.flocked !== flock) {
+      if (this.flocked) fx.flockBurst?.(u); // стая снова собирается в пугало
+      this.flocked = flock;
+    }
+    this.toggle('flock', flock, dt, fx);
     this.toggle('egg', eggOn, dt, fx);
     this.toggle('ninetails', alive && u.ninet > 0, dt, fx);
     this.toggle('solar', alive && u.reflect > 0 && u.hero !== 'klats', dt, fx);
@@ -141,19 +148,21 @@ export class UnitView {
     else if (u.wet > 0) rig.tint('#2f8fd0', 0.2);
     else if (u.own) rig.tint('#ff6a10', 0.5);
     else rig.tint('#000000', 0);
-    // момент удара/выстрела
-    if (u.act && u.act.t >= u.act.w && this.casted !== u.act && alive) {
-      this.casted = u.act;
-      if (u.act.w > 0) {
-        const n = u.act.n;
-        fx.cast(u, ['punch', 'slash'].includes(n) || (u.cd.A > 0 && u.cdMax?.A - u.cd.A < 0.45) ? 'A' : 'Q');
-      }
+    // castStart: слот берётся из боевой системы (act.k), а не угадывается по анимации
+    if (u.act && u.act !== this.started) {
+      this.started = u.act;
+      if (alive && u.act.k && u.act.t < u.act.w) fx.castStart?.(u, u.act.k, u.act.w - u.act.t);
+    }
+    // castRelease: симуляция кладёт новый объект u.rel в момент выпуска — ровно один эффект на каст
+    if (u.rel !== this.released) {
+      this.released = u.rel;
+      if (u.rel && alive) fx.cast(u, u.rel.k);
     }
     if (u.flash > this.flashWas + 0.02 && !u.dead) fx.impact(u.x, 1 + u.y, u.z, u.lastBy?.hero || u.hero, false);
     this.flashWas = u.flash;
     this.trail(dt, fx, alive);
     this.swing(dt, alive);
-    if (alive && !eggOn && dt > 0 && !u.falling) {
+    if (alive && !eggOn && !flock && dt > 0 && !u.falling) {
       if (this.a > 0.8) aura(fx, rig, u.hero, dt, { x: u.x, y: u.y, z: u.z });
       this.statuses(dt, fx, mv);
     }
@@ -161,6 +170,7 @@ export class UnitView {
   trail(dt, fx, alive) {
     const u = this.u,
       moving = alive && !!(u.dash || u.leap || Math.hypot(u.vx, u.vz) > 8);
+    if (this.u.hero === 'nerea') return; // у Нереи рывок — это волны и капли (nerea-fx), без лент
     if (this.rig.nim) {
       // свой шлейф: остаточные «пиксельные силуэты» вместо лент
       if (moving && dt > 0 && (this.ghost = (this.ghost || 0) - dt) <= 0) {
